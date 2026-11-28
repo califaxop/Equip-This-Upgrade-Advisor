@@ -182,6 +182,11 @@ T.Test("5.3: the verdict is the engine's own score: a tank's in threat, mixed by
   T.Near(ctx.mix, 0.3, 1e-9, "the slider reached the engine")
   T.Ok(c.metrics.tps and c.metrics.ehp, "both numbers, apart")
   T.Near(c.pct, 0.7 * c.metrics.tps + 0.3 * c.metrics.ehp, 1e-9, "the verdict: threat and survival, mixed")
+  -- unticking "I tank" (the Your Build page) goes back to damage at once
   ns.Bridge.SetTank(false); ns.Bridge.Sync()
+  local d = ns.Bridge.Compare(link)
+  T.Eq(ns.Bridge.MainMetric(), "dps", "not a tank: damage")
+  T.Eq(ns.Engine.Context().tank, false, "the engine too")
+  T.Eq(d.metrics.tps, nil, "no threat on the tooltip")
 end)
 
