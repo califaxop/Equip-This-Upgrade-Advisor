@@ -62,7 +62,16 @@ function SE.Baseline(profile)
   s.HEAL = v(profile, "healing.bonus") or 0
   s.health = v(profile, "health.max") or 0
   s.armor = v(profile, "armor.effective") or 0
-  s.defense = (v(profile, "defense.base") or 0) + (v(profile, "defense.modifier") or 0)
+  -- defense: the skill and its modifier (UnitDefenseSkill). The sheet's dodge, parry and block
+  -- include it; sheetDefense remembers it so the survival model applies a change of it once
+  local dBase = v(profile, "defense.base")
+  if dBase then
+    s.defense = dBase + (v(profile, "defense.modifier") or 0)
+  else
+    s.defense = s.level * 5
+    s.assumed[#s.assumed + 1] = "defense skill = 5 x level (not read)"
+  end
+  s.sheetDefense = s.defense
   s.dodge, s.parry, s.block = v(profile, "dodge.chance") or 0, v(profile, "parry.chance") or 0, v(profile, "block.chance") or 0
   s.blockValue = v(profile, "blockValue.value") or 0
   s.res = {}
@@ -191,11 +200,13 @@ function SE.Apply(state, delta, talents, weapons)
   s.HEAL = state.HEAL + g("HEAL")
   s.health = state.health + g("STA") * state.slope.hpPerSTA + g("HEALTH")
   s.armor = state.armor + g("ARMOR") + g("AGI") * SE.ARMOR_PER_AGILITY
-  s.defense = state.defense + rate(s, "CR_DEFENSE_SKILL", g("DEFENSE_RATING"))
-  local dDef = s.defense - state.defense
-  s.dodge = state.dodge + g("AGI") * state.slope.dodgePerAGI + rate(s, "CR_DODGE", g("DODGE_RATING")) + dDef * 0.04
-  s.parry = state.parry + rate(s, "CR_PARRY", g("PARRY_RATING")) + (state.parry > 0 and dDef * 0.04 or 0)
-  s.block = state.block + rate(s, "CR_BLOCK", g("BLOCK_RATING")) + (state.block > 0 and dDef * 0.04 or 0)
+  -- defense (rating: the game's conversion to skill; "+N Defense": skill). Its effect on dodge, parry,
+  -- block, miss, crit and crushing is the survival model's, applied there once (5.3.0: it was added
+  -- to dodge, parry and block here too, so each point counted twice)
+  s.defense = state.defense + rate(s, "CR_DEFENSE_SKILL", g("DEFENSE_RATING")) + g("DEFENSE_SKILL")
+  s.dodge = state.dodge + g("AGI") * state.slope.dodgePerAGI + rate(s, "CR_DODGE", g("DODGE_RATING"))
+  s.parry = state.parry + rate(s, "CR_PARRY", g("PARRY_RATING"))
+  s.block = state.block + rate(s, "CR_BLOCK", g("BLOCK_RATING"))
   s.blockValue = state.blockValue + g("BLOCK_VALUE") + g("STR") / SE.BLOCK_VALUE_PER_STRENGTH
   -- stats given in % (set bonuses: "+1% crit"...)
   s.crit = s.crit + g("CRIT_PCT")
@@ -208,8 +219,6 @@ function SE.Apply(state, delta, talents, weapons)
   -- mana: 15 per Intellect (MANA_PER_INTELLECT in Forever's paper doll code), MP5 gear / 5 a second
   if state.manaMax then s.manaMax = state.manaMax + g("INT") * SE.MANA_PER_INT + g("MANA") end
   s.regenCast = (state.regenCast or 0) + g("MP5") / 5 + g("SPI") * (state.slope.regenPerSPI or 0)    -- (attack speed % from a proc or use effect, averaged)      -- (the survival model counts block only with a shield)
-  s.defense = s.defense + g("DEFENSE_SKILL")
-  if g("DEFENSE_SKILL") ~= 0 then s.dodge = s.dodge + g("DEFENSE_SKILL") * 0.04 end
   if weapons then
     -- a weapon change: main hand, off-hand (false = none), shield
     s.mh = weapons.mh or state.mh

@@ -92,11 +92,13 @@ function B.ScoringLabel()
   return label
 end
 -- what the damage side of the mix is: "DPS", "HPS" or "Threat"
+-- the metric the verdict is in: the engine's own choice (Evaluator.MainMetric), so the best slot or
+-- bag partner it picks is the one the verdict shows (5.3.0)
+local UNIT = { tps = "Threat", hps = "HPS", dps = "DPS", ehp = "EHP" }
 function B.MainMetric()
   local ctx = E() and E().Context and E().Context()
-  if ctx and ctx.tank then return "tps", "Threat" end
-  if ctx and ctx.healer then return "hps", "HPS" end
-  return "dps", "DPS"
+  local key = ctx and E().Evaluator.MainMetric(ctx) or "dps"
+  return key, UNIT[key]
 end
 
 ---------------------------------------------------------------------------
@@ -132,6 +134,7 @@ function B.Sync()
   db.fightLength = ns.db.fightLength or 180
   db.role = B.IsTank() and "tank" or "auto"
   db.magicShare = B.MagicShare()
+  db.mix = B.Mix()   -- (the engine picks the best option by the same mix the verdict shows)
   Eng.evalContext = nil
   if Eng.Cache then Eng.Cache.Invalidate("evaluation") end
 end
@@ -189,13 +192,9 @@ function B.Compare(link)
     and item.subclassID and item.subclassID >= 1 and item.subclassID < BEST_ARMOR[class] and item.equipLoc ~= "INVTYPE_CLOAK" then
     return { kind = "armortype", best = ARMOR_NAME[BEST_ARMOR[class]] }
   end
-  local t = B.Mix()
-  local key = B.MainMetric()
-  local function mix(x)
-    local main, ehp = x[key], x.ehp
-    if main and ehp then return (1 - t) * main + t * ehp end
-    return main or ehp
-  end
+  -- the engine's own score (its metric and the synced mix): the same that chose res.best
+  local Ev, ctx = E().Evaluator, E().Context()
+  local function mix(x) return Ev.Score(ctx, x) end
   local c = { pct = mix(b) or 0, metrics = { dps = b.dps, hps = b.hps, tps = b.tps, ehp = b.ehp }, pvp = b.pvp,
     notes = b.notes, confidence = res.confidence, reasons = res.reasons, equipLoc = item and item.equipLoc,
     hand = b.slot == 17 and "oh" or nil, parts = {} }

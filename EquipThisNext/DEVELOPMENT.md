@@ -139,6 +139,57 @@ Sources:
   talents) is unknown. It's recorded only.
 
 
+## Engineering review, Phase 1: evaluation correctness (Equip This! 5.3.0)
+
+Docs: MODEL_ASSUMPTIONS.md (sources and confidence; "Defense"), TESTING.md (tests and in-game
+checks), API_COMPATIBILITY.md (the functions this relies on).
+
+Confirmed defects, fixed (each with a regression test in `Tests/Phase1Tests.lua`):
+1. **Defense counted twice from gear.**
+   - Was: `StatEngine.Apply` added 0.04 % dodge, parry and block per point, and
+     `SurvivalModel.EHP` added another 0.04 % through the defense gap.
+   - Now: `StatEngine` changes only `state.defense`; the survival model applies it once.
+2. **The defense already in the sheet applied again.**
+   - Was: the sheet's dodge, parry and block include `(D − 5L) × 0.04` (CMaNGOS Classic), and the
+     model added `(D − 5a) × 0.04` on top. A tank at 320 defense got +0.8 % of each.
+   - Now: sheet + 0.04 × (defense change since the sheet) − 0.2 × level difference
+     (`SurvivalModel.Avoidance`).
+3. **Phantom avoidance.** Was: with no parry (sheet 0), defense over the attacker's skill gave
+   parry; same for dodge. Now: 0 on the sheet stays 0.
+4. **"+N Defense" raised dodge only.** Was: dodge, not parry or block, unlike Defense Rating. Now:
+   both are defense skill, applied once.
+5. **Defense not readable became 0.**
+   - Was: every hit counted as a crit and crushing blow.
+   - Now: 5 × level, listed as assumed.
+6. **The best option was picked by one metric, shown by another.**
+   - Was: the engine chose slots and bag partners by damage (or healing). The verdict showed threat
+     for tanks, mixed with survival by the slider.
+   - Now: one metric (`Evaluator.MainMetric`: tank → threat) and one score (`Evaluator.Score`, the
+     slider's mix, synced by `Bridge.Sync` as `mix`) for both, through `Evaluator.PickBest`.
+7. **Stat parts had no threat.** A tank's "where the numbers come from" fell back to EHP only. Now
+   each part has its threat %.
+8. **Hunters' ranged weapons said "isn't modelled".** It lowered confidence though the ranged model
+   counts them. Now the note is for other classes only.
+
+Checked, no defect found:
+- Crushing's defense cap: Forever's paper doll caps defense at 5 × level for crushing only (miss
+  and crit use all of it); the model matched.
+- Miss and crit per point: they matched.
+- Every option is evaluated before one is chosen: rings, trinkets, one-handers in either hand,
+  two-handers, off-hands, shields, bag partners.
+- Set bonuses per option.
+- A non-hunter's ranged weapon adds nothing to melee DPS.
+- Threat is built from the same damage parts as DPS.
+
+Suspected, not changed (for later phases):
+- A one-hander replacing a two-hander is always paired with the best bag off-hand, never compared
+  with leaving the off-hand empty.
+- A tank found only by a threat stance or aura gets threat as its metric but its build's non-tank
+  survival share (MODEL_ASSUMPTIONS.md, exceptions).
+
+`/eqn defense` (new) shows defense's effects per attacker level and how to check in game that the
+sheet includes defense (the one inferred step).
+
 ## Milestone 6: optimization and accuracy (0.8.0)
 
 **Benchmark** (Tests/Bench.lua: `python tools/run_next_tests.py bench`; in game `/eqn bench`):

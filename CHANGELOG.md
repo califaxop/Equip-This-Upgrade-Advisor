@@ -1,0 +1,21 @@
+# Changelog
+
+Earlier versions: README.md, "Recent changes". The engine's development notes: EquipThisNext/DEVELOPMENT.md.
+
+## 5.3.0 (engineering review, Phase 1: evaluation correctness)
+
+- Fixed: Defense was counted twice. Each point from gear added its dodge, parry and block twice, and
+  the defense already on your character sheet was added again. Tanks' survival was overrated, and
+  Defense gear looked better than it is. It's now applied once, by the game's own rules (EquipThisNext/MODEL_ASSUMPTIONS.md).
+- Fixed: a character who can't parry (or dodge) could get a little parry from Defense.
+- Fixed: "+N Defense" raised dodge only; it now counts like Defense Rating.
+- Fixed: if Defense couldn't be read, it counted as 0, as if every hit were a crit. It's now
+  5 x level, and the tooltip says it's assumed.
+- Fixed: the slot an item replaces (rings, trinkets) and the item it's paired with from your bags were
+  chosen by damage alone, while the verdict used threat for tanks and your build's damage / survival
+  mix. Both now use the same: threat for tanks, and your mix.
+- Fixed: a hunter's bow, gun or crossbow said "its own damage isn't modelled yet" (and lowered the
+  confidence) though it is.
+- A tank's "where the numbers come from" shows threat for each stat.
+- New: `/eqn defense`: your miss, dodge, parry, block, crit and crushing chances against each
+  attacker level, and how to check them in game.

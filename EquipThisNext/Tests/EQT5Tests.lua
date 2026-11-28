@@ -170,3 +170,18 @@ T.Test("5.0: a one-hander paired with a shield from your bags: the pairing first
   T.Ok(not all:find("from your bags"), "the pairing isn't repeated as a note: " .. all)
   MOCK.BAGS = {}
 end)
+
+T.Test("5.3: the verdict is the engine's own score: a tank's in threat, mixed by the slider the engine picked with", function()
+  local ns = loadEQT(nil)
+  local link = "|cff0070dd|Hitem:1008::::::::42|h[Ring of Procs]|h|r"
+  ns.Bridge.SetTank(true); ns.Bridge.SetMix(0.3); ns.Bridge.Sync()
+  local c = ns.Bridge.Compare(link)
+  local Ev, ctx = ns.Engine.Evaluator, ns.Engine.Context()
+  T.Eq(Ev.MainMetric(ctx), "tps", "a tank: threat")
+  T.Eq(ns.Bridge.MainMetric(), "tps", "the bridge asks the engine")
+  T.Near(ctx.mix, 0.3, 1e-9, "the slider reached the engine")
+  T.Ok(c.metrics.tps and c.metrics.ehp, "both numbers, apart")
+  T.Near(c.pct, 0.7 * c.metrics.tps + 0.3 * c.metrics.ehp, 1e-9, "the verdict: threat and survival, mixed")
+  ns.Bridge.SetTank(false); ns.Bridge.Sync()
+end)
+

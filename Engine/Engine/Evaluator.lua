@@ -406,6 +406,7 @@ function Ev.Context(profile, settings)
     glancingBySkill = calc.glancingBySkill and next(calc.glancingBySkill) and calc.glancingBySkill or nil,
     baselineArmor = state.armor, magicShare = settings and settings.magicShare,
     canDualWield = settings and settings.canDualWield,
+    mix = settings and tonumber(settings.mix) or 0,   -- (the build's damage / survival slider: Ev.Score)
   }
   -- your best weapon skill (not above 5 x level): what weapons are valued at
   local best = state.weaponSkill or 0
@@ -512,10 +513,39 @@ function Ev.Performance(state, ctx)
 end
 
 -- the metric a comparison picks its best slot by: healing for healers, else damage, else EHP
+-- The metric that decides, for both the best option (slot, bag partner) and the verdict shown
+-- (5.3.0: one choice for both; the bridge asks this too). A tank: threat; a healer: healing; else
+-- damage; with none of them, survival.
 function Ev.MainMetric(ctx)
+  if ctx.tank and ctx.base.tps then return "tps" end
   if ctx.healer and ctx.base.hps then return "hps" end
   if ctx.base.dps then return "dps" end
   return "ehp"
+end
+
+-- An option's score: the main metric's % and EHP's %, mixed by ctx.mix (0 = all the main metric,
+-- 1 = all survival: the build's slider). The numbers themselves stay apart in the option.
+function Ev.Score(ctx, o)
+  local key = Ev.MainMetric(ctx)
+  local main, ehp = o[key], o.ehp
+  if key == "ehp" then return ehp end
+  local t = math.max(0, math.min(1, ctx.mix or 0))
+  if main and ehp then return (1 - t) * main + t * ehp end
+  return main or ehp
+end
+
+-- The best of a list (each item's evaluated option from opt(item)), every one evaluated before
+-- choosing: the highest score, the first of equals. Returns the item and its option.
+function Ev.PickBest(ctx, list, opt)
+  local bestItem, bestOpt, bestScore
+  for _, it in ipairs(list) do
+    local o = opt(it)
+    if o and o.status == "ok" then
+      local sc = Ev.Score(ctx, o) or -math.huge
+      if not bestOpt or sc > bestScore then bestItem, bestOpt, bestScore = it, o, sc end
+    end
+  end
+  return bestItem, bestOpt
 end
 
 local function pct(new, old)
@@ -670,7 +700,8 @@ function Ev.Evaluate(ctx, changes, label, notes)
   for k, d in pairs(delta) do
     if d ~= 0 then
       local p1 = Ev.Performance(ns.StatEngine.Apply(ctx.state, { [k] = d }, ctx.talents), ctx)
-      opt.parts[#opt.parts + 1] = { stat = k, amount = d, dps = pct(p1.dps, ctx.base.dps), ehp = pct(p1.ehp, ctx.base.ehp), hps = pct(p1.hps, ctx.base.hps) }
+      opt.parts[#opt.parts + 1] = { stat = k, amount = d, dps = pct(p1.dps, ctx.base.dps), ehp = pct(p1.ehp, ctx.base.ehp), hps = pct(p1.hps, ctx.base.hps),
+        tps = ctx.tank and pct(p1.tps, ctx.base.tps) or nil }
     end
   end
   table.sort(opt.parts, function(a, b) return math.abs(a.dps or a.ehp or 0) > math.abs(b.dps or b.ehp or 0) end)
@@ -679,7 +710,8 @@ function Ev.Evaluate(ctx, changes, label, notes)
     for k, x in pairs(ctx.state) do se[k] = x end
     se.effects = effects
     local e1 = Ev.Performance(se, ctx)
-    table.insert(opt.parts, 1, { stat = "EFFECTS", amount = 0, dps = pct(e1.dps, ctx.base.dps), ehp = pct(e1.ehp, ctx.base.ehp), hps = pct(e1.hps, ctx.base.hps) })
+    table.insert(opt.parts, 1, { stat = "EFFECTS", amount = 0, dps = pct(e1.dps, ctx.base.dps), ehp = pct(e1.ehp, ctx.base.ehp), hps = pct(e1.hps, ctx.base.hps),
+      tps = ctx.tank and pct(e1.tps, ctx.base.tps) or nil })
   end
   opt.assumedRates = {}
   for _, e in ipairs(effects) do
@@ -689,7 +721,8 @@ function Ev.Evaluate(ctx, changes, label, notes)
     local ws = ns.StatEngine.Apply(ctx.state, {}, ctx.talents, weapons)
     ws = untrainedNote and trained(ws, ctx.state) or ws
     local w1 = Ev.Performance(ws, ctx)
-    table.insert(opt.parts, 1, { stat = "WEAPON", amount = 0, dps = pct(w1.dps, ctx.base.dps), ehp = pct(w1.ehp, ctx.base.ehp), hps = pct(w1.hps, ctx.base.hps) })
+    table.insert(opt.parts, 1, { stat = "WEAPON", amount = 0, dps = pct(w1.dps, ctx.base.dps), ehp = pct(w1.ehp, ctx.base.ehp), hps = pct(w1.hps, ctx.base.hps),
+      tps = ctx.tank and pct(w1.tps, ctx.base.tps) or nil })
   end
   -- effects of the removed items that aren't counted; enchants that carry over
   opt.lost, opt.carry = {}, {}
@@ -706,15 +739,9 @@ function Ev.Evaluate(ctx, changes, label, notes)
   return opt
 end
 
--- the best of a list of bag items for a slot when paired (by the main metric)
+-- the best of a list of bag items for a slot when paired (by the same score as the verdict)
 local function bestPartner(ctx, list, makeChanges)
-  local best
-  for _, it in ipairs(list) do
-    local o = Ev.Evaluate(ctx, makeChanges(it), nil)
-    local key = Ev.MainMetric(ctx)
-    if o.status == "ok" and (not best or (o[key] or -math.huge) > (best.opt[key] or -math.huge)) then best = { item = it, opt = o } end
-  end
-  return best and best.item
+  return (Ev.PickBest(ctx, list, function(it) return Ev.Evaluate(ctx, makeChanges(it), nil) end))
 end
 
 -- candidate: an item record (EquipmentScanner.ReadItem): { link, itemID, equipLoc, loaded, stats, effects, ... }
@@ -762,7 +789,8 @@ function Ev.Compare(ctx, candidate)
       add({ [17] = candidate }, "Off hand")
     end
   elseif RANGED[loc] then
-    add({ [18] = candidate }, "Ranged / relic", { "its own damage (ranged attacks) isn't modelled yet" })
+    -- (a hunter's ranged weapon is modelled: the ranged model; anyone else's shots aren't)
+    add({ [18] = candidate }, "Ranged / relic", not ctx.ranged and { "its own damage (ranged attacks) isn't modelled yet" } or nil)
   else
     res.status = "none"; res.why = "not an item slot this evaluates"; return res
   end
@@ -789,11 +817,9 @@ function Ev.Compare(ctx, candidate)
     opt.old = eq[first]
     res.options[#res.options + 1] = opt
   end
-  local key = Ev.MainMetric(ctx)
-  for _, o in ipairs(res.options) do
-    if o.status == "ok" and (not res.best or (o[key] or -math.huge) > (res.best[key] or -math.huge)) then res.best = o end
-  end
-  res.metric = key
+  local _, best = Ev.PickBest(ctx, res.options, function(o) return o end)
+  res.best = best
+  res.metric = Ev.MainMetric(ctx)
   res.status = res.best and "ok" or (res.options[1] and res.options[1].status or "none")
   -- confidence (effects that touch neither DPS nor EHP, like a faster revive, don't lower it)
   local function relevant(list)

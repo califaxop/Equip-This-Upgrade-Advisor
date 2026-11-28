@@ -565,6 +565,7 @@ local HELP = {
   "/eqn api [all] - which game functions exist and how calls went",
   "/eqn model - current DPS and EHP with the attack table and talents used",
   "/eqn sheet - your gear vs the character sheet (buffs), and the game's conversions",
+  "/eqn defense - your defense, and miss, dodge, parry, block, crit and crushing against each attacker level",
   "/eqn weights - what 10 points of each stat change, right now",
   "/eqn compare <item link or ID> - full comparison: each slot, each stat's part, effects not counted",
   "/eqn target auto|0|1|2|3 - target level above yours",
@@ -582,6 +583,28 @@ local HELP = {
   "/eqn debug - print caught errors as they happen",
 }
 
+-- /eqn defense (5.3.0): your defense and what it does against each attacker level, to check in
+-- game what the model can't read: that the sheet's dodge, parry and block include your defense
+-- (MODEL_ASSUMPTIONS.md, "Defense")
+function Diag.Defense()
+  local ctx, why = ns.Context()
+  if not ctx then return P("no evaluation yet: " .. tostring(why)) end
+  local s = ctx.state
+  P(string.format("defense %d (5 x your level: %d); the sheet: dodge %.2f%%, parry %.2f%%, block %.2f%%%s", s.defense, s.level * 5,
+    s.dodge or 0, s.parry or 0, s.block or 0, s.hasShield and "" or " (no shield: block not counted)"))
+  for off = 0, 3 do
+    local _, info = ns.SurvivalModel.EHP(s, { offset = off, armorEffect = ctx.armorEffect, baselineArmor = ctx.baselineArmor,
+      magicShare = ctx.magicShare })
+    local t = type(info) == "table" and info.table
+    if not t then return P("no EHP: " .. tostring(info)) end
+    P(string.format("  vs level %d: miss %.2f, dodge %.2f, parry %.2f, block %.2f, crit %.2f, crushing %.2f", s.level + off,
+      t.miss, t.dodge, t.parry, t.block, t.crit, t.crush))
+  end
+  P("To check: the game's Defense tooltip (character sheet) lists miss, crit and crushing per attacker level: they should match. "
+    .. "Then note your sheet's Dodge, put on an item with Defense but no Agility or dodge, /eqn scan, /eqn defense: "
+    .. "dodge on the sheet should change by 0.04% per Defense point (if it doesn't, tell the author: the model assumes it does).")
+end
+
 SLASH_EQUIPTHISENGINE1 = "/eqn"
 SlashCmdList.EQUIPTHISENGINE = function(msg)
   local cmd, rest = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
@@ -594,7 +617,7 @@ SlashCmdList.EQUIPTHISENGINE = function(msg)
     spells = function() Diag.Spells(rest) end,
     api = function() local rows = Diag.Api(); if rest == "all" then for _, r in ipairs(rows) do P(r) end end end,
     scan = function() profile(true); P("scanned.") ; Diag.Char() end,
-    model = Diag.Model, sheet = Diag.Sheet, weights = Diag.Weights, abilities = Diag.Abilities, measure = function() Diag.Measure(rest) end,
+    model = Diag.Model, sheet = Diag.Sheet, defense = Diag.Defense, weights = Diag.Weights, abilities = Diag.Abilities, measure = function() Diag.Measure(rest) end,
     fight = function()
       local n = tonumber(rest)
       if n and n >= 10 and n <= 3600 then ns.db.fightLength = n; ns.evalContext = nil; ns.Cache.Invalidate("evaluation") end

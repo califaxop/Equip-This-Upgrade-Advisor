@@ -2,12 +2,21 @@
 -- Survival model (milestone 2): effective health (EHP) = health / the share of an enemy's raw damage
 -- you actually take. Pure Lua.
 --
--- Melee, Forever's own rules (Blizzard's Camelot paper doll): an attacker's weapon skill is 5 x its
--- level; per point above your defense skill it has 0.04 % less chance to miss you (5 % base) and
--- 0.04 % more to crit (5 % base, double damage); with 15+ points it can crush (2 % per point - 15,
--- +50 % damage). Your dodge, parry and block (from the sheet) shrink by 0.04 % per point too. Armor:
--- reduction = armor / (armor + K), K measured from the game's own C_PaperDollInfo.GetArmorEffectiveness
--- for that attacker level. A block takes your block value off the hit.
+-- Melee (MODEL_ASSUMPTIONS.md, "Defense"). Defense is applied exactly once, here:
+-- - Miss, crit, crushing: Forever's own paper doll (Camelot/PaperDollFrameStats.lua, client
+--   1.60.1.71091) documents them. An attacker's weapon skill is 5 x its level; per point above your
+--   defense it has 0.04 % less chance to miss you (5 % base) and 0.04 % more to crit (5 % base,
+--   double damage). Crushing (+50 % damage, NPCs only) needs 15+ points over your defense CAPPED at
+--   5 x your level (2 % per point - 15): defense above the cap doesn't reduce it.
+-- - Dodge, parry, block: the sheet's values (GetDodgeChance...) already include your defense, as
+--   (defense - 5 x your level) x 0.04, "against a same level target" (CMaNGOS Classic's Player::
+--   UpdateDodgePercentage: inferred for Forever, whose server isn't public; Forever's Defense tooltip
+--   states the same 0.04 % per point). In combat it's (defense - attacker's skill) x 0.04 instead
+--   (CMaNGOS Unit::CalculateEffectiveDodgeChance), so against an attacker `o` levels above you:
+--   sheet + 0.04 x (defense now - defense on the sheet) - 0.2 x o. 0 on the sheet: you can't (no
+--   parry skill, no shield).
+-- Armor: reduction = armor / (armor + K), K measured from the game's own
+-- C_PaperDollInfo.GetArmorEffectiveness for that attacker level. A block takes your block value off the hit.
 -- Spells: a share of the damage that comes at you is magic, cut only by resistance (on average
 -- 75 % x resistance / (5 x attacker level), at most 75 %, Classic). While leveling 20 %, split evenly;
 -- a choice of raids at the level cap comes later (the released Equip This! has the measured mixes).
@@ -26,20 +35,30 @@ function S.ArmorK(ctx, attackerLevel, armor)
   return 400 + 85 * attackerLevel, true
 end
 
+local function clamp(x) return math.max(0, math.min(100, x)) end
+
+-- your dodge, parry or block chance against an attacker of level a, from the sheet's value
+-- (which includes your defense at the time of the sheet, vs your own level: see above)
+function S.Avoidance(sheet, state, a)
+  if not sheet or sheet <= 0 then return 0 end
+  local now, onSheet = state.defense or state.level * 5, state.sheetDefense or state.defense or state.level * 5
+  return clamp(sheet + 0.04 * (now - onSheet) - 0.04 * 5 * (a - state.level))
+end
+
 -- ctx: { offset, armorEffect = { [attackerLevel] = 0-1 at the baseline armor }, baselineArmor, swingRaw }
 function S.EHP(state, ctx)
   if not (state.health and state.health > 0) then return nil, "no health on the sheet" end
   local off = math.max(0, math.min(3, ctx.offset or 0))
   local a = state.level + off
-  local skillGap = a * 5 - (state.defense or state.level * 5)
-  local adj = skillGap * 0.04
-  local miss = math.max(0, 5 - adj)
-  local dodge = math.max(0, (state.dodge or 0) - adj)
-  local parry = math.max(0, (state.parry or 0) - adj)
-  local block = state.hasShield and math.max(0, (state.block or 0) - adj) or 0   -- (no shield: no block)
-  local crit = math.max(0, 5 + adj)
-  local crushGap = a * 5 - math.min(state.defense or 0, state.level * 5)
-  local crush = (not ctx.pvp and crushGap >= 15) and math.max(0, crushGap * 2 - 15) or 0   -- (players can't crush)
+  local D = state.defense or state.level * 5
+  local adj = (a * 5 - D) * 0.04                     -- (miss and crit: your whole defense vs its skill)
+  local miss = clamp(5 - adj)
+  local crit = clamp(5 + adj)
+  local dodge = S.Avoidance(state.dodge, state, a)
+  local parry = S.Avoidance(state.parry, state, a)
+  local block = state.hasShield and S.Avoidance(state.block, state, a) or 0   -- (no shield: no block)
+  local crushGap = a * 5 - math.min(D, state.level * 5)
+  local crush = (not ctx.pvp and crushGap >= 15) and clamp(crushGap * 2 - 15) or 0   -- (players can't crush)
   -- fill the table in order; later rows get what's left
   local left = 100
   local function take(x) local t = math.min(x, left); left = left - t; return t end
