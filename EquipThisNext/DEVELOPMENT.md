@@ -139,6 +139,50 @@ Sources:
   talents) is unknown. It's recorded only.
 
 
+## Engineering review, Phase 2: model accuracy (Equip This! 5.3.0)
+
+Every formula in the models is classified in MODEL_ASSUMPTIONS.md (verified in Forever, documented
+by Forever's UI, generated, inferred, assumed).
+
+Findings in Forever's UI code:
+- Forever's client loads two definitions of some constants. The later file's wins:
+  `BASE_ENEMY_DODGE_CHANCE` 5 / 5.5 / 6 / 6.5, and `ATTACK_POWER_MAGIC_NUMBER` 14.
+- `Camelot/PaperDollFrame.lua` carries retail's "Task 67449" tables (no hit on items, lower miss and
+  dodge for everyone). They're replaced on load and don't apply.
+- Every character reads +5 % hit in all categories (a level 42 Shaman with no hit gear or talents),
+  apparently Forever's own. It comes from the game's API, so it's counted.
+
+Confirmed defects, fixed (regression tests in `Tests/Phase2Tests.lua`):
+1. **The level difference counted twice in the melee table.**
+   - Was: Forever's miss and dodge tables are indexed by level difference at full skill, and the
+     model added 0.04 % a point of the whole gap to the target's defense on top. That's +0.6 % miss
+     and +0.6 % dodge vs a +3 boss, for auto and special attacks.
+   - Now: only your skill under or over full (5 × level) moves them.
+2. **Item proc spell damage ignored spell hit.**
+   - Was: it missed on Classic's table with no hit. Vs a +3 boss that's 17 % instead of 12 % with
+     Forever's +5 %, undervaluing proc weapons.
+   - Now: the spell model's miss (with hit, at least 1 %).
+3. **The off-hand used the main hand's hit.** Now `GetOffhandHitModifier` (+ hit rating), read
+   apart as Forever's paper doll does.
+4. **The ranged table ignored the ranged weapon's skill.** Now it moves miss and dodge as in melee.
+
+Confidence made visible:
+- `Evaluator.Assumptions(ctx)` lists the assumptions that touch this character: crit vs higher
+  levels, off-hand damage, a tank's parry and ability threat, normalized speeds, spell crits and
+  resists, overhealing.
+- They show on Shift ("Assumed: ...") and in `/eqn model`.
+- Glancing blows falling back to Classic's formula now lowers confidence and says so.
+
+Investigated, kept (each classified, and shown where it matters):
+- Crit vs higher levels: Classic's 0.04 a point, against CMaNGOS's 0.2 vs NPCs; nothing documents
+  Forever's.
+- Special attacks: one roll.
+- Off-hand at half damage.
+- Normalized ability speeds.
+- No partial resists.
+- No overhealing.
+- Modifiers multiplying.
+
 ## Engineering review, Phase 1: evaluation correctness (Equip This! 5.3.0)
 
 Docs: MODEL_ASSUMPTIONS.md (sources and confidence; "Defense"), TESTING.md (tests and in-game

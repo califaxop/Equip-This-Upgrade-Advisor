@@ -10,10 +10,14 @@
 --     cooldown. Stat procs and use effects are averaged into stats by the Evaluator.
 --   not yet: spells (shocks, Lightning Bolt), mana and rage limits, Flametongue / Frostbrand.
 --
--- The attack table is Forever's own (Blizzard's Camelot UI code):
+-- The attack table (EquipThisNext/MODEL_ASSUMPTIONS.md, "Melee"):
 --   miss chance vs a target 0/1/2/3 levels above you: 5.0 / 5.2 / 5.4 / 9.0 %, minus your hit
---   the target's dodge: 5.0 / 5.5 / 6.0 / 6.5 %
---   weapon skill vs the target's defense (5 x its level): 0.04 % per point on hit, dodge and crit
+--     (Forever's Camelot paper doll, meleeMissChances; with dual wielding +19 %, DUAL_WIELD_HIT_PENALTY)
+--   the target's dodge: 5.0 / 5.5 / 6.0 / 6.5 % (Camelot's BASE_ENEMY_DODGE_CHANCE, the one loaded last)
+--   Both tables are at full weapon skill (5 x your level): the level difference is in them. Skill
+--   below that (an untrained weapon) or above it (racials) moves miss and dodge 0.04 % a point (5.3.0:
+--   it was the whole gap to the target's defense, which counted the level difference twice).
+--   crit: 0.04 % less per point of the target's defense over your skill (Classic, assumed for Forever)
 --   glancing chance and damage penalty: the game's GetGlancingBlowChance / GetGlancingBlowPenalty
 local _, ns = ...; ns = ns.Engine
 local M = ns and ns.Module and ns.Module("MeleeModel") or {}
@@ -27,16 +31,19 @@ M.CRIT_MULT = 2.0
 -- vs a player (PvP, ctx.pvp): no glancing blows (they're a mob thing); the target's dodge 5% (assumed:
 -- a player's own dodge isn't known); parry not counted (hit from behind: assumed)
 M.PVP_DODGE = 5
-M.SPELL_MISS = { [0] = 4, 5, 6, 17 }   -- (a proc's spell vs 0-3 levels above: Classic's table, assumed for Forever)
 
 -- Special attacks (abilities): the same table without glancing blows or the dual-wield miss.
+-- your weapon skill below its maximum (5 x level), in % (negative: above it): moves miss and dodge
+function M.SkillGap(state, weaponSkill) return (state.level * 5 - weaponSkill) * 0.04 end
+
 function M.Special(state, ctx, weaponSkill)
   local off = math.max(0, math.min(3, ctx.offset or 0))
   weaponSkill = weaponSkill or state.weaponSkill or state.level * 5
-  local skill = ((state.level + off) * 5 - weaponSkill) * 0.04
-  local miss = math.max(0, M.MISS[off] + skill - (state.hit or 0))
-  local dodge = math.max(0, (ctx.pvp and M.PVP_DODGE or M.DODGE[off]) + skill)
-  local crit = math.min(math.max(0, (state.crit or 0) - skill), math.max(0, 100 - miss - dodge))
+  local gap = M.SkillGap(state, weaponSkill)
+  local critDown = ((state.level + off) * 5 - weaponSkill) * 0.04
+  local miss = math.max(0, M.MISS[off] + gap - (state.hit or 0))
+  local dodge = math.max(0, (ctx.pvp and M.PVP_DODGE or M.DODGE[off]) + gap)
+  local crit = math.min(math.max(0, (state.crit or 0) - critDown), math.max(0, 100 - miss - dodge))
   return { miss = miss, dodge = dodge, crit = crit, hit = math.max(0, 100 - miss - dodge - crit) }
 end
 
@@ -59,13 +66,14 @@ function M.HitsFor(slot, landed)
 end
 
 -- ctx: { offset = 0..3, glancing = { chance (0-1), penalty (0-1) } or nil, talents = TalentInterpreter output }
-function M.Table(state, ctx, weaponSkill, dualWield)
+-- handHit (optional): the hand's own hit (the off-hand's, GetOffhandHitModifier); else your melee hit
+function M.Table(state, ctx, weaponSkill, dualWield, handHit)
   local off = math.max(0, math.min(3, ctx.offset or 0))
   weaponSkill = weaponSkill or state.weaponSkill or state.level * 5
-  local diff = (state.level + off) * 5 - weaponSkill   -- target defense - your skill
-  local skill = diff * 0.04
-  local miss = math.max(0, M.MISS[off] + (dualWield and M.DUAL_WIELD_MISS or 0) + skill - (state.hit or 0))
-  local dodge = math.max(0, (ctx.pvp and M.PVP_DODGE or M.DODGE[off]) + skill)
+  local diff = (state.level + off) * 5 - weaponSkill   -- target defense - your skill (crit, assumed glancing)
+  local gap = M.SkillGap(state, weaponSkill)
+  local miss = math.max(0, M.MISS[off] + (dualWield and M.DUAL_WIELD_MISS or 0) + gap - (handHit or state.hit or 0))
+  local dodge = math.max(0, (ctx.pvp and M.PVP_DODGE or M.DODGE[off]) + gap)
   -- glancing: the game's numbers for this skill (or the main-hand's when that's all there is)
   local bySkill = ctx.glancingBySkill and ctx.glancingBySkill[weaponSkill]
   local g = (bySkill and bySkill[off]) or (weaponSkill == state.baseSkill and ctx.glancing) or (not ctx.glancingBySkill and ctx.glancing) or nil
@@ -78,7 +86,7 @@ function M.Table(state, ctx, weaponSkill, dualWield)
     -- (Classic: 10% + 2% per point of defense above your skill; ~5% less damage) - assumed
     glance, penalty, assumed = math.max(0, 10 + math.max(0, diff) * 2), 0.05, true
   end
-  local crit = math.max(0, (state.crit or 0) - skill)
+  local crit = math.max(0, (state.crit or 0) - diff * 0.04)
   crit = math.min(crit, math.max(0, 100 - miss - dodge - glance))
   local hit = math.max(0, 100 - miss - dodge - glance - crit)
   return { miss = miss, dodge = dodge, glance = glance, glancePenalty = penalty, crit = crit, hit = hit, assumedGlancing = assumed }
@@ -105,7 +113,7 @@ function M.DPS(state, ctx)
   if dw and state.oh.speed and state.oh.speed > 0 then
     local line = state.oh.subclass and ns.StatDefs.WEAPON_SKILL[state.oh.subclass]
     local ohSkill = line and state.skills and state.skills[line] or state.weaponSkill
-    local to = M.Table(state, ctx, ohSkill, true)
+    local to = M.Table(state, ctx, ohSkill, true, state.ohHit)
     local ohSwing = (state.oh.dps + (state.AP or 0) / 14) * state.oh.speed * M.OFFHAND_DAMAGE
     ohDps = ohSwing / state.oh.speed * (to.hit + to.glance * (1 - to.glancePenalty) + to.crit * M.CRIT_MULT) / 100 * speedMult
     dps = dps + ohDps
@@ -149,7 +157,6 @@ function M.DPS(state, ctx)
     dps = dps + d
   end
   -- item procs: damage and extra attacks
-  local off = math.max(0, math.min(3, ctx.offset or 0))
   for _, e in ipairs(state.effects or {}) do
     if e.kind == "procDamage" or e.kind == "procExtra" then
       local hits = M.HitsFor(e.slot, landed)
@@ -157,7 +164,7 @@ function M.DPS(state, ctx)
       local lambda = M.ProcRate(e.rate, hits, speed)
       local d
       if e.kind == "procDamage" then
-        d = lambda * e.avg * (1 - M.SPELL_MISS[off] / 100)
+        d = lambda * e.avg * (1 - ns.SpellModel.Miss(state, ctx) / 100)   -- (a spell: your spell hit counts, 5.3.0)
       else
         d = lambda * (e.attacks or 1) * state.swing * perSwing
       end

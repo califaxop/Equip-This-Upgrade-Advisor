@@ -239,6 +239,8 @@ function Diag.Model()
       t.assumedGlancing and " (glancing assumed)" or "", b.dpsInfo.speedMult,
       b.dpsInfo.flurryUptime > 0 and string.format(" (Flurry up %d%%)", b.dpsInfo.flurryUptime * 100 + 0.5) or "")
   elseif b.why.dps then f("DPS: %s", b.why.dps) end
+  local asm = ns.Evaluator.Assumptions(ctx)
+  if #asm > 0 then f("assumed: %s", table.concat(asm, "; ")) end
   if b.dps and b.dpsInfo.parts then
     local rows = {}
     for _, part in ipairs(b.dpsInfo.parts) do

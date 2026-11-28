@@ -52,6 +52,9 @@ function SE.Baseline(profile)
   s.crit = v(profile, "crit.melee") or 0
   s.spellCrit = v(profile, "critSpell.spell") or 0
   s.hit = (v(profile, "hit.melee") or 0) + (v(profile, "ratingBonus.CR_HIT_MELEE") or 0)
+  -- the off-hand's own hit (Forever's paper doll shows it apart when it differs: GetOffhandHitModifier)
+  local ohMod = v(profile, "hitOffhand.offHand")
+  s.ohHit = ohMod and (ohMod + (v(profile, "ratingBonus.CR_HIT_MELEE") or 0)) or s.hit
   s.spellHit = (v(profile, "hitSpell.spell") or 0) + (v(profile, "ratingBonus.CR_HIT_SPELL") or 0)
   s.haste = v(profile, "hasteMelee.melee") or 0
   s.expertise = v(profile, "expertise.mainHand") or 0
@@ -190,6 +193,7 @@ function SE.Apply(state, delta, talents, weapons)
   end
   s.spellCrit = state.spellCrit + g("INT") * state.slope.spellCritPerINT + rate(s, "CR_CRIT_SPELL", g("CRIT_RATING") + g("CRIT_SPELL_RATING"))
   s.hit = state.hit + rate(s, "CR_HIT_MELEE", g("HIT_RATING") + g("HIT_MELEE_RATING"))
+  s.ohHit = (state.ohHit or state.hit) + (s.hit - state.hit)
   s.spellHit = state.spellHit + rate(s, "CR_HIT_SPELL", g("HIT_RATING") + g("HIT_SPELL_RATING"))
   s.haste = state.haste + rate(s, "CR_HASTE_MELEE", g("HASTE_RATING") + g("HASTE_MELEE_RATING"))
   s.expertise = state.expertise + rate(s, "CR_EXPERTISE", g("EXPERTISE_RATING"))
@@ -212,6 +216,7 @@ function SE.Apply(state, delta, talents, weapons)
   -- stats given in % (set bonuses: "+1% crit"...)
   s.crit = s.crit + g("CRIT_PCT")
   s.hit = s.hit + g("HIT_PCT")
+  s.ohHit = s.ohHit + g("HIT_PCT")
   s.spellCrit = s.spellCrit + g("SPELLCRIT_PCT") + g("CRIT_PCT")
   s.dodge = s.dodge + g("DODGE_PCT")
   s.parry = s.parry + g("PARRY_PCT")

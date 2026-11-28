@@ -19,3 +19,13 @@ Earlier versions: README.md, "Recent changes". The engine's development notes: E
 - A tank's "where the numbers come from" shows threat for each stat.
 - New: `/eqn defense`: your miss, dodge, parry, block, crit and crushing chances against each
   attacker level, and how to check them in game.
+
+Phase 2: model accuracy
+- Fixed: against higher-level targets your melee miss and the target's dodge counted the level
+  difference twice (+0.6 % each vs a boss), for auto attacks and abilities.
+- Fixed: weapons that proc spell damage ignored your spell hit, so they were undervalued.
+- Fixed: the off-hand now uses its own hit (the game reports it apart), and a hunter's ranged
+  weapon skill now counts.
+- Shift on a tooltip lists what the model assumes for your character ("Assumed: ..."), e.g. a
+  tank's parry and ability threat, or a healer's overhealing. `/eqn model` shows it too.
+- Every formula is classified by source and confidence (EquipThisNext/MODEL_ASSUMPTIONS.md).

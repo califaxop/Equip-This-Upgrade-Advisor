@@ -143,7 +143,7 @@ end
 -- An item: the engine's comparison, as the tooltip and the quest rewards use it
 --   { kind = "upgrade" | "downgrade" | "same" | "new" | "equipped" | "unusable" | "unique" | "twohand" | "armortype",
 --     pct (the mix), metrics = { dps, hps, tps, ehp }, vs (link), partner (link), hand, enchant, parts,
---     unread (effects not counted), notes, pvp, confidence, reasons }
+--     unread (effects not counted), notes, pvp, confidence, reasons, assumptions }
 ---------------------------------------------------------------------------
 local BEST_ARMOR = { SHAMAN = 3, HUNTER = 3, WARRIOR = 4, PALADIN = 4 }   -- (armor subclass: 1 cloth ... 4 plate)
 local ARMOR_NAME = { [3] = "mail", [4] = "plate" }
@@ -196,7 +196,7 @@ function B.Compare(link)
   local Ev, ctx = E().Evaluator, E().Context()
   local function mix(x) return Ev.Score(ctx, x) end
   local c = { pct = mix(b) or 0, metrics = { dps = b.dps, hps = b.hps, tps = b.tps, ehp = b.ehp }, pvp = b.pvp,
-    notes = b.notes, confidence = res.confidence, reasons = res.reasons, equipLoc = item and item.equipLoc,
+    notes = b.notes, confidence = res.confidence, reasons = res.reasons, assumptions = res.assumptions, equipLoc = item and item.equipLoc,
     hand = b.slot == 17 and "oh" or nil, parts = {} }
   for _, p in ipairs(b.parts or {}) do
     local v = mix(p)

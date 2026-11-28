@@ -10,8 +10,23 @@ What each calculation is based on, and how far to trust it. Every formula is in 
 | **Inferred** | From observed behaviour, or from Classic server emulation (CMaNGOS Classic), not from Forever's own server (which isn't public). |
 | **Assumed** | Classic 1.12 mechanics, not checked for Forever. Shown to the player as "assumed" where it matters. |
 
-Phase 1 (5.3.0) covers defense and the choice of metric. Phase 2 classifies the other models
-(melee, ranged, spells, threat, stat conversions) the same way.
+Phase 1 (5.3.0) covers defense and the choice of metric. Phase 2 (5.3.0) classifies every other
+model below.
+
+The assumptions that touch a character's numbers are listed with each comparison
+(`Evaluator.Assumptions`). They show on the tooltip with Shift ("Assumed: ...") and in `/eqn model`,
+so none of them is silent.
+
+**Forever's UI files.** Forever's client loads `Camelot/PaperDollFrame.lua` first, then
+`Camelot/PaperDollFrameStats.lua`; where both define a constant, the later file's value is the one
+in effect. So:
+- `BASE_ENEMY_DODGE_CHANCE` is 5 / 5.5 / 6 / 6.5. The retail "Task 67449" table (−4.5 ... 0) in
+  the earlier file is replaced.
+- `ATTACK_POWER_MAGIC_NUMBER` is 14, not 3.5.
+
+**Forever-wide hit.** A level 42 Shaman with no hit gear or hit talents reads +5 % melee, off-hand,
+ranged and spell hit (`GetHitModifier` and the others, in-game test). The models use the game's
+number, so this is counted, whatever its cause.
 
 ## Defense
 
@@ -116,3 +131,86 @@ included since 5.3.0). They're only mixed into the verdict.
   as one gets threat as its metric, and the non-tank survival share of its build. "I tank" (or
   Protection) gives both.
 - **PvP numbers are their own** (`Evaluator.PvP`). They're never mixed into the verdict.
+
+## Melee (`Models/Melee.lua`)
+
+| Formula | Class |
+|---|---|
+| Miss vs a target 0-3 levels above, at full weapon skill: 5.0 / 5.2 / 5.4 / 9.0 %, less your hit | Documented by Forever's UI (`meleeMissChances`) |
+| The target's dodge, at full skill: 5.0 / 5.5 / 6.0 / 6.5 % | Documented by Forever's UI (`BASE_ENEMY_DODGE_CHANCE`, as loaded) |
+| Weapon skill under or over full (5 × level): ±0.04 % miss and dodge a point. **5.3.0 fix:** this was the whole gap to the target's defense, adding the level difference the tables already have (+0.6 % miss and dodge vs a +3 boss) | Assumed (Classic's 0.04; CMaNGOS uses 0.1-0.4 vs NPCs past 10 points) |
+| Dual wielding: +19 % miss for auto attacks, none for special attacks | Documented by Forever's UI (`DUAL_WIELD_HIT_PENALTY`) for the 19; Inferred (CMaNGOS) for specials |
+| Off-hand hit: the game's own (`GetOffhandHitModifier` + hit rating; **5.3.0**: it used the main hand's) | Verified in Forever (read) |
+| Off-hand damage: half | Assumed (Classic); talents that raise it aren't counted, shown as an assumption |
+| Crit vs higher levels: −0.04 % per point of the target's defense over your skill | Assumed (Classic; CMaNGOS has −0.2 % a point vs NPCs). Shown as an assumption |
+| Crits: double damage | Assumed (Classic); talents that raise it aren't counted |
+| Glancing chance and penalty: `GetGlancingBlowChance` / `GetGlancingBlowPenalty` for your skill and the target's level | Verified in Forever (0.2.0 test: 12 % / −5 % same level ... 42 % / −39 % at +3). If unreadable: 10 % + 2 % a point, −5 % (Classic), and the comparison says so (confidence) |
+| Target's parry: not counted (attacks from behind) | Assumed; shown to tanks, who attack from the front |
+| Special attacks (Stormstrike...): one roll, the crit share inside the table | Assumed (a simplification of Classic's two rolls: overstates their crit a little) |
+| Haste: the sheet's melee haste; Flurry up = 1 − (1 − crit)^swings | Verified (sheet); Flurry's value: the buff seen on you, else per rank (TalentInterpreter: its source is shown) |
+| Attack power to damage: AP / 14 × weapon speed | Documented by Forever's UI (`ATTACK_POWER_MAGIC_NUMBER`, as loaded) |
+
+## Ranged (`Models/Ranged.lua`, hunters)
+
+| Formula | Class |
+|---|---|
+| Miss and dodge: melee's tables, less ranged hit; your ranged weapon's skill under or over full moves them 0.04 % a point (**5.3.0**: skill wasn't counted) | Documented (tables); Assumed (0.04) |
+| No glancing; crits double | Assumed (Classic) |
+| Shot: the sheet's average ranged hit and speed, moved by gear; ammo and scopes are the flat part left | Verified in Forever (read) |
+| "Attack Power" gear counts for ranged too; Agility's ranged crit = its melee crit | Assumed (Classic) |
+
+## Spells and healing (`Models/Spells.lua`)
+
+| Formula | Class |
+|---|---|
+| Spell miss vs 0-3 levels above: 4 / 5 / 6 / 17 %, less spell hit, at least 1 % | Documented by Forever's UI (`spellMissChances`) for the table; Assumed (Classic) for the 1 % floor |
+| Spell crits 150 %; damage over time doesn't crit | Assumed (Classic). Shown as an assumption |
+| No partial resists from the target's level | Assumed. Shown as an assumption |
+| Spell damage and healing per spell: the game's spell data and coefficients (`Data/Generated.lua`) | Generated (Forever's client tables via wago.tools) |
+| Healing: every point counts (no overhealing) | Assumed. Shown to healers |
+
+## Mana
+
+| Formula | Class |
+|---|---|
+| Mana per Intellect: 15 | Documented by Forever's UI (`MANA_PER_INTELLECT`; over `INTELLECT_BREAK`) |
+| Regen while casting: the sheet's (`GetManaRegen`); Spirit's share per point: `GetManaRegenFromSpirit` / Spirit × casting / base | Verified (read); proportional per point: Assumed |
+| Over a fight of N seconds (180 by default, `/eqn fight`) you spend your pool plus regen; a rotation that costs more is cast that much less | Assumed (the fight length); not applied to a rotation learned from your own fights |
+
+## Item procs and use effects
+
+| Formula | Class |
+|---|---|
+| Chance on hit: the item's own (tooltip or game data); procs a minute: `ppm × speed / 60` a hit | Generated or read; where neither has it, once a minute: Assumed, and the comparison says which item |
+| Rate from Warcraft Logs where measured (`Data/MeasuredProcs.lua`) | Generated (Classic Era logs) |
+| Internal cooldown: rate / (1 + rate × cooldown) | Inferred (the standard expected-value model) |
+| A proc's spell damage: misses on the spell table, **with your spell hit (5.3.0: it ignored it)**; doesn't crit | Documented (table); Assumed (no crit) |
+| A stat proc's uptime: 1 − e^(−rate × duration); a use effect: duration / cooldown | Inferred |
+
+## Threat (`Models/Threat.lua`)
+
+| Formula | Class |
+|---|---|
+| Threat = damage × the "mod threat" auras on you for its school (stances, forms, Righteous Fury, talents, class passives) | Generated (Forever's spell data) |
+| Several modifiers multiply | Assumed |
+| A talent's modifier × its rank | Assumed (its description shows rank 1's: unconfirmed, counted as such) |
+| Abilities' own threat (Sunder Armor, Heroic Strike, Rockbiter...), healing threat, taunts: not counted | Shown to tanks as an assumption |
+
+## Stat engine (`StatEngine.lua`)
+
+| Formula | Class |
+|---|---|
+| Attack power, crit, dodge per stat point: the game's own conversions measured on your character (`GetAttackPowerForStat`, `GetCritChanceFromStat`...) | Verified in Forever |
+| % per rating point: `GetCombatRatingBonusForCombatRatingValue` | Verified in Forever (0.2.0 test) |
+| Health per Stamina: `UnitHPPerStamina` (else 10, listed as assumed) | Verified (read) |
+| Armor per Agility 2; block value per Strength 1/20 | Documented by Forever's UI (`ARMOR_PER_AGILITY`, `BLOCK_VALUE_PER_STRENGTH`) |
+| Talent conversions (Mental Dexterity: Intellect → attack power) | Verified on the sheet where measured; else per rank, counted as unconfirmed |
+
+## Abilities (`AbilityInterpreter.lua`, `Evaluator.PhysicalScale`)
+
+| Formula | Class |
+|---|---|
+| Weapon strikes: "N% weapon damage" from the spell's own description (the game resolves your talents into it), else game data; cooldown from the tooltip, else game data | Verified (read); each says its source |
+| Windfury Weapon: its chance, extra attacks and attack power from its description | Verified in Forever (0.4.0 test, `/eqn measure` agreed) |
+| Other physical abilities: your weapon's damage + AP at a normalized speed (1H 2.4, 2H 3.3, dagger 1.7, ranged 2.8), on the special attack table | Inferred (TBC's normalization; not confirmed for Forever). Shown as an assumption |
+| How often each is used: learned from your fights, else Warcraft Logs, else on cooldown | Phase 3 |

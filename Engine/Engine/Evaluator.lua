@@ -513,6 +513,27 @@ function Ev.Performance(state, ctx)
 end
 
 -- the metric a comparison picks its best slot by: healing for healers, else damage, else EHP
+-- The model's assumptions that touch this character's numbers: Classic mechanics not confirmed for
+-- Forever, and what isn't modelled (MODEL_ASSUMPTIONS.md). Shown with the comparison (Shift on a
+-- tooltip, /eqn model) so they're never silent (5.3.0).
+function Ev.Assumptions(ctx)
+  local a = {}
+  local function add(t) a[#a + 1] = t end
+  local rot = ctx.rotation or {}
+  if (ctx.melee or ctx.ranged) and (ctx.offset or 0) > 0 then
+    add("crit vs higher-level targets: 0.04% less per point of their defense over your skill (Classic)")
+  end
+  if ctx.melee and ctx.state and ctx.state.oh then add("off-hand hits do half damage; talents that raise it aren't counted") end
+  if ctx.tank then
+    add("your attacks can be parried from the front: not counted")
+    add("abilities' own threat (Sunder Armor, Heroic Strike...) and threat from healing aren't counted")
+  end
+  if next(rot.physical or {}) then add("abilities scale with a normalized weapon speed (1H 2.4, 2H 3.3, dagger 1.7, ranged 2.8: inferred)") end
+  if next(rot.rates or {}) then add("spell crits do 150%; no partial resists from the target's level (Classic)") end
+  if ctx.healer then add("overhealing isn't counted: all healing counts as useful") end
+  return a
+end
+
 -- The metric that decides, for both the best option (slot, bag partner) and the verdict shown
 -- (5.3.0: one choice for both; the bridge asks this too). A tank: threat; a healer: healing; else
 -- damage; with none of them, survival.
@@ -847,7 +868,10 @@ function Ev.Compare(ctx, candidate)
   if ctx.abilities and ctx.abilities.unchecked > 0 then reasons[#reasons + 1] = "an ability or imbue number isn't confirmed" end
   if b and b.assumedRates and #b.assumedRates > 0 then reasons[#reasons + 1] = "proc rate assumed (once a minute): " .. table.concat(b.assumedRates, ", ") end
   if b and b.notes then for _, n in ipairs(b.notes) do if n:find("assumed") or n:find("isn't modelled") then reasons[#reasons + 1] = n end end end
+  local tab = b and b.perf and b.perf.dpsInfo and b.perf.dpsInfo.table
+  if tab and tab.assumedGlancing then reasons[#reasons + 1] = "glancing blows assumed (Classic: the game's numbers weren't readable)" end
   res.reasons = reasons
+  res.assumptions = Ev.Assumptions(ctx)
   local serious = relevant(candidate.effects) > 0 or (b and relevant(b.lost) > 0) or (b and b.setUnknown and #b.setUnknown > 0)
   res.confidence = serious and "low" or (#reasons > 1 and "medium" or "high")
   return res

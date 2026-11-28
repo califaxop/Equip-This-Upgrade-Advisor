@@ -135,6 +135,10 @@ local function OnItemTooltip(tip, data)
       if c.confidence then
         tip:AddLine(GREY .. "Confidence " .. c.confidence .. ((c.reasons and #c.reasons > 0) and (": " .. table.concat(c.reasons, "; ")) or "") .. "|r", 1, 1, 1, true)
       end
+      -- what the model assumes for you (Classic mechanics not confirmed for Forever, what isn't counted)
+      if c.assumptions and #c.assumptions > 0 then
+        tip:AddLine(GREY .. "Assumed: " .. table.concat(c.assumptions, "; ") .. "|r", 1, 1, 1, true)
+      end
       tip:AddLine(GREY .. "For " .. B.ScoringLabel() .. "|r", 1, 1, 1, true)
     end
     tip:Show()

@@ -54,6 +54,23 @@ Forever is what the in-game checks are for (DEVELOPMENT.md, and below).
 Run against 5.2.0's code, 12 of these 16 fail. The 4 that pass check mechanics that were already
 right on their own: defense 2, 5 and 6, and the ring swap.
 
+## Phase 2 regression tests (5.3.0, `Tests/Phase2Tests.lua`)
+
+| Test | Checks |
+|---|---|
+| melee table at full skill | Miss 5.0 / 5.2 / 5.4 / 9.0 and dodge 5.0 / 5.5 / 6.0 / 6.5 vs +0..3 (Forever's tables), for auto and special attacks: the level difference counted once |
+| weapon skill under or over | ±0.04 % miss and dodge a point from full skill |
+| crit vs higher levels | −0.04 % a point of defense over your skill (assumed; pinned so a change is deliberate) |
+| dual wielding | +19 % for auto attacks, none for special attacks |
+| off-hand | Its own hit from `GetOffhandHitModifier`, moved by hit gear like the main hand's |
+| item procs | Spell damage procs miss on the spell table with your spell hit, at least 1 % |
+| ranged | The ranged weapon's skill moves miss and dodge; unread skill adds nothing |
+| spells | 4 / 5 / 6 / 17 % less spell hit, at least 1 %; crits 150 % |
+| assumptions | Shown for the character they touch (a tank's parry and threat, a healer's overhealing...), on the comparison |
+
+Run against the code before Phase 2, 6 of these 9 fail. The 3 that pass pin formulas kept as they
+were: crit vs higher levels, the dual-wield penalty, the spell table.
+
 ## In-game checks (5.3.0)
 
 1. `/eqn defense`. The miss, crit and crushing lines should match the game's own Defense tooltip
@@ -66,3 +83,6 @@ right on their own: defense 2, 5 and 6, and the ring swap.
    **Done in 5.3.0's test:** +4 Defense moved dodge, parry and block by +0.16 % each.
 3. As a tank (or with "I tank" ticked), hover a ring. The verdict and the slot it says it replaces
    should both follow threat and the slider.
+4. `/eqn target 3` then `/eqn model`: vs a +3 target at full weapon skill, miss is 9.0 % less your
+   hit (4.0 % with Forever's 5 %) and dodge 6.5 %. Shift on a tooltip shows "Assumed: ..." with what
+   the model assumes for you.
