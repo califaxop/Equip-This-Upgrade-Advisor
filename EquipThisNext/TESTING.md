@@ -58,6 +58,8 @@ right on their own: defense 2, 5 and 6, and the ring swap.
 
 1. `/eqn defense`. The miss, crit and crushing lines should match the game's own Defense tooltip
    (character sheet, hover Defense) for each attacker level.
+   **Done in 5.3.0's test:** the tooltip's crit (5.60 % vs +3), crit and crushing damage, crushing
+   from +3 only, and 440 vs raid bosses all match.
 2. Note the sheet's Dodge. Put on an item with Defense and no Agility or dodge, then `/eqn scan` and
    `/eqn defense`. The sheet's dodge should change by 0.04 % per Defense point. If it doesn't,
    the assumption in MODEL_ASSUMPTIONS.md ("Defense") is wrong for Forever.

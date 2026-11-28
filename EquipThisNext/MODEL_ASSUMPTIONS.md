@@ -48,6 +48,11 @@ With `D` your defense, `L` your level, and an attacker of level `a` (weapon skil
   defense gained since the sheet was read, less 0.2 % per level of difference.
 - Forever's own Defense tooltip says the same about extra defense: +0.04 % dodge, parry and block per
   point over 5 × level (`DEFAULT_STATDEFENSE_TOOLTIP`).
+- **The game's Defense tooltip agrees (5.3.0 test, defense 220 at level 44).** It says +0.00 % at
+  the cap, "-5.60 % Critical Strike chance" (the model's crit vs level 47: 5.60), crits for 200 %,
+  crushing from creatures 3+ levels above for 150 %, and no crits from raid bosses at 440 defense
+  (5 + (315 − 440) × 0.04 = 0). Its wording isn't the per-level table in the 71091 UI code, so the
+  live client (or another addon) words it differently, with the same numbers.
 - **Verified in Forever (5.3.0 test, level 44 Shaman, build 71091):**
   - Swapping in Ring of Defense (+4 Defense, nothing else that changes avoidance) took defense from
     216 to 220.
