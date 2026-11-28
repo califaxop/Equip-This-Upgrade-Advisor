@@ -61,5 +61,6 @@ right on their own: defense 2, 5 and 6, and the ring swap.
 2. Note the sheet's Dodge. Put on an item with Defense and no Agility or dodge, then `/eqn scan` and
    `/eqn defense`. The sheet's dodge should change by 0.04 % per Defense point. If it doesn't,
    the assumption in MODEL_ASSUMPTIONS.md ("Defense") is wrong for Forever.
+   **Done in 5.3.0's test:** +4 Defense moved dodge, parry and block by +0.16 % each.
 3. As a tank (or with "I tank" ticked), hover a ring. The verdict and the slot it says it replaces
    should both follow threat and the slider.

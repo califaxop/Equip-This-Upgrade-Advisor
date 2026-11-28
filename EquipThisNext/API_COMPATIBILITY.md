@@ -11,7 +11,7 @@ The full list of functions read, and what was found while verifying them, is in 
 | Function | Use | Status |
 |---|---|---|
 | `UnitDefenseSkill("player")` → base, modifier | Defense skill (base + modifier, as Forever's paper doll's `GetEffectiveDefenseSkill`) | Verified in Forever (read since 0.1.x). `UnitDefense` doesn't exist on Forever (DEVELOPMENT.md) |
-| `GetDodgeChance()`, `GetParryChance()`, `GetBlockChance()` | Avoidance on the sheet, which includes defense vs your own level | Read: Verified in Forever. That defense is included: Inferred (CMaNGOS Classic; MODEL_ASSUMPTIONS.md, check with `/eqn defense`) |
+| `GetDodgeChance()`, `GetParryChance()`, `GetBlockChance()` | Avoidance on the sheet, which includes defense vs your own level | Read, and that defense is included (0.04 % a point, below 5 × level too): Verified in Forever (5.3.0 test, MODEL_ASSUMPTIONS.md) |
 | `GetShieldBlock()` | Block value | Verified in Forever (read) |
 | `GetCombatRatingBonusForCombatRatingValue(CR_DEFENSE_SKILL, 100)` | Defense Rating → skill | Verified in Forever: 1 skill per point (0.2.0 test) |
 | `C_PaperDollInfo.GetArmorEffectiveness(armor, attackerLevel)` | Armor reduction vs levels L..L+3 and 63 | Verified in Forever (24.0 % at 1256 armor vs level 42, 0.2.0 test) |

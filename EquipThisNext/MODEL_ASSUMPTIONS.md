@@ -36,7 +36,7 @@ With `D` your defense, `L` your level, and an attacker of level `a` (weapon skil
 | Enemy misses you | `5 − (5a − D) × 0.04` (0-100 %) | Documented by Forever's UI (`GetEnemyChanceToMiss`) |
 | Enemy crits you | `5 + (5a − D) × 0.04` (0-100 %) | Documented by Forever's UI (`GetEnemyCritChance`) |
 | Crushing blow (NPCs) | `2 × (5a − min(D, 5L)) − 15` when `5a − min(D, 5L) ≥ 15`, else 0 | Documented by Forever's UI (`GetEnemyCrushingBlowChance`): **defense above 5 × level doesn't reduce it** |
-| Your dodge, parry, block vs that attacker | `sheet + 0.04 × (D − D_sheet) − 0.2 × (a − L)` | Inferred (see below) |
+| Your dodge, parry, block vs that attacker | `sheet + 0.04 × (D − D_sheet) − 0.2 × (a − L)` | The sheet part: Verified in Forever (5.3.0 test, below); the level part: Inferred (CMaNGOS) |
 
 **The sheet's dodge, parry and block already include your defense.**
 - CMaNGOS Classic (`Player::UpdateDodgePercentage`, `UpdateParryPercentage`, `UpdateBlockPercentage`)
@@ -48,9 +48,13 @@ With `D` your defense, `L` your level, and an attacker of level `a` (weapon skil
   defense gained since the sheet was read, less 0.2 % per level of difference.
 - Forever's own Defense tooltip says the same about extra defense: +0.04 % dodge, parry and block per
   point over 5 × level (`DEFAULT_STATDEFENSE_TOOLTIP`).
-- **Not verified in Forever:** Forever's server isn't public. `/eqn defense` shows how to check: swap
-  in an item with Defense and nothing else that changes dodge. The sheet's Dodge should move 0.04 %
-  per point.
+- **Verified in Forever (5.3.0 test, level 44 Shaman, build 71091):**
+  - Swapping in Ring of Defense (+4 Defense, nothing else that changes avoidance) took defense from
+    216 to 220.
+  - The sheet moved from dodge 6.65 %, parry 4.84 %, block 4.84 % to 6.81 %, 5.00 %, 5.00 %:
+    +0.16 % each, 4 × 0.04.
+  - Below 5 × level counts too: at 216 the sheet's parry and block were 5 − 4 × 0.04 = 4.84 %.
+  - An earlier reading of dodge was off by a buff; the repeat without it gave the numbers above.
 
 A sheet value of 0 means you can't do it (no parry skill, no shield). It stays 0, whatever your
 defense. Block counts only with a shield equipped (the state's `hasShield`), whatever the sheet says.
@@ -76,9 +80,8 @@ Before 5.3.0 there were two bugs:
 
 ### Still unverified for Forever
 
-- That the sheet includes defense as above (inferred from CMaNGOS; the in-game check is above).
-- The 0.04 % per point itself for dodge, parry and block. It's documented by Forever's UI as text
-  only; the miss and crit 0.04 is in its code.
+- Against higher-level attackers, avoidance falls 0.2 % per level (0.04 × 5 weapon skill per
+  level). Inferred from CMaNGOS; the sheet only shows your own level.
 - Players can't crush (no crushing in PvP), and NPCs' extra dodge at higher skill doesn't apply to
   players (CMaNGOS).
 - In PvP, CMaNGOS uses at least your maximum defense. The model uses your defense as it is.
