@@ -226,7 +226,7 @@ ability's and spell's casts per second of fighting are learned, per class and ta
 | Casts = the spell's damage / the model's damage per cast, for that fight's character | Inferred (the model's per-cast damage is itself classified above) |
 | "Fighting" time = combat time × auto-attack uptime (measured auto-attack damage / the model's) | Inferred: the model is always attacking, so rates are on its footing |
 | Each fight learned with its own character, averaged weighted by fighting time | Inferred (5.3.0; was: damage added up over levels and divided by today's damage per cast) |
-| Enemies in a fight: `C_DamageMeter.GetCombatSessionFromID(id, 10)` (EnemyDamageTaken), sources with damage | Documented by Forever's API documentation; not yet verified in game |
+| Enemies in a fight: `C_DamageMeter.GetCombatSessionFromID(id, 10)` (EnemyDamageTaken), sources with damage | Verified in Forever (5.3.0 test: one enemy and a pack told apart) |
 | More than one enemy took damage: the fight is left out | Inferred: area spells hit each enemy, so their rate per target comes out high. Anyone's damage counts, so in a group an enemy others hit counts too (cautious: fewer fights are learned from) |
 | Enemy count unreadable: learned from as before, and counted ("enemies unread" in `/eqn model`) | Assumed one target. Never silent |
 | Melee and ranged: auto-attacking less than half the fight (`MIN_UPTIME` 0.5): left out | Inferred: casts at the pull over a few seconds of attacking give high rates |

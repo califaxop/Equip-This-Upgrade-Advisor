@@ -17,7 +17,7 @@ The full list of functions read, and what was found while verifying them, is in 
 | `C_PaperDollInfo.GetArmorEffectiveness(armor, attackerLevel)` | Armor reduction vs levels L..L+3 and 63 | Verified in Forever (24.0 % at 1256 armor vs level 42, 0.2.0 test) |
 | `UnitLevel("player")` | Your level, the defense cap (5 × level) | Verified in Forever |
 | `C_DamageMeter.GetCombatSessionSourceFromID(id, 0 or 2, guid)` | Your damage and healing per spell in a fight (the fight recorder) | Verified in Forever (read since 0.4.x) |
-| `C_DamageMeter.GetCombatSessionFromID(id, 10)` | Enemies that took damage in a fight (`combatSources`, `totalAmount`): a fight with more than one isn't learned from | Documented (`DamageMeterDocumentation`, `DamageMeterType.EnemyDamageTaken` = 10, build 71091); EllesmereUI's meter reads the same on Forever. Not verified by Equip This! yet. Unreadable is "unknown", never 1 |
+| `C_DamageMeter.GetCombatSessionFromID(id, 10)` | Enemies that took damage in a fight (`combatSources`, `totalAmount`): a fight with more than one isn't learned from | Verified in Forever (5.3.0 test: a single enemy read as 1, a pack as more than one; none unread). Documented in `DamageMeterDocumentation` (`DamageMeterType.EnemyDamageTaken` = 10, build 71091). Unreadable is "unknown", never 1 |
 
 ## Forever's UI code (client 1.60.1.71091) the defense model follows
 

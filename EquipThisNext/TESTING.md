@@ -104,3 +104,5 @@ Run against the code before Phase 3, all 7 fail.
    "fights learned from" line should say 1 left out "with more than one enemy", and "enemies
    unread: 0". If unread goes up instead, Forever doesn't give the enemy count
    (API_COMPATIBILITY.md).
+   **Done in 5.3.0's test:** a pack left out "with more than one enemy", a single enemy learned
+   from, enemies unread 0.
