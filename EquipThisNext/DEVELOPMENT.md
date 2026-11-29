@@ -861,3 +861,21 @@ Found, not fixed (data, recorded in MODEL_ASSUMPTIONS.md):
 - Consecration, Holy Shield and Seal of Command aren't in the generated spell data, so they're
   dropped even when learned. Adding them means regenerating `Data/Generated.lua` from Forever's
   game tables.
+
+## Engineering review, Phase 5: tests and diagnostics (Equip This! 5.3.0)
+
+- The offline harness (`Tests/run.lua`, Lua 5.1, the mock client) already covered most of the
+  review's list. Added for the gaps (`Tests/Phase5Tests.lua`): dual wielding (both hands offered,
+  off-hand-only weapons), a two-hander replacing a one-hander and shield, trinkets, and every one of
+  the 27 specs with 8 kinds of item (status, main metric, no NaN or infinite numbers). No defects
+  found by them.
+- TESTING.md maps each area of the list to its tests ("Coverage") and every confirmed defect of
+  Phases 1-4 to its regression test ("Regression index").
+- Automated: `.github/workflows/tests.yml` runs the tests on every push and pull request; the
+  release workflow runs them before building and won't upload on a failure. Both check that
+  `Engine/` is the bundled `EquipThisNext/` (a release with a stale engine was possible before).
+- Diagnostics (in game): `/eqn model` (the model, assumptions, learned rotation and the fight
+  recorder's counts), `/eqn defense` (each outcome per attacker level), `/eqn measure` (the model
+  against the damage meter), `/eqn sheet`, `/eqn weights`, `/eqn compare`, `/eqn dump`.
+
+Totals: 201 tests, all passing.

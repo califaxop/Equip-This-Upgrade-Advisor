@@ -18,6 +18,10 @@ Or `python3 tools/run_next_tests.py` (needs `pip install lupa`).
 shipped copy, in the sub-namespace `ns.Engine`). Edit `EquipThisNext/`, then bundle; never edit
 `Engine/` by hand.
 
+They also run on GitHub: `.github/workflows/tests.yml` on every push and pull request, and the
+release workflow runs them before building, so a failing test stops a CurseForge upload. Both also
+check that `Engine/` is the bundled `EquipThisNext/`.
+
 Passing tests only mean the code does what the mock and the fixtures describe. Whether they match
 Forever is what the in-game checks are for (DEVELOPMENT.md, and below).
 
@@ -29,6 +33,66 @@ Forever is what the in-game checks are for (DEVELOPMENT.md, and below).
 | `FixtureClass.lua`, `FixtureSpecs.lua` | Every class and spec at level 60 (27 specs), from Warcraft Logs stat profiles |
 | `FixtureTalents.lua` | Talent trees |
 | `Phase1Tests.lua`'s `tank()` | A level 60 tank vs a level 63 boss: defense 320 (20 over the cap), dodge 10 %, parry 12 %, block 15 % with a shield, 0.4 defense skill per Defense Rating point |
+
+## Coverage (Phase 5)
+
+The engine's pure modules (`Engine/`, `Models/`, `Data/`) are tested offline; the scanners and UI
+through the mock client. What each area of the review's list is covered by:
+
+| Area | Tests |
+|---|---|
+| Stat conversion | EngineTests "the game's own conversions, per point"; "10 attack power adds exactly 10 / 14 x speed" |
+| Gear stat application | EngineTests "comparing a ring"; "the swing's flat part"; M4 "stat procs and use effects" |
+| Weapon replacement | EngineTests "a one-hander for a two-hander"; "0.3.1: a weapon type you haven't trained"; Phase4 "in a form..." |
+| Dual wielding | Phase2 "dual wielding", "off-hand"; Phase5 "a one-hander is offered for both hands", "an off-hand-only weapon" |
+| Two-handers | EngineTests "a one-hander for a two-hander"; Phase5 "a two-hander for a one-hander and shield"; EQT5 "an off-hand with a two-hander" |
+| Shields | EngineTests "with a shield in your bags"; Phase1 "defense 7, shield or not"; Phase5 "a two-hander for a one-hander and shield" |
+| Rings and trinkets | Phase1 "pick", "rings", "the mix picks too"; Phase4 "a worn ring"; Phase5 "trinkets" |
+| Set bonuses | EngineTests "set bonuses"; "0.3.1: an active set bonus" |
+| Procs | M4 "proc rates", "a proc whose rate the game hides"; Phase2 "item procs that deal spell damage" |
+| Talent conversions | EngineTests "talents: Mental Dexterity..."; "Flurry"; Phase3 "a respec" |
+| Metric selection (DPS / HPS / threat / EHP) | Phase1 "metric"; EQT5 "the verdict is the engine's own score"; Phase5 every spec's main metric |
+| Survival | EngineTests "survivability"; Phase1 defense 1-7 |
+| Defense Rating → skill | Phase1 "defense 3" |
+| Defense skill in EHP | Phase1 "defense 1", "defense 2" |
+| Defense counted once | Phase1 "defense 4"; Phase2 "Increased Defense +4: read once" |
+| Profile validation | ProfileTests "Validate: ..." (4 tests) |
+| Comparisons | EngineTests, M3 in game (mock); Phase5 every spec with a ring, trinket, chest, two-hander, one-hander, shield, off-hand item and ranged weapon: a sensible status and no NaN or infinite numbers |
+
+Fixtures for every class and spec: `FixtureClass.lua` / `FixtureSpecs.lua` (27 specs at level 60,
+from Warcraft Logs stat profiles); a real character: `FixtureShaman42.lua`.
+
+## Regression index (5.3.0)
+
+Every defect confirmed in the review, and its test:
+
+| Phase | Defect | Test |
+|---|---|---|
+| 1 | Defense from gear counted twice | Phase1 "defense 4" |
+| 1 | The sheet's defense applied again | Phase1 "defense 1", "defense 4" |
+| 1 | Parry or dodge from defense where the sheet has none | Phase1 "defense 7" |
+| 1 | "+N Defense" raised dodge only | Phase1 "defense 3" |
+| 1 | Unread defense counted as 0 | Phase1 "defense not on the sheet" |
+| 1 | Slot and bag partner picked by damage, verdict by the mix | Phase1 "pick", "rings", "the mix picks too"; EQT5 "the verdict is the engine's own score" |
+| 1 | A tank's parts had no threat | Phase1 "threat is built from the same damage parts" |
+| 1 | A hunter's ranged weapon "isn't modelled" | Phase1 "a hunter's ranged weapon" |
+| 2 | Level difference counted twice in melee miss and dodge | Phase2 "melee table at full skill" |
+| 2 | Proc spell damage ignored spell hit | Phase2 "item procs that deal spell damage" |
+| 2 | Off-hand used the main hand's hit | Phase2 "off-hand" |
+| 2 | Ranged weapon skill ignored | Phase2 "ranged" |
+| 2 | "Increased Defense +4" read twice | Phase2 "Increased Defense +4: read once" |
+| 2 | Raw "DEFENSE_SKILL" on the tooltip | Phase2 "every stat the engine counts has a name" |
+| 2 | Per-spec settings lost after a /reload | EQT5 "settings saved for your spec reach the engine" |
+| 2 | Ticking I tank after a comparison kept the cached one | EQT5 "ticking I tank after a comparison" |
+| 3 | Earlier levels' fights made learned rates low | Phase3 "a fight from an earlier level" |
+| 3 | Multi-target fights inflated area spells | Phase3 "more than one enemy", "the enemy count" |
+| 3 | Low auto-attacking fights; the limit then too strict (0.5, 0.3) | Phase3 "a fight with little auto-attacking" |
+| 3 | A respec kept the old rates | Phase3 "a respec starts the averages over" |
+| 3 | An empty fight log "repaired" away | Phase3 "a log from before 5.3.0" |
+| 4 | Druid forms scored on weapon damage and skill | Phase4 "in a form..." (2 tests) |
+| 4 | Tanking by stance only half recognized | EQT5 "tanking by stance, form or aura" |
+| 4 | A worn ring compared against the other | Phase4 "a worn ring that isn't unique" |
+| 4 | Rage and energy named for a shaman | Phase4 "confidence names rage and energy" |
 
 ## Phase 1 regression tests (5.3.0, `Tests/Phase1Tests.lua`)
 
@@ -102,6 +166,18 @@ already right.
 
 Run against the code before Phase 4, 6 of these 8 fail. "Out of form" and "not modelled, said"
 were checked against the new code only (the second is new behaviour).
+
+## Phase 5 tests (5.3.0, `Tests/Phase5Tests.lua`)
+
+| Test | Checks |
+|---|---|
+| dual wielding, both hands | A one-hander is offered for each hand; the main hand gains more and is chosen |
+| off-hand-only weapon | Can't use without dual wielding; usable with it |
+| two-hander for one-hander and shield | Both removed; EHP down (block, armor and Stamina gone), DPS up |
+| trinkets | The weaker for your metric is replaced (damage vs all survival); a worn one says Equipped |
+| every spec, every kind of item (27 tests) | The main metric (Protection: threat, healers: healing, else damage); 8 kinds of item each give a sensible status and finite numbers |
+
+These cover gaps rather than defects: all pass on the code before Phase 5 too.
 
 ## In-game checks (5.3.0)
 

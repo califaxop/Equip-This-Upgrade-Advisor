@@ -1,0 +1,22 @@
+# Runs Equip This!'s tests (EquipThisNext/Tests, offline, Lua 5.1) on every push and pull request,
+# and checks that the shipped engine (Engine/) is the bundled source (EquipThisNext/).
+# See EquipThisNext/TESTING.md.
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lua 5.1
+        run: sudo apt-get install -y -qq lua5.1 >/dev/null
+      - name: Run the tests
+        run: cd EquipThisNext && lua5.1 Tests/run.lua
+      - name: Engine/ is the bundled EquipThisNext/
+        run: |
+          python3 tools/next/bundle.py . >/dev/null
+          git diff --exit-code --stat -- Engine || { echo "::error::Engine/ isn't the bundled EquipThisNext/: run python3 tools/next/bundle.py ."; exit 1; }

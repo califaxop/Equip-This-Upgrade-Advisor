@@ -52,3 +52,7 @@ Phase 4: classes and specs
 - Fixed: the confidence line mentioned rage and energy to classes that don't use them.
 - What isn't modelled for your class is listed on Shift: pets, poisons, a paladin's Consecration,
   Holy Shield and Seal of Command.
+
+Phase 5: tests
+- More tests (201): dual wielding, two-handers and shields, trinkets, and every class and spec with
+  every kind of item. They run automatically, and a release stops if one fails.

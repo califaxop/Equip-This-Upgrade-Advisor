@@ -57,6 +57,16 @@ jobs:
           fi
           echo "release=$RELEASE" >> "$GITHUB_OUTPUT"
 
+      # nothing is released unless the tests pass and the shipped engine (Engine/) is the bundled
+      # source (EquipThisNext/): EquipThisNext/TESTING.md
+      - name: Run the tests
+        if: steps.check.outputs.release == 'yes'
+        run: |
+          sudo apt-get install -y -qq lua5.1 >/dev/null
+          (cd EquipThisNext && lua5.1 Tests/run.lua)
+          python3 tools/next/bundle.py . >/dev/null
+          git diff --exit-code --stat -- Engine || { echo "::error::Engine/ isn't the bundled EquipThisNext/: run python3 tools/next/bundle.py ."; exit 1; }
+
       - name: Build the zip
         if: steps.check.outputs.release == 'yes'
         run: |
