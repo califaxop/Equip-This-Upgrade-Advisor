@@ -31,6 +31,7 @@ local function loadEQT(db)
   UIParent = permissive(); ChatFontNormal = {}; Settings = nil; InterfaceOptions_AddCategory = function() end
   hooksecurefunc = function() end
   UISpecialFrames = {}
+  MinimalSliderWithSteppersMixin = { Label = { Right = 2 }, Event = { OnValueChanged = "OnValueChanged" } }   -- (the game's, for the settings window)
   format, tinsert, tremove, wipe = string.format, table.insert, table.remove, function(t) for k in pairs(t) do t[k] = nil end return t end
   EquipThisDB = db
   EquipThisEngineDB = nil
@@ -219,5 +220,23 @@ T.Test("5.3: settings saved for your spec reach the engine even when pushed befo
   T.Near(ns.Engine.Context().mix, 0.6, 1e-9, "your mix")
   T.Ok(c.metrics.tps ~= nil, "threat on the tooltip")
   ns.Bridge.SetTank(false); ns.Bridge.Sync()
+end)
+
+T.Test("5.3: hovering I tank says it's for tanking in a spec that isn't a tanking one (and why Protection needn't tick it)", function()
+  local ns = loadEQT(nil)
+  local w = ns.OpenOptions()
+  local row
+  for _, e in ipairs(w.index) do if e.label == "I tank" then row = e.frame end end
+  T.Ok(row, "the row")
+  local text = {}
+  local GT = GameTooltip
+  GameTooltip = setmetatable({ AddLine = function(_, t) text[#text + 1] = t end }, { __index = function() return function() end end })
+  row.scripts.OnEnter(row)
+  T.Ok(table.concat(text, " "):find("isn't a tanking one", 1, true), "not a tanking spec: " .. table.concat(text, " "))
+  ns.db.spec = "Protection"
+  text = {}; row.scripts.OnEnter(row)
+  T.Ok(table.concat(text, " "):find("always scored as a tank", 1, true), "Protection: " .. table.concat(text, " "))
+  ns.db.spec = "auto"
+  GameTooltip = GT
 end)
 

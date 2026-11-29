@@ -147,8 +147,16 @@ local function PageBuild(_, R)
     function(t) return format("%d%% %s, %d%% survivability", (1 - t) * 100 + 0.5, main(), t * 100 + 0.5) end, changed,
     "Left: more damage (healing, threat); right: more survivability.", nil, 180)
   R:Track({ Refresh = function() mixRow.label:SetText("Weighing " .. main()) end })
-  local tank = R:Check("I tank", { function() return B.IsTank() end, function(v) B.SetTank(v) end }, changed,
-    "Score threat and survivability as a tank: threat (your damage times your stance, form or aura's threat, from Forever's own data) takes damage's place, and survivability counts as a tank's. Protection always tanks; a Defensive Stance, Bear Form or Righteous Fury does too.")
+  -- (the tooltip names your spec: ticking it means you tank in a spec that isn't a tanking one)
+  local function tankTip()
+    local how = "Gear is then scored for threat instead of damage (your damage times your stance, form or aura's threat, from Forever's own data), with survivability counted as a tank's."
+    if B.IsTankSpec() then
+      return "You're Protection: a tanking spec, always scored as a tank, so there's nothing to tick.\n\n" .. how
+    end
+    return string.format("Tick this only if you tank as %s, a spec that isn't a tanking one (an off-tank, a Feral bear, an Enhancement shaman tanking dungeons...). "
+      .. "Protection is scored as a tank on its own.\n\n%s\n\nKept for this spec only: your other specs aren't changed.", tostring(B.Tree() or "your spec"), how)
+  end
+  local tank = R:Check("I tank", { function() return B.IsTank() end, function(v) B.SetTank(v) end }, changed, tankTip)
   local tr = tank.Refresh
   tank.Refresh = function() tr(); tank.SetActive(not B.IsTankSpec()) end
   local raidOpts = {}
