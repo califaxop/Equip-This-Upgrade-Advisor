@@ -1,8 +1,14 @@
 -- FightRecorder (Equip This! 5.0): after each fight, what the game's damage meter says you did.
---   learn (on by default; stays on your computer): your damage and healing per spell are added up
---     per class and spec, and every few fights the rotation is learned from them again (the same
---     way /eqn measure does), so comparisons follow how you really play. Older fights count less
---     (the totals halve past 60 fights).
+--   learn (on by default; stays on your computer): each fight is turned into casts a second of
+--     fighting (the same way /eqn measure does), with that fight's own character, so a fight from
+--     an earlier level counts the same as today's (5.3.0: the damage was added up and divided by
+--     today's damage per cast, so leveling made the rates come out low). Those are averaged per
+--     class and spec, weighted by the time you were fighting, and every few fights the rotation is
+--     learned from them again, so comparisons follow how you really play. Older fights count less
+--     (the totals halve past 60 fights). Left out (5.3.0): fights where more than one enemy took
+--     damage (area spells hit each), and melee or ranged fights you were auto-attacking less than
+--     half of. A respec (a talent with fewer points than before) starts the averages over; the
+--     rotation learned before is used until the new one is learned.
 --   share (opt in, off by default): each fight is also kept as an anonymous record (no name, realm
 --     or IDs: class, spec, level, fight length, damage and healing per spell, the model's split) for
 --     /eqt report, to paste to the author. Nothing leaves the game on its own: addons can't send
@@ -17,6 +23,8 @@ FR.MAX_FIGHT = 3600     -- seconds: no single fight is longer (anything above is
 FR.LEARN_AFTER = 8      -- fights before the first learning
 FR.RELEARN_EVERY = 3    -- fights between learnings
 FR.HALVE_AFTER = 60     -- fights: then the totals halve
+FR.MIN_UPTIME = 0.5     -- melee and ranged: a fight you were auto-attacking less of isn't learned from
+FR.LOG_VERSION = 2      -- (5.3.0: per-fight rates; a log from before is replaced)
 FR.SHARE_MAX = 200
 FR.REMIND_AT = 25       -- new records before the "time to share" reminder
 -- ...and at most once per reminder window, twice a week: after the weekly maintenance (Wednesday,
@@ -32,32 +40,86 @@ local function byName(spells)
   return out
 end
 
--- add one fight to the totals; learn again when it's time. Pure apart from ns.db.
-function FR.Add(ctx, key, dmg, heal, duration)
-  local db = ns.db
-  db.fightLog = db.fightLog or {}
-  local log = db.fightLog[key] or { duration = 0, fights = 0, spells = {}, healing = {}, learnedAt = 0 }
-  db.fightLog[key] = log
-  log.duration, log.fights = log.duration + duration, log.fights + 1
-  for n, a in pairs(dmg) do log.spells[n] = (log.spells[n] or 0) + a end
-  for n, a in pairs(heal) do log.healing[n] = (log.healing[n] or 0) + a end
-  if log.fights > FR.HALVE_AFTER then
-    log.duration, log.fights, log.learnedAt = log.duration / 2, log.fights / 2, (log.learnedAt or 0) / 2
-    for n, a in pairs(log.spells) do log.spells[n] = a / 2 end
-    for n, a in pairs(log.healing) do log.healing[n] = a / 2 end
+-- your talent points by talent name (to see a respec); nil when the talents weren't read
+local function ranks(profile)
+  local t = profile.talents
+  if not (t and t.readable) then return nil end
+  local out = {}
+  for _, n in ipairs(t.nodes or {}) do
+    if (n.rank or 0) > 0 then out[n.name] = (out[n.name] or 0) + n.rank end
   end
-  if log.fights >= FR.LEARN_AFTER and log.fights - (log.learnedAt or 0) >= FR.RELEARN_EVERY then
-    local rec = ns.Evaluator.RecordFrom(ctx, log.spells, log.healing, log.duration, log.fights)
-    local rot = ns.Evaluator.LearnRotation(ctx, rec)
-    if rot.source == "measured" then
-      rot.auto = true
-      db.rotation = db.rotation or {}
-      db.rotation[key] = rot
-      log.learnedAt = log.fights
-      ns.evalContext = nil
-      ns.Cache.Invalidate("evaluation")
-      return rot
+  return out
+end
+local function respecced(before, now)
+  for name, r in pairs(before or {}) do if (now[name] or 0) < r then return true end end
+  return false
+end
+local function newLog()
+  return { v = FR.LOG_VERSION, duration = 0, active = 0, fights = 0, learnedAt = 0, rates = {}, strikes = {}, physical = {},
+    skipped = { targets = 0, uptime = 0 }, unknownTargets = 0, restarts = 0 }
+end
+local function scale(log, x)
+  log.duration, log.active, log.fights, log.learnedAt = log.duration * x, log.active * x, log.fights * x, log.learnedAt * x
+  for n, a in pairs(log.rates) do log.rates[n] = a * x end
+  for n, a in pairs(log.strikes) do log.strikes[n] = a * x end
+  for _, ph in pairs(log.physical) do ph.k = ph.k * x end
+end
+
+-- why a fight isn't learned from ("targets", "uptime"), or nil. enemies: Meter.Enemies (nil: unread)
+function FR.Skip(ctx, rec, enemies)
+  if enemies and enemies > 1 then return "targets" end
+  local up = ns.Evaluator.Uptime(ctx, rec)
+  if up and up < FR.MIN_UPTIME then return "uptime" end
+end
+
+-- add one fight; learn again when it's time. Pure apart from ns.db. Returns the rotation when it
+-- was learned, and why the fight was left out when it was.
+function FR.Add(ctx, key, dmg, heal, duration, enemies)
+  local db = ns.db
+  local Ev = ns.Evaluator
+  db.fightLog = db.fightLog or {}
+  local log = db.fightLog[key]
+  if not (log and log.v == FR.LOG_VERSION) then log = newLog(); db.fightLog[key] = log end
+  local now = ranks(ctx.profile)
+  if now then
+    if respecced(log.talents, now) then
+      local keep = { skipped = log.skipped, unknownTargets = log.unknownTargets, restarts = log.restarts + 1 }
+      log = newLog()
+      for k, x in pairs(keep) do log[k] = x end
+      db.fightLog[key] = log
     end
+    log.talents = now
+  end
+  if not enemies then log.unknownTargets = log.unknownTargets + 1 end
+  local rec = Ev.RecordFrom(ctx, dmg, heal, duration, 1)
+  local why = FR.Skip(ctx, rec, enemies)
+  if why then
+    log.skipped[why] = log.skipped[why] + 1
+    return nil, why
+  end
+  local one = Ev.LearnRotation(ctx, rec)
+  local active = duration * (one.uptime or 1)
+  log.duration, log.active, log.fights = log.duration + duration, log.active + active, log.fights + 1
+  for n, r in pairs(one.rates) do log.rates[n] = (log.rates[n] or 0) + r * active end
+  for n, r in pairs(one.strikes) do log.strikes[n] = (log.strikes[n] or 0) + r * active end
+  for n, ph in pairs(one.physical or {}) do
+    local t = log.physical[n] or { k = 0, ranged = ph.ranged }
+    t.k = t.k + ph.k * active
+    log.physical[n] = t
+  end
+  if log.fights > FR.HALVE_AFTER then scale(log, 0.5) end
+  if log.fights >= FR.LEARN_AFTER and log.fights - log.learnedAt >= FR.RELEARN_EVERY and log.active > 0 then
+    local rot = { rates = {}, strikes = {}, physical = {}, source = "measured", auto = true, fights = log.fights,
+      uptime = log.active / log.duration }
+    for n, a in pairs(log.rates) do rot.rates[n] = a / log.active end
+    for n, a in pairs(log.strikes) do rot.strikes[n] = a / log.active end
+    for n, ph in pairs(log.physical) do rot.physical[n] = { k = ph.k / log.active, ranged = ph.ranged } end
+    db.rotation = db.rotation or {}
+    db.rotation[key] = rot
+    log.learnedAt = log.fights
+    ns.evalContext = nil
+    ns.Cache.Invalidate("evaluation")
+    return rot
   end
 end
 
@@ -106,7 +168,7 @@ function FR.OnCombatEnd()
   local dmg, heal = byName(m.spells), byName(h and h.spells)
   local key = ns.Evaluator.RotationKey(ctx.profile)
   FR.fights = (FR.fights or 0) + 1
-  if db.learn then FR.Add(ctx, key, dmg, heal, sess.duration) end
+  if db.learn then FR.Add(ctx, key, dmg, heal, sess.duration, (Meter.Enemies(sess.id))) end
   if db.share then FR.Share(ctx, dmg, heal, sess.duration) end
 end
 
@@ -152,7 +214,8 @@ function FR.Repair()
   end
   db.shared = kept
   for key, log in pairs(db.fightLog or {}) do
-    if type(log.duration) ~= "number" or (log.fights or 0) <= 0 or log.duration / log.fights > FR.MAX_FIGHT then
+    -- (5.3.0: a log may hold no fights yet, every one left out so far: that's not a glitch)
+    if type(log.duration) ~= "number" or ((log.fights or 0) > 0 and log.duration / log.fights > FR.MAX_FIGHT) then
       db.fightLog[key] = nil
       if db.rotation and db.rotation[key] and db.rotation[key].auto then db.rotation[key] = nil end
       rots = rots + 1

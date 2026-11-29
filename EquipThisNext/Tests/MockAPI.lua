@@ -281,6 +281,12 @@ C_DamageMeter = {
   GetAvailableCombatSessions = function() return MOCK.meter and { { sessionID = MOCK.meter.id or 7, name = "Target Dummy", durationSeconds = MOCK.meter.duration } } or {} end,
   GetSessionDurationSeconds = function(t) return MOCK.meter and MOCK.meter.duration end,
   ResetAllCombatSessions = function() MOCK.meter = nil end,
+  -- (MOCK.meter.enemies = { amount, ... }: the enemies' damage taken; nil: the game lists none)
+  GetCombatSessionFromID = function(id, kind)
+    local list = {}
+    if kind == 10 then for _, a in ipairs(MOCK.meter and MOCK.meter.enemies or {}) do list[#list + 1] = { name = "Enemy", totalAmount = a } end end
+    return { combatSources = list, totalAmount = 0, maxAmount = 0 }
+  end,
   GetCombatSessionSourceFromType = function(t, kind, guid) return C_DamageMeter.GetCombatSessionSourceFromID(t, kind, guid) end,
   GetCombatSessionSourceFromID = function(id, kind, guid)
     if MOCK.inCombat then return { combatSpells = { { spellID = 1, totalAmount = SECRET_VALUE } } } end

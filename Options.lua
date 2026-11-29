@@ -178,7 +178,7 @@ end
 
 local function PageFights(_, R)
   R:Section("Learning how you fight")
-  R:Check("Learn from my fights", E("learn"), Changed, "From the game's damage meter, after each fight: how often you use each ability and spell decides what's worth most to you. Equip This! adds up your damage and healing per spell after each fight and learns from them every few fights. It stays on your computer.")
+  R:Check("Learn from my fights", E("learn"), Changed, "From the game's damage meter, after each fight: how often you use each ability and spell decides what's worth most to you. After each fight Equip This! works out how often you used each, with your character as it was in that fight, and learns from them every few fights. Fights against more than one enemy, and ones you were hardly auto-attacking in, are left out; a respec starts over. It stays on your computer.")
   R:Section("Helping improve Equip This!")
   R:Check("Keep anonymous fight logs", E("share"), Changed, "Off unless you tick it. Each fight is kept as: class, spec, level, fight length, damage and healing per spell, and Equip This!'s own estimate. No name, realm or IDs, and nothing leaves the game on its own: \"Submit\" gives you the form's link and the text to paste into it. It helps the classes and specs the author can't test.")
   R:Button("Submit fight logs", "Submit", 96, function() ns.ShowReport() end,

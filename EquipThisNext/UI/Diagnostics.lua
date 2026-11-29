@@ -278,11 +278,19 @@ function Diag.Model()
       mi.limit < 1 and string.format(": spells cast %d%% as often", mi.limit * 100 + 0.5) or ": enough")
   end
   local rot = ctx.rotation or {}
-  f("rotation: %s", rot.source == "measured" and "learned from your fights (/eqn measure)"
+  f("rotation: %s", rot.source == "measured" and (rot.auto and "learned from your fights" or "learned from your fights (/eqn measure)")
     or rot.source == "none" and "your spells aren't counted until /eqn measure learns how you use them"
     or rot.source == "logs" and string.format("from Warcraft Logs (%s players of %s, Classic Era raids): /eqn measure learns yours",
       tostring(rot.players), rot.borrowed and (rot.borrowed .. ", your class's closest logged spec") or "your spec")
     or "assumed (/eqn measure learns yours)")
+  -- the fight recorder (5.3.0): what it learned from and what it left out
+  local log = ns.db.fightLog and ns.db.fightLog[ns.Evaluator.RotationKey(ctx.profile)]
+  if log and log.skipped then
+    f("fights learned from: %d%s; left out: %d with more than one enemy, %d auto-attacking under %d%% of the time; enemies unread: %d%s",
+      log.fights + 0.5, log.fights < ns.FightRecorder.LEARN_AFTER and string.format(" (learns at %d)", ns.FightRecorder.LEARN_AFTER) or "",
+      log.skipped.targets, log.skipped.uptime, ns.FightRecorder.MIN_UPTIME * 100, log.unknownTargets,
+      log.restarts > 0 and string.format("; started over after a respec %d time(s)", log.restarts) or "")
+  end
   if b.ehp then
     local e = b.ehpInfo
     f("EHP %d: %d health, you take %.1f%% of the damage (melee %.1f%%: armor cuts %.1f%%%s; spells %.1f%%)",

@@ -33,3 +33,11 @@ Phase 2: model accuracy
 - Fixed: after a /reload or login, "I tank" and your damage / survival mix weren't used by the
   numbers (only by the label) until you changed a setting.
 - Fixed: a stat's internal name ("DEFENSE_SKILL") on the tooltip; every stat has a readable name.
+
+Phase 3: learned rotations
+- Fixed: fights from earlier levels made the rotation learned from your fights come out low
+  (fewer casts than you made). Each fight is now learned with that fight's character.
+- Fights against more than one enemy are no longer learned from (area spells counted once per
+  enemy hit), nor melee and ranged fights you were auto-attacking less than half of.
+- A respec starts the learning over; your rotation from before is used until the new one is learned.
+- `/eqn model` shows how many fights were learned from and how many were left out, and why.

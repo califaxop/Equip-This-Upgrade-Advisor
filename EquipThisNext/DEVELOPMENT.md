@@ -786,3 +786,35 @@ In game (milestone 1 check):
 - Milestone 5-6: done offline; real players of other classes (an opt-in `/eqn report` beta) would
   check them in game.
 - Released Equip This!: fix the `UnitDefense` call (see above).
+
+## Engineering review, Phase 3: the fight recorder and learned rotations (Equip This! 5.3.0)
+
+Confirmed defects, fixed (regression tests in `Tests/Phase3Tests.lua`):
+1. **Fights from earlier levels skewed the rates.**
+   - Was: each fight's damage was added to running totals, and the rotation was learned from the
+     totals with today's damage per cast. Damage done at lower levels, divided by today's higher
+     damage per cast, read as fewer casts: leveling made every learned rate low.
+   - Now: each fight is learned on its own with that fight's character (`Evaluator.LearnRotation`),
+     and the rates are averaged, weighted by the time you were fighting.
+2. **A respec within the same tree kept the old rates.** The key is class and tree, so dropping a
+   talent ability left its rate in. Now a talent with fewer points than before starts the averages
+   over. The rotation learned before is used until 8 new fights learn the new one.
+3. **Multi-target fights.** Area spells (Chain Lightning, Fire Nova, Magma Totem, Whirlwind...) hit
+   each enemy, so their rate per target came out high. Now a fight where more than one enemy took
+   damage (`MeterAPI.Enemies`, the meter's EnemyDamageTaken) isn't learned from. Unreadable is
+   counted as unknown, never one.
+4. **Low-uptime fights.** Casts at the pull over a few seconds of auto-attacking gave high rates
+   (the uptime was only floored at 5 %). Melee and ranged fights auto-attacking under half of the
+   time are now left out (`Evaluator.Uptime`, `FightRecorder.MIN_UPTIME`).
+5. **A log with no fights would be "repaired" away** (with its rotation) at login, once fights can
+   be left out. `Repair` now only drops logs with an impossible fight length.
+
+Kept as they were:
+- Sharing: the opt-in records are still raw damage per spell, recorded whether or not the fight is
+  learned from. Nothing new is recorded or shared.
+- `/eqn measure` learns from what you measure, as before (you choose the fights).
+- A log from before 5.3.0 is replaced (its totals can't be split back into fights); the rotation
+  learned from it stays until relearned.
+
+`/eqn model` shows the fights learned from, the ones left out and why, the fights whose enemy count
+couldn't be read, and restarts after a respec.

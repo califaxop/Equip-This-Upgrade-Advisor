@@ -229,6 +229,20 @@ end
 -- per second of fighting = its damage (or healing) / the model's damage per cast / the time you
 -- were fighting. "Fighting" time = combat time x your auto-attack uptime (measured auto-attack
 -- damage / the model's), so it's on the same footing as the melee model (always attacking).
+-- How much of a measurement you were auto-attacking: its auto attack (Auto Shot) damage / the
+-- model's over the whole time, not capped (0 when there was none). nil when it doesn't apply: not
+-- a melee or ranged spec, or the model has no auto attack.
+function Ev.Uptime(ctx, rec)
+  if not (ctx.melee or ctx.ranged) or (rec.duration or 0) <= 0 then return nil end
+  local anchor = ctx.ranged and "auto shot" or "auto attack"
+  local auto
+  for _, part in ipairs(ctx.base.dpsInfo and ctx.base.dpsInfo.parts or {}) do if part.name == anchor then auto = part end end
+  if not (auto and auto.dps > 0) then return nil end
+  local m = 0
+  for _, p in ipairs(rec.parts or {}) do if p.name == anchor then m = m + (p.measured or 0) end end
+  return m / (auto.dps * rec.duration)
+end
+
 function Ev.LearnRotation(ctx, rec)
   local out = { rates = {}, strikes = {}, source = "measured", at = rec.time, fights = rec.fights }
   local dur = rec.duration or 0
@@ -238,12 +252,9 @@ function Ev.LearnRotation(ctx, rec)
   local measured = {}
   for _, p in ipairs(rec.parts or {}) do measured[p.name] = (measured[p.name] or 0) + (p.measured or 0) end
   for _, o in ipairs(rec.other or {}) do measured[o.name] = (measured[o.name] or 0) + (o.amount or 0) end
-  local up = 1
   local anchor = ctx.ranged and "auto shot" or "auto attack"
-  local auto = parts[anchor]
-  if (ctx.melee or ctx.ranged) and auto and auto.dps > 0 and (measured[anchor] or 0) > 0 then
-    up = math.max(0.05, math.min(1, measured[anchor] / (auto.dps * dur)))
-  end
+  local raw = Ev.Uptime(ctx, rec)
+  local up = (raw and raw > 0) and math.max(0.05, math.min(1, raw)) or 1
   out.uptime = up
   local active = dur * up
   for _, st in ipairs(ctx.abilities and ctx.abilities.strikes or {}) do

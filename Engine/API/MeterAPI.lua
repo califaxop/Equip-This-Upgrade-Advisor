@@ -8,6 +8,7 @@ local Meter = ns.Module("MeterAPI")
 local Compat = ns.Compat
 Meter.DAMAGE_DONE = 0
 Meter.HEALING_DONE = 2
+Meter.ENEMY_DAMAGE_TAKEN = 10   -- (DamageMeterType.EnemyDamageTaken: its sources are the enemies)
 
 function Meter.Available()
   local ok, yes, why = Compat.Call("C_DamageMeter.IsDamageMeterAvailable")
@@ -70,4 +71,20 @@ function Meter.MySpells(sessionID, guid, kind)
     end
   end
   return { total = total, spells = spells }
+end
+
+-- How many enemies took damage in a session (5.3.0), or nil, why. Anyone's damage counts: in a
+-- group, enemies only others hit count too. Unreadable (a value hidden, none listed) is nil, never 1.
+function Meter.Enemies(sessionID)
+  local ok, s = Compat.Call("C_DamageMeter.GetCombatSessionFromID", sessionID, Meter.ENEMY_DAMAGE_TAKEN)
+  local list = ok and Compat.Field(s, "combatSources")
+  if type(list) ~= "table" then return nil, "no enemies listed for that fight" end
+  local n = 0
+  for _, src in ipairs(list) do
+    local amt = Compat.Field(src, "totalAmount")
+    if type(amt) ~= "number" then return nil, "an enemy's damage is hidden or missing" end
+    if amt > 0 then n = n + 1 end
+  end
+  if n == 0 then return nil, "no enemy took damage" end
+  return n
 end

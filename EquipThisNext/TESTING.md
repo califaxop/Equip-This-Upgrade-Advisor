@@ -71,6 +71,20 @@ right on their own: defense 2, 5 and 6, and the ring swap.
 Run against the code before Phase 2, 6 of these 9 fail. The 3 that pass pin formulas kept as they
 were: crit vs higher levels, the dual-wield penalty, the spell table.
 
+## Phase 3 regression tests (5.3.0, `Tests/Phase3Tests.lua`)
+
+| Test | Checks |
+|---|---|
+| earlier levels | 5 fights with a weaker character, 6 with a stronger one, played the same: the learned rates are the ones played |
+| more than one enemy | Left out and counted; one enemy is learned from |
+| enemy count | Read from the meter; none listed or a hidden value is unknown (nil), never one; unknown fights are learned from and counted |
+| low uptime | A melee fight auto-attacking 30 % of it, or not at all, is left out; a caster never is |
+| respec | A talent with fewer points starts over and keeps the old rotation; a point added (leveling) or talents not read doesn't |
+| old log | A log from before 5.3.0 is replaced and its rotation kept; a log with every fight left out isn't "repaired" away |
+| a real fight | Through the meter and combat events; `/eqn model` shows the counts |
+
+Run against the code before Phase 3, all 7 fail.
+
 ## In-game checks (5.3.0)
 
 1. `/eqn defense`. The miss, crit and crushing lines should match the game's own Defense tooltip
@@ -86,3 +100,7 @@ were: crit vs higher levels, the dual-wield penalty, the spell table.
 4. `/eqn target 3` then `/eqn model`: vs a +3 target at full weapon skill, miss is 9.0 % less your
    hit (4.0 % with Forever's 5 %) and dodge 6.5 %. Shift on a tooltip shows "Assumed: ..." with what
    the model assumes for you.
+5. Fight a pack (two or more enemies), then a single enemy, with learning on. `/eqn model`'s
+   "fights learned from" line should say 1 left out "with more than one enemy", and "enemies
+   unread: 0". If unread goes up instead, Forever doesn't give the enemy count
+   (API_COMPATIBILITY.md).

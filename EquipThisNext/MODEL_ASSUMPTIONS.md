@@ -11,7 +11,7 @@ What each calculation is based on, and how far to trust it. Every formula is in 
 | **Assumed** | Classic 1.12 mechanics, not checked for Forever. Shown to the player as "assumed" where it matters. |
 
 Phase 1 (5.3.0) covers defense and the choice of metric. Phase 2 (5.3.0) classifies every other
-model below.
+model below. Phase 3 (5.3.0) covers the rotations learned from your fights.
 
 The assumptions that touch a character's numbers are listed with each comparison
 (`Evaluator.Assumptions`). They show on the tooltip with Shift ("Assumed: ...") and in `/eqn model`,
@@ -213,4 +213,24 @@ included since 5.3.0). They're only mixed into the verdict.
 | Weapon strikes: "N% weapon damage" from the spell's own description (the game resolves your talents into it), else game data; cooldown from the tooltip, else game data | Verified (read); each says its source |
 | Windfury Weapon: its chance, extra attacks and attack power from its description | Verified in Forever (0.4.0 test, `/eqn measure` agreed) |
 | Other physical abilities: your weapon's damage + AP at a normalized speed (1H 2.4, 2H 3.3, dagger 1.7, ranged 2.8), on the special attack table | Inferred (TBC's normalization; not confirmed for Forever). Shown as an assumption |
-| How often each is used: learned from your fights, else Warcraft Logs, else on cooldown | Phase 3 |
+| How often each is used: learned from your fights, else Warcraft Logs, else on cooldown | See "Learned rotations" |
+
+## Learned rotations (`Scanner/FightRecorder.lua`, `Evaluator.LearnRotation`)
+
+After each fight the game's damage meter gives your damage and healing per spell. From that, each
+ability's and spell's casts per second of fighting are learned, per class and talent tree.
+
+| Behaviour | Class |
+|---|---|
+| Damage and healing per spell, per fight: `C_DamageMeter.GetCombatSessionSourceFromID` (types 0, 2) | Verified in Forever (read since 0.4.x; `/eqn measure` agreed with the model) |
+| Casts = the spell's damage / the model's damage per cast, for that fight's character | Inferred (the model's per-cast damage is itself classified above) |
+| "Fighting" time = combat time × auto-attack uptime (measured auto-attack damage / the model's) | Inferred: the model is always attacking, so rates are on its footing |
+| Each fight learned with its own character, averaged weighted by fighting time | Inferred (5.3.0; was: damage added up over levels and divided by today's damage per cast) |
+| Enemies in a fight: `C_DamageMeter.GetCombatSessionFromID(id, 10)` (EnemyDamageTaken), sources with damage | Documented by Forever's API documentation; not yet verified in game |
+| More than one enemy took damage: the fight is left out | Inferred: area spells hit each enemy, so their rate per target comes out high. Anyone's damage counts, so in a group an enemy others hit counts too (cautious: fewer fights are learned from) |
+| Enemy count unreadable: learned from as before, and counted ("enemies unread" in `/eqn model`) | Assumed one target. Never silent |
+| Melee and ranged: auto-attacking less than half the fight (`MIN_UPTIME` 0.5): left out | Inferred: casts at the pull over a few seconds of attacking give high rates |
+| A talent with fewer points than before: the averages start over; the old rotation is used until 8 new fights learn a new one | Inferred (a respec within the same tree). Talents not read are never taken for a respec |
+| Learned from 8 fights, again every 3; older fights count half past 60 | Assumed (tuning) |
+| A log from before 5.3.0 (damage totals): replaced; the rotation learned from it is kept until relearned | Its totals can't be split back into fights |
+| Abilities you started using while leveling count as unused in the fights before | Assumed; the halving past 60 fights lets it fade |

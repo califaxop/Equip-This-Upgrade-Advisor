@@ -15,7 +15,8 @@ DB.DEFAULTS = {
   confirmed = {},
   learn = true,      -- learn how you fight from the game's damage meter after each fight (stays on your computer)
   share = false,     -- opt in: keep anonymous fight records to share (/eqn report): class, spec, level, damage per spell
-  fightLog = {},     -- ["CLASS:Tree"] = { duration, fights, spells = { [name] = damage }, healing = { ... } }
+  fightLog = {},     -- ["CLASS:Tree"] = { v = 2, duration, active, fights, rates/strikes = { [name] = casts a second x active seconds },
+                     --   physical = { [name] = { k x active, ranged } }, talents, skipped = { targets, uptime }, unknownTargets, restarts }
   shared = {},       -- the opt-in records (at most 200)
   -- (also kept: lastSession, the damage meter session recorded last, so it is never recorded twice)
   tree = "auto",     -- the spec to evaluate for: "auto" (your talents) or a tree name
