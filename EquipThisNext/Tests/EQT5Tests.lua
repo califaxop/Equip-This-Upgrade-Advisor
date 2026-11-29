@@ -240,3 +240,23 @@ T.Test("5.3: hovering I tank says it's for tanking in a spec that isn't a tankin
   GameTooltip = GT
 end)
 
+
+T.Test("5.3: tanking by stance, form or aura, in any spec: the mix, label and raid share are a tank's (regression: only Protection or the box)", function()
+  local ns = loadEQT(nil)
+  local B = ns.Bridge
+  B.SetTank(false); B.ResetBuild(); B.Sync()
+  T.Eq(B.IsTank(), false, "an Enhancement shaman, no stance")
+  T.Near(B.Mix(), 0.25, 1e-9, "leveling: a quarter survivability")
+  local p = ns.Engine.profile
+  local saved = p.buffs.helpful
+  p.buffs.helpful = { { name = "Defensive Stance" } }
+  B.Sync()
+  T.Eq(B.TankByStance(), "Defensive Stance")
+  T.Eq(B.IsTank(), true, "tanking by stance")
+  T.Eq(ns.Engine.Context().tank, true, "(the engine agrees)")
+  T.Near(B.Mix(), 0.5, 1e-9, "a tank's leveling mix")
+  T.Ok(B.ScoringLabel():find("(tanking)", 1, true), B.ScoringLabel())
+  p.buffs.helpful = saved
+  B.Sync()
+  T.Eq(B.IsTank(), false, "the stance off: not a tank")
+end)

@@ -826,3 +826,31 @@ Kept as they were:
 
 `/eqn model` shows the fights learned from, the ones left out and why, the fights whose enemy count
 couldn't be read, and restarts after a respec.
+
+## Engineering review, Phase 4: classes and specs (Equip This! 5.3.0)
+
+All 27 specs evaluated, and what each one's model leaves out is listed in MODEL_ASSUMPTIONS.md
+("Classes and specs"). Confirmed defects, fixed (regression tests in `Tests/Phase4Tests.lua` and
+`EQT5Tests.lua`):
+1. **Druid forms weren't modelled.** In Cat and Bear Form a weapon's damage counted fully: a
+   feral was told a high-damage staff with no stats was a big upgrade (+52 DPS in the test). And
+   the weapon's own skill was used, where Forever's paper doll uses the Feral Combat skill (3014)
+   in any form. Now, in a form (or as a Feral druid out of one) only a weapon's stats count, the
+   Feral Combat skill is read (`StatEngine.Form`), and both are said with each comparison.
+2. **Tanks other than Protection were half-recognized.** The engine counted Defensive Stance, Bear
+   Form and Righteous Fury as tanking in any spec, but the settings' side (`Bridge.IsTank`) only
+   knew Protection and the "I tank" box: a Fury warrior in Defensive Stance or a bear got threat
+   from the engine with a damage dealer's survival mix, label and raid magic share (69 % magic vs
+   a tank's 12 % in Naxxramas). Now both use the stance, form or aura; the box shows it, greyed.
+
+Made visible (said with each comparison): pets' damage (hunters, warlocks), poisons (rogues), and
+the paladin spells missing from the spell data (Consecration, Holy Shield, Seal of Command).
+
+Found, not fixed (data, recorded in MODEL_ASSUMPTIONS.md):
+- 15 of 27 specs have no Warcraft Logs rotation of their own. They borrow a sibling's (limited to
+  their spellbook), use the spell model's, or count no spells until learned. The logs need the
+  Warcraft Logs API (a key this project doesn't have here).
+- The Feral Combat logs are bear tanks' (Maul): a cat uses them until learned.
+- Consecration, Holy Shield and Seal of Command aren't in the generated spell data, so they're
+  dropped even when learned. Adding them means regenerating `Data/Generated.lua` from Forever's
+  game tables.

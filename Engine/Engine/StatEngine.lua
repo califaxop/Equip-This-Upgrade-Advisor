@@ -43,6 +43,20 @@ local function ratingPct(profile, cr)
 end
 
 -- The state from the sheet. Returns state, or nil and why.
+-- A druid fighting in Cat or Bear Form (5.3.0): "cat" or "bear" when the form is on you, "feral"
+-- for a Feral Combat druid seen out of form (assumed to fight in one), else nil. In a form, the
+-- weapon's damage and speed don't count, only its stats (Classic; Forever's paper doll uses the
+-- Feral Combat skill in any form: Camelot/PaperDollFrameStats.lua).
+SE.FORMS = { ["Cat Form"] = "cat", ["Bear Form"] = "bear", ["Dire Bear Form"] = "bear" }
+function SE.Form(profile)
+  if not (profile.identity and profile.identity.class == "DRUID") then return nil end
+  for _, a in ipairs(profile.buffs and profile.buffs.helpful or {}) do
+    if a.name and SE.FORMS[a.name] then return SE.FORMS[a.name] end
+  end
+  if profile.talents and profile.talents.primaryTree == "Feral Combat" then return "feral" end
+  return nil
+end
+
 function SE.Baseline(profile)
   local val = profile.stats and profile.stats.values
   if not val or not next(val) then return nil, "no character sheet read yet" end
@@ -93,12 +107,20 @@ function SE.Baseline(profile)
   local mn, mx, sp = v(profile, "melee.min"), v(profile, "melee.max"), v(profile, "speed.mainHand")
   if mn and mx and sp and sp > 0 then s.swing, s.speed = (mn + mx) / 2, sp end
   local ws = profile.stats.weaponSkills and profile.stats.weaponSkills[16]
-  s.weaponSkill = ws and ws.rank and (ws.rank + (ws.modifier or 0)) or (s.level * 5)
+  s.skills = profile.stats.skillByLine or {}
+  s.form = SE.Form(profile)
+  if s.form then
+    -- Cat or Bear Form: the Feral Combat skill (Forever's paper doll), not the weapon's
+    local fs = s.skills[ns.StatDefs.FERAL_SKILL]
+    s.weaponSkill = fs or (s.level * 5)
+    if not fs then s.assumed[#s.assumed + 1] = "Feral Combat skill = 5 x level (not read)" end
+  else
+    s.weaponSkill = ws and ws.rank and (ws.rank + (ws.modifier or 0)) or (s.level * 5)
+    if not (ws and ws.rank) then s.assumed[#s.assumed + 1] = "weapon skill = 5 x level" end
+  end
   s.baseSkill = s.weaponSkill
-  if not (ws and ws.rank) then s.assumed[#s.assumed + 1] = "weapon skill = 5 x level" end
   -- weapons worn: { dps, speed, subclass, twoHand }; the swing's flat part (beyond weapon and AP:
   -- "+N weapon damage" gear, imbues...) is what's left of the sheet's swing
-  s.skills = profile.stats.skillByLine or {}
   local eq = profile.equipment and profile.equipment.slots or {}
   local function weapon(it)
     if it and it.loaded and it.weapon and it.weapon.dps and it.weapon.speed then
@@ -230,7 +252,10 @@ function SE.Apply(state, delta, talents, weapons)
     s.mh = weapons.mh or state.mh
     if weapons.oh == false then s.oh = nil elseif weapons.oh then s.oh = weapons.oh else s.oh = state.oh end
     if weapons.shield ~= nil then s.hasShield = weapons.shield end
-    if s.mh and state.flat then
+    if state.form then
+      -- Cat or Bear Form: the form's own attacks, whatever the weapon (only its stats count)
+      s.swing = state.swing and (state.swing + dAP / SE.AP_PER_DPS * state.speed + g("WEAPON_DMG")) or nil
+    elseif s.mh and state.flat then
       s.speed = s.mh.speed
       s.swing = (s.mh.dps + s.AP / SE.AP_PER_DPS) * s.mh.speed + state.flat + g("WEAPON_DMG")
       local line = s.mh.subclass and ns.StatDefs.WEAPON_SKILL[s.mh.subclass]

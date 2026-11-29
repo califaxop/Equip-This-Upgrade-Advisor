@@ -153,12 +153,16 @@ local function PageBuild(_, R)
     if B.IsTankSpec() then
       return "You're Protection: a tanking spec, always scored as a tank, so there's nothing to tick.\n\n" .. how
     end
+    local stance = B.TankByStance()
+    if stance then
+      return string.format("%s is on you: it raises your threat, so you're scored as a tank while it is, with nothing to tick.\n\n%s", stance, how)
+    end
     return string.format("Tick this only if you tank as %s, a spec that isn't a tanking one (an off-tank, a Feral bear, an Enhancement shaman tanking dungeons...). "
       .. "Protection is scored as a tank on its own.\n\n%s\n\nKept for this spec only: your other specs aren't changed.", tostring(B.Tree() or "your spec"), how)
   end
   local tank = R:Check("I tank", { function() return B.IsTank() end, function(v) B.SetTank(v) end }, changed, tankTip)
   local tr = tank.Refresh
-  tank.Refresh = function() tr(); tank.SetActive(not B.IsTankSpec()) end
+  tank.Refresh = function() tr(); tank.SetActive(not B.IsTankSpec() and not B.TankByStance()) end
   local raidOpts = {}
   for _, k in ipairs(B.RAID_ORDER) do raidOpts[#raidOpts + 1] = { k, B.RAIDS[k].name } end
   local raid, raidRow = R:Selector("Raid at 60", 260, raidOpts, { function() return B.Raid() end, function(v) B.SetRaid(v) end }, changed,

@@ -103,6 +103,13 @@ function StatScanner.Scan(profile)
       if info and type(info.rank) == "number" and info.rank > 0 then stats.skillByLine[line] = info.rank + (info.modifier or 0) end
     end
   end
+  -- a druid's Feral Combat skill (5.3.0: what Cat and Bear Form fight with)
+  if profile.identity and profile.identity.class == "DRUID" then
+    local info = Char.SkillLine(ns.StatDefs.FERAL_SKILL)
+    if info and type(info.rank) == "number" and info.rank > 0 then
+      stats.skillByLine[ns.StatDefs.FERAL_SKILL] = info.rank + (info.modifier or 0)
+    end
+  end
   profile.stats = stats
   last = ns.Database.Copy(stats)
   return stats

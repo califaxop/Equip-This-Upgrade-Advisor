@@ -41,3 +41,11 @@ Phase 3: learned rotations
   enemy hit), nor melee and ranged fights with little auto-attacking.
 - A respec starts the learning over; your rotation from before is used until the new one is learned.
 - `/eqn model` shows how many fights were learned from and how many were left out, and why.
+
+Phase 4: classes and specs
+- Fixed: druids in Cat or Bear Form were scored on a weapon's damage, which forms don't use; now
+  only its stats count, and the Feral Combat skill is used (Forever's character sheet does).
+- Fixed: tanking in any spec by stance, form or aura (Defensive Stance, Bear Form, Righteous Fury)
+  now also sets your build's mix, label and raid damage share; "I tank" shows it.
+- What isn't modelled for your class is listed on Shift: pets, poisons, a paladin's Consecration,
+  Holy Shield and Seal of Command.

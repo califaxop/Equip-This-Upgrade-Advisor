@@ -131,7 +131,7 @@ function Ev.PhysicalScale(state, ctx, ranged)
     local t = ns.RangedModel.Table(state, ctx)
     return base * (t.hit + t.crit * 2) / 100
   end
-  local w = state.mh
+  local w = not state.form and state.mh or nil   -- (in Cat or Bear Form: the form's swing, not the weapon)
   local norm = w and (w.twoHand and Ev.NORMALIZED.twoHand or (w.subclass == 15 and Ev.NORMALIZED.dagger) or Ev.NORMALIZED.oneHand) or Ev.NORMALIZED.oneHand
   local base = w and (w.dps + (state.AP or 0) / 14) * norm or (state.swing and state.speed and state.swing / state.speed * norm) or 0
   local y = ns.MeleeModel.Special(state, ctx)
@@ -326,7 +326,7 @@ end
 Ev.UNTRAINED_GAP = 5   -- (a level's worth of skill or less: as it is)
 local function trained(s, state)
   local base = state.trainedSkill or state.baseSkill
-  if not (base and s.mh) then return nil end
+  if not (base and s.mh) or state.form then return nil end   -- (a form doesn't use the weapon's skill)
   local function lineOf(w) return w and w.subclass and ns.StatDefs.WEAPON_SKILL[w.subclass] end
   local low = {}
   local mhLine = lineOf(s.mh)
@@ -412,7 +412,8 @@ function Ev.Context(profile, settings)
     threat = ns.ThreatModel and ns.ThreatModel.Sources(profile) or {},
     fightLength = settings and tonumber(settings.fightLength),
     wantPvp = settings and settings.pvp,
-    glancing = calc.glancing and calc.glancing[offset], armorEffect = calc.armorEffect,
+    glancing = (state.form and calc.glancingBySkill and calc.glancingBySkill[state.weaponSkill] or calc.glancing or {})[offset],
+    armorEffect = calc.armorEffect,
     glancingBySkill = calc.glancingBySkill and next(calc.glancingBySkill) and calc.glancingBySkill or nil,
     baselineArmor = state.armor, magicShare = settings and settings.magicShare,
     canDualWield = settings and settings.canDualWield,
@@ -532,6 +533,17 @@ function Ev.Assumptions(ctx)
   local rot = ctx.rotation or {}
   if (ctx.melee or ctx.ranged) and (ctx.offset or 0) > 0 then
     add("crit vs higher-level targets: 0.04% less per point of their defense over your skill (Classic)")
+  end
+  if ctx.state and ctx.state.form then
+    add("Cat and Bear Form: a weapon's damage and speed don't count, only its stats (Classic)" ..
+      (ctx.state.form == "feral" and "; as a Feral druid you're taken to fight in a form" or ""))
+  end
+  -- (5.3.0, Phase 4: what isn't modelled for a class, said rather than left out silently)
+  local class = ctx.profile and ctx.profile.identity and ctx.profile.identity.class
+  if class == "HUNTER" or class == "WARLOCK" then add("your pet's damage isn't counted (in Classic it doesn't grow with your gear)") end
+  if class == "ROGUE" then add("poisons' damage isn't counted") end
+  if class == "PALADIN" and not ctx.healer then
+    add("Consecration, Holy Shield and Seal of Command aren't in the spell data: their damage and threat aren't counted")
   end
   if ctx.melee and ctx.state and ctx.state.oh then add("off-hand hits do half damage; talents that raise it aren't counted") end
   if ctx.tank then

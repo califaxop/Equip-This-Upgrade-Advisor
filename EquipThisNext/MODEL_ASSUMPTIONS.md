@@ -11,7 +11,8 @@ What each calculation is based on, and how far to trust it. Every formula is in 
 | **Assumed** | Classic 1.12 mechanics, not checked for Forever. Shown to the player as "assumed" where it matters. |
 
 Phase 1 (5.3.0) covers defense and the choice of metric. Phase 2 (5.3.0) classifies every other
-model below. Phase 3 (5.3.0) covers the rotations learned from your fights.
+model below. Phase 3 (5.3.0) covers the rotations learned from your fights. Phase 4 (5.3.0) checks every class
+and spec ("Classes and specs").
 
 The assumptions that touch a character's numbers are listed with each comparison
 (`Evaluator.Assumptions`). They show on the tooltip with Shift ("Assumed: ...") and in `/eqn model`,
@@ -235,3 +236,66 @@ ability's and spell's casts per second of fighting are learned, per class and ta
 | Learned from 8 fights, again every 3; older fights count half past 60 | Assumed (tuning) |
 | A log from before 5.3.0 (damage totals): replaced; the rotation learned from it is kept until relearned | Its totals can't be split back into fights |
 | Abilities you started using while leveling count as unused in the fights before | Assumed; the halving past 60 fights lets it fade |
+
+## Classes and specs (Phase 4)
+
+Every spec is evaluated (27 tests, `Tests/ClassTests.lua`). What decides each one's verdict, and
+how far its model goes before your own fights are learned from:
+
+- **Default rotation:** "own logs" = Warcraft Logs for that spec (Generated); "borrowed" = the
+  closest logged spec of your class, limited to abilities in your spellbook (Generated, a weaker
+  fit); "assumed" = the spell model's own rotation; "none" = spells aren't counted until learned.
+- Every spec's rotation is replaced by your own once 8 fights are learned from (Phase 3).
+
+| Class | Spec | Kind (main metric) | Default rotation | Not modelled, or a weaker fit |
+|---|---|---|---|---|
+| Druid | Balance | caster (DPS) | assumed | |
+| Druid | Feral Combat | melee (DPS; threat in Bear Form) | own logs | The logs are raid bear tanks (Maul): a cat's rotation until learned. Forms: see below |
+| Druid | Restoration | healer (HPS) | own logs | |
+| Hunter | Beast Mastery | ranged (DPS) | borrowed (Marksmanship) | Pet damage |
+| Hunter | Marksmanship | ranged (DPS) | own logs | Pet damage |
+| Hunter | Survival | ranged (DPS) | borrowed (Marksmanship) | Pet damage |
+| Mage | Arcane | caster | borrowed (Fire) | |
+| Mage | Fire, Frost | caster | own logs | |
+| Paladin | Holy | healer | own logs | |
+| Paladin | Protection | melee (threat) | none | Consecration, Holy Shield, Seal of Command (not in the spell data) |
+| Paladin | Retribution | melee | none | Seal of Command, Consecration (not in the spell data) |
+| Priest | Discipline | healer | borrowed (Holy) | |
+| Priest | Holy | healer | own logs | |
+| Priest | Shadow | caster | assumed | |
+| Rogue | Assassination | melee | own logs | Poisons |
+| Rogue | Combat, Subtlety | melee | borrowed (Assassination: a dagger rotation) | Poisons |
+| Shaman | Elemental | caster | assumed | |
+| Shaman | Enhancement | melee | none | Learned in game (5.3.0 test: Stormstrike, shocks, Lightning Shield) |
+| Shaman | Restoration | healer | own logs | |
+| Warlock | Affliction, Demonology | caster | borrowed (Destruction) | Pet damage; Life Tap (Stamina as mana) |
+| Warlock | Destruction | caster | own logs | Pet damage; Life Tap |
+| Warrior | Arms | melee | borrowed (Fury: no Mortal Strike until learned) | |
+| Warrior | Fury | melee | own logs | |
+| Warrior | Protection | melee (threat) | own logs | |
+
+Casters' wands: their own damage isn't modelled; a wand's tooltip says so and lowers confidence.
+What isn't modelled for your class is listed with each comparison ("Assumed: ...").
+
+### Tanks
+
+| Who | How it's known | Class |
+|---|---|---|
+| Protection (Warrior, Paladin) | The talent tree | Verified (read) |
+| Any spec in a threat-raising stance, form or aura: Defensive Stance, Bear Form, Dire Bear Form, Righteous Fury | Forever's "mod threat" auras (Generated) on you | Generated. 5.3.0: the settings' mix, label and raid damage share now follow it too (they only knew Protection and the box) |
+| Anyone else who tanks (an Enhancement shaman, a Retribution paladin off-tanking...) | "I tank", kept per spec | Your setting. Verified in game: an Enhancement shaman's threat with Spirit Weapons −30 % |
+
+Threat counted: damage × the threat modifiers on you (Threat above). Not counted: abilities' own
+threat (Sunder Armor, Maul, Heroic Strike, Rockbiter...), healing threat, and for a Protection
+paladin Consecration and Holy Shield (not in the spell data). A paladin tank's threat is therefore
+low before learning; learning doesn't add those spells either.
+
+### Druid forms (5.3.0)
+
+| Behaviour | Class |
+|---|---|
+| In any form, a druid fights with the Feral Combat skill (3014), not the weapon's | Documented by Forever's UI (`PaperDollFrame_GetEquippedWeaponSkillID`: `FERAL_WEAPON_SKILL` when `GetShapeshiftForm() ~= 0`) |
+| In Cat and Bear Form a weapon's damage and speed don't count, only its stats | Inferred (Classic); not verified in Forever. Said with each comparison |
+| A Feral Combat druid seen out of form is taken to fight in one | Assumed (gear is often compared in caster form); said with each comparison |
+| The form's swing: the character sheet's, read in the form | Verified (read), when scanned in a form. Out of form, the weapon's swing stands in for it (the attack power's value per second is the same) |
+| Moonkin Form: not a melee form | Inferred |

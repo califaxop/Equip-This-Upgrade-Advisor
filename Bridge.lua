@@ -53,7 +53,19 @@ end
 local function save(c, key) ns.db.builds = ns.db.builds or {}; ns.db.builds[key or B.SpecKey()] = c end
 
 function B.IsTankSpec() return B.Tree() == "Protection" end
-function B.IsTank() return B.IsTankSpec() or choice().tank and true or false end
+-- tanking by what's on you: a threat-raising stance, form or aura (Defensive Stance, Bear Form,
+-- Righteous Fury), the engine's own check (5.3.0: the engine counted these as tanking while the
+-- build's mix, label and raid damage share didn't). Returns its name, or nil.
+function B.TankByStance()
+  local Eng = E()
+  local p = Eng and Eng.profile
+  if not (p and Eng.ThreatModel) then return nil end
+  for _, src in ipairs(Eng.ThreatModel.Sources(p)) do
+    if src.source == "aura" and src.pct > 0 then return (src.name:gsub(" %(Passive.-%)$", ""):gsub(" Passive$", "")) end
+  end
+  return nil
+end
+function B.IsTank() return B.IsTankSpec() or choice().tank and true or B.TankByStance() ~= nil end
 function B.SetTank(on) local c = ns.Copy(choice()); c.tank = on and true or nil; save(c) end
 function B.BuildName(id)
   if id == "survival" and B.IsTank() then return "Tanking" end

@@ -97,5 +97,8 @@ SD.NAMES = {
 -- Wand 19) -> weapon skill line (Blizzard's Camelot paper doll map)
 SD.WEAPON_SKILL = { [7] = 43, [0] = 44, [2] = 45, [3] = 46, [4] = 54, [8] = 55, [10] = 136, [5] = 160, [1] = 172,
   [15] = 173, [16] = 176, [18] = 226, [19] = 228, [6] = 229, [13] = 162 }
+-- a druid in Cat or Bear Form fights with this skill, not the weapon's (Forever's paper doll:
+-- FERAL_WEAPON_SKILL = 3014 whenever GetShapeshiftForm() ~= 0, Camelot/PaperDollFrameStats.lua)
+SD.FERAL_SKILL = 3014
 SD.TWO_HAND = { [1] = true, [5] = true, [6] = true, [8] = true, [10] = true }
 SD.SHIELD = { class = 4, subclass = 6 }   -- (Enum.ItemArmorSubclass.Shield = 6)

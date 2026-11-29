@@ -87,6 +87,20 @@ were: crit vs higher levels, the dual-wield penalty, the spell table.
 Run against the code before Phase 3, the first 7 fail. The armor test pins behaviour that was
 already right.
 
+## Phase 4 regression tests (5.3.0, `Tests/Phase4Tests.lua`, `EQT5Tests.lua`)
+
+| Test | Checks |
+|---|---|
+| druid forms | Cat, Bear and Dire Bear Form are forms; Moonkin isn't; a Feral druid out of form is taken to be in one; only druids |
+| weapon damage in a form | A staff with twice the damage and no stats: 0 %; with Strength: up. A shaman's weapon damage still counts |
+| Feral Combat skill | Read when there; else 5 × level, said; a weapon swap keeps it |
+| out of form | A Restoration druid's weapon counts as for anyone |
+| not modelled, said | Pets (hunter, warlock), poisons (rogue), a paladin's missing spells (not for Holy) |
+| tanking by stance (EQT5Tests) | Defensive Stance in any spec: a tank's mix (0.5 leveling), "(tanking)" in the label; off again without it |
+
+Run against the code before Phase 4, 4 of these 6 fail. "Out of form" and "not modelled, said"
+were checked against the new code only (the second is new behaviour).
+
 ## In-game checks (5.3.0)
 
 1. `/eqn defense`. The miss, crit and crushing lines should match the game's own Defense tooltip
@@ -110,3 +124,9 @@ already right.
    from, enemies unread 0. Of 23 fights: 13 learned from, 4 with more than one enemy, enemies
    unread 0; normal fights read 38-75 % auto-attacking, one at 13 % left out; the area spells
    (Chain Lightning, Fire Nova, Magma Totem) gone from the learned rotation.
+6. (A druid) In Cat Form, `/eqn model` should say "Cat and Bear Form: a weapon's damage and speed
+   don't count". Note the sheet's damage, swap to a weapon with different damage and no Strength
+   or Agility, and look again in Cat Form: if the damage changes, the inferred rule is wrong for
+   Forever.
+7. (A warrior) In Defensive Stance with "I tank" unticked: the box shows ticked and greyed, and the
+   tooltip's verdict is in threat.
