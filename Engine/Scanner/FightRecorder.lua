@@ -24,9 +24,11 @@ FR.LEARN_AFTER = 8      -- fights before the first learning
 FR.RELEARN_EVERY = 3    -- fights between learnings
 FR.HALVE_AFTER = 60     -- fights: then the totals halve
 -- melee and ranged: a fight whose auto-attack reading (measured auto-attack damage / the model's) is
--- under this isn't learned from. The model has no target armor, so a fight you attacked all of reads
--- about 0.65-0.75 vs a mob's armor (assumed: it isn't read; 5.3.0 test: 0.5 left out normal fights)
-FR.MIN_UPTIME = 0.3
+-- under this isn't learned from: almost no melee (kiting, a mob dead before it reached you). The
+-- model has no target armor and the run-in counts as not attacking, so normal fights read well
+-- under 1 (5.3.0 test: 38 % and 59 %; 0.5, then 0.3, left out normal fights)
+FR.MIN_UPTIME = 0.15
+FR.READINGS = 10        -- the latest fights' readings, kept for /eqn model
 FR.LOG_VERSION = 2      -- (5.3.0: per-fight rates; a log from before is replaced)
 FR.SHARE_MAX = 200
 FR.REMIND_AT = 25       -- new records before the "time to share" reminder
@@ -95,7 +97,12 @@ function FR.Add(ctx, key, dmg, heal, duration, enemies)
   end
   if not enemies then log.unknownTargets = log.unknownTargets + 1 end
   local rec = Ev.RecordFrom(ctx, dmg, heal, duration, 1)
-  log.lastUptime = Ev.Uptime(ctx, rec)   -- (shown in /eqn model)
+  local up = Ev.Uptime(ctx, rec)
+  if up then
+    log.readings = log.readings or {}
+    table.insert(log.readings, 1, math.floor(up * 100 + 0.5))
+    while #log.readings > FR.READINGS do table.remove(log.readings) end
+  end
   local why = FR.Skip(ctx, rec, enemies)
   if why then
     log.skipped[why] = log.skipped[why] + 1

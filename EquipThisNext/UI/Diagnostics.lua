@@ -290,8 +290,9 @@ function Diag.Model()
       log.fights + 0.5, log.fights < ns.FightRecorder.LEARN_AFTER and string.format(" (learns at %d)", ns.FightRecorder.LEARN_AFTER) or "",
       log.skipped.targets, log.skipped.uptime, ns.FightRecorder.MIN_UPTIME * 100, log.unknownTargets,
       log.restarts > 0 and string.format("; started over after a respec %d time(s)", log.restarts) or "")
-    if log.lastUptime then
-      f("last fight: auto attacks %d%% of the model's (target armor isn't modelled: assumed about 65-75%% when attacking all of it)", log.lastUptime * 100 + 0.5)
+    if log.readings and #log.readings > 0 then
+      f("auto attacks vs the model's, latest fight first: %s%% (target armor and the run-in count as not attacking)",
+        table.concat(log.readings, ", "))
     end
   end
   if b.ehp then

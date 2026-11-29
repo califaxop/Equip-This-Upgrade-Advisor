@@ -805,9 +805,10 @@ Confirmed defects, fixed (regression tests in `Tests/Phase3Tests.lua`):
    counted as unknown, never one.
 4. **Low-uptime fights.** Casts at the pull over a few seconds of auto-attacking gave high rates
    (the uptime was only floored at 5 %). Melee and ranged fights with an auto-attack reading under
-   0.3 are now left out (`Evaluator.Uptime`, `FightRecorder.MIN_UPTIME`). First set at 0.5, which
-   left out 3 of 7 normal fights in the in-game test: the melee model has no target armor, so a
-   fight attacked all through reads about 0.65-0.75.
+   0.15 are now left out (`Evaluator.Uptime`, `FightRecorder.MIN_UPTIME`): almost no melee. First
+   0.5, then 0.3: both left out normal fights in the in-game test (readings 38 % and 59 %), since
+   the melee model has no target armor and the run-in counts as not attacking. `/eqn model` shows
+   the latest 10 readings.
 5. **A log with no fights would be "repaired" away** (with its rotation) at login, once fights can
    be left out. `Repair` now only drops logs with an impossible fight length.
 
