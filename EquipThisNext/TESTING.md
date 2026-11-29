@@ -132,3 +132,8 @@ were checked against the new code only (the second is new behaviour).
    Forever.
 7. (A warrior) In Defensive Stance with "I tank" unticked: the box shows ticked and greyed, and the
    tooltip's verdict is in threat.
+8. Hover a worn ring that isn't unique: "Equipped". Another ring still compares; Shift's confidence
+   line names rage or energy only for warriors, rogues and druids.
+   **Done in 5.3.0's test** (Enhancement shaman): Determined Band says Equipped; Ring of Defense
+   compares vs Knucklebone Ring; the confidence line reads "talents that change spells aren't
+   counted". Checks 6 and 7 not done (no druid or warrior).
