@@ -125,16 +125,22 @@ function B.MagicShare()
 end
 
 -- Equip This!'s settings into the engine's, and start over (call after any change)
-function B.Sync()
-  local Eng = E()
-  if not (Eng and Eng.db) then return end
-  local db = Eng.db
+-- (your build's settings are kept per spec: until the engine has read your talents the spec isn't
+-- known, so they're pushed again each time the engine builds its context, not only at a change:
+-- 5.3.0, a /reload left the engine with "not a tank" and the default mix)
+local function Push(db)
   db.tree = ns.db.spec or "auto"
   db.pvp = ns.db.pvp and true or false
   db.fightLength = ns.db.fightLength or 180
   db.role = B.IsTank() and "tank" or "auto"
   db.magicShare = B.MagicShare()
   db.mix = B.Mix()   -- (the engine picks the best option by the same mix the verdict shows)
+end
+function B.Sync()
+  local Eng = E()
+  if not (Eng and Eng.db) then return end
+  Push(Eng.db)
+  Eng.BeforeContext = function() Push(Eng.db) end
   Eng.evalContext = nil
   if Eng.Cache then Eng.Cache.Invalidate("evaluation") end
 end

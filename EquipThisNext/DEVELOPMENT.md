@@ -166,6 +166,18 @@ Confirmed defects, fixed (regression tests in `Tests/Phase2Tests.lua`):
    apart as Forever's paper doll does.
 4. **The ranged table ignored the ranged weapon's skill.** Now it moves miss and dodge as in melee.
 
+Found in the in-game test of Phase 2 (fixed, with regression tests):
+5. **"Increased Defense +4" counted twice.** Forever's stat table has it as 4 Defense Rating, and
+   the tooltip text reader added +4 Defense again, because its "already in the stat table" list
+   had no Defense. Every Defense item counted double. Now it's read once.
+6. **A raw key on the tooltip ("DEFENSE_SKILL").** Every stat the engine counts now has a name; a
+   test fails if one doesn't.
+7. **Settings saved for your spec were lost after a /reload.**
+   - Was: "I tank" and the slider are kept per spec. At login they were pushed to the engine
+     before it had read your talents, so the spec was unknown and the engine worked with "not a
+     tank" and the default mix, while the tooltip's label read the real ones.
+   - Now: the bridge pushes them each time the engine builds its context (`ns.BeforeContext`).
+
 Confidence made visible:
 - `Evaluator.Assumptions(ctx)` lists the assumptions that touch this character: crit vs higher
   levels, off-hand damage, a tank's parry and ability threat, normalized speeds, spell crits and

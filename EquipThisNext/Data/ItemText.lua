@@ -55,7 +55,10 @@ end
 -- A % line is already covered when the item has the matching rating (its % is that rating's).
 local COVERED_BY = { CRIT_PCT = { "CRIT_RATING", "CRIT_MELEE_RATING" }, HIT_PCT = { "HIT_RATING", "HIT_MELEE_RATING" },
   SPELLCRIT_PCT = { "CRIT_RATING", "CRIT_SPELL_RATING" }, DODGE_PCT = { "DODGE_RATING" }, PARRY_PCT = { "PARRY_RATING" },
-  BLOCK_PCT = { "BLOCK_RATING" } }
+  BLOCK_PCT = { "BLOCK_RATING" },
+  -- "Equip: Increased Defense +4." is also in Forever's stat table, as 4 Defense Rating (1 skill a
+  -- point, in-game test of 0.2.0): read once (5.3.0: both were counted, +8 defense)
+  DEFENSE_SKILL = { "DEFENSE_RATING" } }
 local GENERIC_SP = "[Ii]ncreases damage and healing done by magical spells"
 function IT.ExtraStats(lines, normalizedStats)
   local extra, used = {}, {}

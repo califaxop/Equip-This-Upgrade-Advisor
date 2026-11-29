@@ -190,3 +190,34 @@ T.Test("5.3: the verdict is the engine's own score: a tank's in threat, mixed by
   T.Eq(d.metrics.tps, nil, "no threat on the tooltip")
 end)
 
+T.Test("5.3: ticking I tank after a comparison: the next comparison is in threat (not the cached damage one)", function()
+  local ns = loadEQT(nil)
+  local link = "|cff0070dd|Hitem:1008::::::::42|h[Ring of Procs]|h|r"
+  ns.Bridge.SetTank(false); ns.Bridge.Sync()
+  local a = ns.Bridge.Compare(link)
+  T.Eq(a.metrics.tps, nil, "not a tank: no threat")
+  ns.Bridge.SetTank(true); ns.Bridge.Sync()   -- (as the I tank box does)
+  local b = ns.Bridge.Compare(link)
+  T.Eq(ns.Bridge.MainMetric(), "tps", "threat decides")
+  T.Ok(b.metrics.tps ~= nil, "threat on the tooltip")
+  ns.Bridge.SetTank(false); ns.Bridge.Sync()
+end)
+
+T.Test("5.3: settings saved for your spec reach the engine even when pushed before your talents were read (regression: /reload)", function()
+  local ns = loadEQT(nil)
+  local link = "|cff0070dd|Hitem:1008::::::::42|h[Ring of Procs]|h|r"
+  ns.Bridge.SetTank(true); ns.Bridge.SetMix(0.6)
+  -- login: the push comes before the engine has read your talents (no spec yet)
+  local profile = ns.Engine.profile
+  ns.Engine.profile = nil
+  ns.Bridge.Sync()
+  T.Eq(ns.Engine.db.role, "auto", "(the push didn't know your spec)")
+  ns.Engine.profile = profile
+  ns.Engine.evalContext = nil   -- (the engine's scan done: its context is built afresh)
+  local c = ns.Bridge.Compare(link)
+  T.Eq(ns.Engine.Context().tank, true, "a tank, as saved for your spec")
+  T.Near(ns.Engine.Context().mix, 0.6, 1e-9, "your mix")
+  T.Ok(c.metrics.tps ~= nil, "threat on the tooltip")
+  ns.Bridge.SetTank(false); ns.Bridge.Sync()
+end)
+

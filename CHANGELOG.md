@@ -29,3 +29,7 @@ Phase 2: model accuracy
 - Shift on a tooltip lists what the model assumes for your character ("Assumed: ..."), e.g. a
   tank's parry and ability threat, or a healer's overhealing. `/eqn model` shows it too.
 - Every formula is classified by source and confidence (EquipThisNext/MODEL_ASSUMPTIONS.md).
+- Fixed: "Increased Defense +N" counted twice (it's also in the game's stat table as Defense Rating).
+- Fixed: after a /reload or login, "I tank" and your damage / survival mix weren't used by the
+  numbers (only by the label) until you changed a setting.
+- Fixed: a stat's internal name ("DEFENSE_SKILL") on the tooltip; every stat has a readable name.

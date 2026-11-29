@@ -13,6 +13,8 @@ function ns.Context()
   if ns.evalContext then return ns.evalContext end
   local p = ns.profile
   if not p then return nil, "not scanned yet" end
+  -- (Equip This!'s settings, current for the character as now read: Bridge.Sync)
+  if ns.BeforeContext then pcall(ns.BeforeContext) end
   local ctx, why = ns.Evaluator.Context(p, { targetOffset = ns.db and ns.db.targetOffset, confirmed = ns.db and ns.db.confirmed,
     rotation = ns.db and ns.db.rotation, lastMeasurement = ns.db and ns.db.measurements and ns.db.measurements[1],
     pvp = ns.db and ns.db.pvp, role = ns.db and ns.db.role, fightLength = ns.db and ns.db.fightLength,

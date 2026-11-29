@@ -92,3 +92,20 @@ T.Test("assumptions are shown, for the character they touch", function()
     equipLoc = "INVTYPE_FINGER", stats = { ITEM_MOD_SPIRIT_SHORT = 10 }, effects = {} })
   T.Ok(has(res.assumptions or {}, "overhealing"), "on the comparison: " .. table.concat(res.assumptions or {}, " | "))
 end)
+
+T.Test("Increased Defense +4: read once (it's in the stat table as Defense Rating too; regression: +8)", function()
+  local IT = ns.ItemText
+  local lines = { "Ring of Defense", "Finger", "Equip: Increased Defense +4." }
+  local extra = IT.ExtraStats(lines, ns.StatDefs.Normalize({ ITEM_MOD_DEFENSE_SKILL_RATING_SHORT = 4 }))
+  T.Eq(extra.DEFENSE_SKILL, nil, "covered by the stat table's Defense Rating")
+  local only = IT.ExtraStats(lines, ns.StatDefs.Normalize({}))
+  T.Eq(only.DEFENSE_SKILL, 4, "with no stat table entry, the text counts")
+end)
+
+T.Test("every stat the engine counts has a name for the tooltip (regression: 'DEFENSE_SKILL' shown)", function()
+  local src = io.open(ROOT .. "Engine/StatEngine.lua"):read("*a")
+  local missing = {}
+  for k in src:gmatch('g%("([A-Z_]+)"%)') do if not ns.StatDefs.NAMES[k] then missing[#missing + 1] = k end end
+  for _, v in pairs(ns.StatDefs.ITEM_KEYS) do if not ns.StatDefs.NAMES[v] then missing[#missing + 1] = v end end
+  T.Eq(#missing, 0, "no name: " .. table.concat(missing, ", "))
+end)
