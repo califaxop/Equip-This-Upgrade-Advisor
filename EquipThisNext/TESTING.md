@@ -107,6 +107,6 @@ already right.
    unread: 0". If unread goes up instead, Forever doesn't give the enemy count
    (API_COMPATIBILITY.md).
    **Done in 5.3.0's test:** a pack left out "with more than one enemy", a single enemy learned
-   from, enemies unread 0. After 25 fights: 13 learned from, 4 with more than one enemy, enemies
+   from, enemies unread 0. Of 23 fights: 13 learned from, 4 with more than one enemy, enemies
    unread 0; normal fights read 38-75 % auto-attacking, one at 13 % left out; the area spells
    (Chain Lightning, Fire Nova, Magma Totem) gone from the learned rotation.
