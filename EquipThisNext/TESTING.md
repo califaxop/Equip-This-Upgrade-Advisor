@@ -78,7 +78,7 @@ were: crit vs higher levels, the dual-wield penalty, the spell table.
 | earlier levels | 5 fights with a weaker character, 6 with a stronger one, played the same: the learned rates are the ones played |
 | more than one enemy | Left out and counted; one enemy is learned from |
 | enemy count | Read from the meter; none listed or a hidden value is unknown (nil), never one; unknown fights are learned from and counted |
-| low uptime | A melee fight auto-attacking 30 % of it, or not at all, is left out; a caster never is |
+| low uptime | A melee fight reading 20 %, or no auto attacks, is left out; 65 % (attacked all through, vs a mob's armor) is kept; a caster never is |
 | respec | A talent with fewer points starts over and keeps the old rotation; a point added (leveling) or talents not read doesn't |
 | old log | A log from before 5.3.0 is replaced and its rotation kept; a log with every fight left out isn't "repaired" away |
 | a real fight | Through the meter and combat events; `/eqn model` shows the counts |

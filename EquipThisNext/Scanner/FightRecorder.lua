@@ -6,8 +6,7 @@
 --     class and spec, weighted by the time you were fighting, and every few fights the rotation is
 --     learned from them again, so comparisons follow how you really play. Older fights count less
 --     (the totals halve past 60 fights). Left out (5.3.0): fights where more than one enemy took
---     damage (area spells hit each), and melee or ranged fights you were auto-attacking less than
---     half of. A respec (a talent with fewer points than before) starts the averages over; the
+--     damage (area spells hit each), and melee or ranged fights with little auto-attacking. A respec (a talent with fewer points than before) starts the averages over; the
 --     rotation learned before is used until the new one is learned.
 --   share (opt in, off by default): each fight is also kept as an anonymous record (no name, realm
 --     or IDs: class, spec, level, fight length, damage and healing per spell, the model's split) for
@@ -23,7 +22,10 @@ FR.MAX_FIGHT = 3600     -- seconds: no single fight is longer (anything above is
 FR.LEARN_AFTER = 8      -- fights before the first learning
 FR.RELEARN_EVERY = 3    -- fights between learnings
 FR.HALVE_AFTER = 60     -- fights: then the totals halve
-FR.MIN_UPTIME = 0.5     -- melee and ranged: a fight you were auto-attacking less of isn't learned from
+-- melee and ranged: a fight whose auto-attack reading (measured auto-attack damage / the model's) is
+-- under this isn't learned from. The model has no target armor, so a fight you attacked all of reads
+-- about 0.65-0.75 vs a mob's armor (assumed: it isn't read; 5.3.0 test: 0.5 left out normal fights)
+FR.MIN_UPTIME = 0.3
 FR.LOG_VERSION = 2      -- (5.3.0: per-fight rates; a log from before is replaced)
 FR.SHARE_MAX = 200
 FR.REMIND_AT = 25       -- new records before the "time to share" reminder
@@ -92,6 +94,7 @@ function FR.Add(ctx, key, dmg, heal, duration, enemies)
   end
   if not enemies then log.unknownTargets = log.unknownTargets + 1 end
   local rec = Ev.RecordFrom(ctx, dmg, heal, duration, 1)
+  log.lastUptime = Ev.Uptime(ctx, rec)   -- (shown in /eqn model)
   local why = FR.Skip(ctx, rec, enemies)
   if why then
     log.skipped[why] = log.skipped[why] + 1

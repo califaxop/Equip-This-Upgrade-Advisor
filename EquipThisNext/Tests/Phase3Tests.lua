@@ -79,11 +79,14 @@ T.Test("the enemy count from the damage meter; unreadable is unknown, never one"
   T.Eq(log.fights, 1); T.Eq(log.unknownTargets, 1); T.Eq(log.skipped.targets, 0)
 end)
 
-T.Test("melee: a fight you were auto-attacking less than half of is left out (regression: a pull's casts over a few seconds of attacking came out as high rates)", function()
+T.Test("melee: a fight with little auto-attacking is left out (regression: a pull's casts over a few seconds of attacking came out as high rates)", function()
   local key = fresh()
   local ctx = ctxWith()
-  local _, why = FR.Add(ctx, key, play(ctx, 30, 0.3, 0.1, 0.05), {}, 30, 1)
+  local _, why = FR.Add(ctx, key, play(ctx, 30, 0.2, 0.1, 0.05), {}, 30, 1)
   T.Eq(why, "uptime")
+  T.Near(ns.db.fightLog[key].lastUptime, 0.2, 1e-9, "the reading, for /eqn model")
+  local _, kept = FR.Add(ctx, key, play(ctx, 30, 0.65, 0.1, 0.05), {}, 30, 1)
+  T.Eq(kept, nil, "a fight attacked all through vs a mob's armor reads about 0.65: kept (regression: 0.5 left those out)")
   T.Eq(ns.db.fightLog[key].skipped.uptime, 1)
   local none = play(ctx, 30, 0.8, 0.1, 0.05); none.Attack = nil
   local _, why2 = FR.Add(ctx, key, none, {}, 30, 1)
@@ -156,6 +159,6 @@ T.Test("after a real fight: a multi-target one is left out, and /eqn model says 
   PRINTS = {}
   SlashCmdList.EQUIPTHISNEXT("model")
   local out = table.concat(PRINTS, " ")
-  T.Ok(out:find("fights learned from: 1 %(learns at 8%); left out: 1 with more than one enemy, 0 auto%-attacking under 50%% of the time; enemies unread: 0"), out)
+  T.Ok(out:find("fights learned from: 1 %(learns at 8%); left out: 1 with more than one enemy, 0 auto%-attacking under 30%% of the time; enemies unread: 0"), out)
   T.Eq(n.errors.count, 0)
 end)
