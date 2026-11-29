@@ -861,6 +861,11 @@ function Ev.Compare(ctx, candidate)
     opt.old = eq[first]
     res.options[#res.options + 1] = opt
   end
+  -- the item is worn (in one of its slots): it's your own, not a second copy for the other slot
+  -- (5.3.0: a worn ring that isn't unique was compared against the ring in the other slot)
+  for _, o in ipairs(res.options) do
+    if o.status == "equipped" then res.status = "equipped"; return res end
+  end
   local _, best = Ev.PickBest(ctx, res.options, function(o) return o end)
   res.best = best
   res.metric = Ev.MainMetric(ctx)
@@ -884,7 +889,12 @@ function Ev.Compare(ctx, candidate)
   if rot.source == "none" then reasons[#reasons + 1] = "your spells aren't counted until /eqn measure learns how you use them"
   elseif rot.source == "assumed" and next(rot.rates or {}) then reasons[#reasons + 1] = "rotation assumed (/eqn measure learns yours)"
   elseif rot.source == "logs" then reasons[#reasons + 1] = "rotation from Warcraft Logs (Classic Era raids at 60): /eqn measure learns yours" end
-  if ctx.melee or next(rot.rates or {}) then reasons[#reasons + 1] = "rage, energy and talents that change spells aren't counted" end
+  if ctx.melee or next(rot.rates or {}) then
+    -- (rage and energy only for the classes that use them: 5.3.0, a shaman was told about them)
+    local class = ctx.profile.identity and ctx.profile.identity.class
+    local res2 = (class == "WARRIOR" and "rage") or (class == "ROGUE" and "energy") or (class == "DRUID" and "rage, energy") or nil
+    reasons[#reasons + 1] = (res2 and (res2 .. " and ") or "") .. "talents that change spells aren't counted"
+  end
   if ctx.base.manaInfo and ctx.base.manaInfo.limit < 1 then
     reasons[#reasons + 1] = string.format("mana runs short over a %ds fight (assumed length; /eqn fight)", ctx.base.manaInfo.fight)
   end

@@ -68,3 +68,25 @@ T.Test("what a class's model leaves out is said: pets, poisons, a paladin's miss
   T.Ok(not says("PALADIN", "Holy", "Consecration"), "a Holy paladin heals")
   T.Ok(not says("MAGE", "Fire", "pet"), "nothing for a mage")
 end)
+
+T.Test("a worn ring that isn't unique says Equipped (regression: compared against the other ring, as if a second copy)", function()
+  local p = MakeClassProfile(ns, "SHAMAN", "Enhancement")
+  local function ring(id, stats) return { slot = 11, loaded = true, name = "Ring " .. id, itemID = id, link = "item:" .. id, classID = 4, subclassID = 0,
+    equipLoc = "INVTYPE_FINGER", canUse = true, stats = stats, effects = {}, modeled = {} } end
+  p.equipment.slots[11] = ring(501, { ITEM_MOD_STAMINA_SHORT = 7 }); p.equipment.slots[11].slot = 11
+  p.equipment.slots[12] = ring(502, { ITEM_MOD_STAMINA_SHORT = 8, ITEM_MOD_ATTACK_POWER_SHORT = 9 }); p.equipment.slots[12].slot = 12
+  local ctx = ctxOf(p)
+  T.Eq(Ev.Compare(ctx, ring(502, { ITEM_MOD_STAMINA_SHORT = 8, ITEM_MOD_ATTACK_POWER_SHORT = 9 })).status, "equipped")
+  local other = Ev.Compare(ctx, ring(503, { ITEM_MOD_STAMINA_SHORT = 20 }))
+  T.Eq(other.status, "ok", "another ring is still compared")
+end)
+
+T.Test("confidence names rage and energy only for the classes that use them (regression: a shaman was told)", function()
+  local function reasons(class, tree)
+    local ctx = ctxOf(MakeClassProfile(ns, class, tree))
+    return table.concat(Ev.Compare(ctx, staff(60, 30)).reasons or {}, " | ")
+  end
+  T.Ok(not reasons("SHAMAN", "Enhancement"):find("rage"), reasons("SHAMAN", "Enhancement"))
+  T.Ok(reasons("WARRIOR", "Arms"):find("rage", 1, true), reasons("WARRIOR", "Arms"))
+  T.Ok(reasons("ROGUE", "Combat"):find("energy", 1, true))
+end)

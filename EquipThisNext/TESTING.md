@@ -96,9 +96,11 @@ already right.
 | Feral Combat skill | Read when there; else 5 × level, said; a weapon swap keeps it |
 | out of form | A Restoration druid's weapon counts as for anyone |
 | not modelled, said | Pets (hunter, warlock), poisons (rogue), a paladin's missing spells (not for Holy) |
+| a worn ring | Not unique, worn: Equipped; another ring is still compared |
+| rage and energy | Named for warriors and rogues, not a shaman |
 | tanking by stance (EQT5Tests) | Defensive Stance in any spec: a tank's mix (0.5 leveling), "(tanking)" in the label; off again without it |
 
-Run against the code before Phase 4, 4 of these 6 fail. "Out of form" and "not modelled, said"
+Run against the code before Phase 4, 6 of these 8 fail. "Out of form" and "not modelled, said"
 were checked against the new code only (the second is new behaviour).
 
 ## In-game checks (5.3.0)

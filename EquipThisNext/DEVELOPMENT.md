@@ -843,6 +843,13 @@ All 27 specs evaluated, and what each one's model leaves out is listed in MODEL_
    from the engine with a damage dealer's survival mix, label and raid magic share (69 % magic vs
    a tank's 12 % in Naxxramas). Now both use the stance, form or aura; the box shows it, greyed.
 
+Found in the in-game test of Phase 4 (fixed, with regression tests):
+3. **A worn ring that isn't unique was compared against your other ring**, as if you had a second
+   copy ("Determined Band: vs Knucklebone Ring, Upgrade +0.2 %"). A unique one said Equipped only
+   because a second copy wasn't allowed. Now an item worn in any of its slots says Equipped.
+4. **"Rage, energy..." in a shaman's confidence line.** Now named only for warriors (rage), rogues
+   (energy) and druids (both).
+
 Made visible (said with each comparison): pets' damage (hunters, warlocks), poisons (rogues), and
 the paladin spells missing from the spell data (Consecration, Holy Shield, Seal of Command).
 

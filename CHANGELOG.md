@@ -47,5 +47,8 @@ Phase 4: classes and specs
   only its stats count, and the Feral Combat skill is used (Forever's character sheet does).
 - Fixed: tanking in any spec by stance, form or aura (Defensive Stance, Bear Form, Righteous Fury)
   now also sets your build's mix, label and raid damage share; "I tank" shows it.
+- Fixed: a worn ring (or trinket) that isn't unique was compared against the one in your other
+  slot, as if you had a second copy; it now says Equipped.
+- Fixed: the confidence line mentioned rage and energy to classes that don't use them.
 - What isn't modelled for your class is listed on Shift: pets, poisons, a paladin's Consecration,
   Holy Shield and Seal of Command.
