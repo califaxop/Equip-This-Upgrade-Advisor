@@ -163,3 +163,20 @@ T.Test("after a real fight: a multi-target one is left out, and /eqn model says 
   T.Ok(out:find("auto attacks vs the model's, latest fight first: 90, 90%%"), out)
   T.Eq(n.errors.count, 0)
 end)
+
+T.Test("the target's armor (not modelled) cancels out: the learned rotation gives your fights' damage split", function()
+  local ctx = ctxWith()
+  for _, r in ipairs({ 0, 0.3, 0.45 }) do
+    -- a fight where armor cuts physical damage by r
+    local dmg = play(ctx, 30, 0.8, 1 / 10, 1 / 20)
+    dmg.Attack, dmg.Stormstrike = dmg.Attack * (1 - r), dmg.Stormstrike * (1 - r)
+    local rot = Ev.LearnRotation(ctx, Ev.RecordFrom(ctx, dmg, {}, 30, 1))
+    local by = parts(ctx)
+    local auto, ss = by["auto attack"].dps, rot.strikes["Stormstrike"] * by["Stormstrike"].dps / by["Stormstrike"].rate
+    local lb = rot.rates["Lightning Bolt"] * S.PerCast(ctx.spells["Lightning Bolt"], ctx.state, ctx)
+    local real = dmg["Lightning Bolt"] / (dmg.Attack + dmg.Stormstrike + dmg["Lightning Bolt"])
+    T.Near(lb / (auto + ss + lb), real, 1e-9, "Lightning Bolt's share, armor " .. r)
+    T.Near(rot.strikes["Stormstrike"], 1 / 10, 1e-9, "physical rates as played")
+    T.Near(rot.rates["Lightning Bolt"], (1 / 20) / (1 - r), 1e-9, "spell rates high by 1 / (1 - armor): what keeps the split")
+  end
+end)

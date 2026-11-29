@@ -809,7 +809,12 @@ Confirmed defects, fixed (regression tests in `Tests/Phase3Tests.lua`):
    0.5, then 0.3: both left out normal fights in the in-game test (readings 38 % and 59 %), since
    the melee model has no target armor and the run-in counts as not attacking. `/eqn model` shows
    the latest 10 readings.
-5. **A log with no fights would be "repaired" away** (with its rotation) at login, once fights can
+5. **Investigated, not a defect: the target's armor.** The PvE model has none, so physical damage
+   in fights reads low against it, and so does the time attacking. Physical rates come out as
+   played; spells' come out high by 1 / (1 − armor). Together they give each part its share of
+   your real damage, which is what verdicts use (test: armor 0, 30 and 45 %). Only the casts a
+   minute shown for spells and the DPS total are off; `/eqn model` says so.
+6. **A log with no fights would be "repaired" away** (with its rotation) at login, once fights can
    be left out. `Repair` now only drops logs with an impossible fight length.
 
 Kept as they were:

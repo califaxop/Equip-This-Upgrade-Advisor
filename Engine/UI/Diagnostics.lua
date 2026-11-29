@@ -284,6 +284,9 @@ function Diag.Model()
     or rot.source == "logs" and string.format("from Warcraft Logs (%s players of %s, Classic Era raids): /eqn measure learns yours",
       tostring(rot.players), rot.borrowed and (rot.borrowed .. ", your class's closest logged spec") or "your spec")
     or "assumed (/eqn measure learns yours)")
+  if rot.source == "measured" and (ctx.melee or ctx.ranged) and next(rot.rates or {}) then
+    P("  (spells' casts a minute read high by the target's armor, which the model leaves out; that keeps their share of your damage, which is what the verdicts use, as in your fights)")
+  end
   -- the fight recorder (5.3.0): what it learned from and what it left out
   local log = ns.db.fightLog and ns.db.fightLog[ns.Evaluator.RotationKey(ctx.profile)]
   if log and log.skipped then

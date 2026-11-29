@@ -82,8 +82,10 @@ were: crit vs higher levels, the dual-wield penalty, the spell table.
 | respec | A talent with fewer points starts over and keeps the old rotation; a point added (leveling) or talents not read doesn't |
 | old log | A log from before 5.3.0 is replaced and its rotation kept; a log with every fight left out isn't "repaired" away |
 | a real fight | Through the meter and combat events; `/eqn model` shows the counts |
+| target armor | Not modelled: with armor 0, 30 or 45 %, the learned rotation gives each part your fights' share of damage |
 
-Run against the code before Phase 3, all 7 fail.
+Run against the code before Phase 3, the first 7 fail. The armor test pins behaviour that was
+already right.
 
 ## In-game checks (5.3.0)
 
