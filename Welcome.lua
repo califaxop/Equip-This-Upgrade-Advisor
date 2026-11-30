@@ -1,7 +1,7 @@
--- Welcome (5.3.1): on a new install, a window (the settings' design) telling each character that
--- Equip This! learns how they play, how many fights it takes, and what it uses until then. "Don't
--- show this again" turns it into one chat line for the characters after. Installs from before 5.3.1
--- get the chat line. Once per character either way.
+-- Welcome (5.3.1): a window (the settings' design) telling each character that Equip This! learns
+-- how they play, how many fights it takes, and what it uses until then: for every install, new or
+-- updated. "Don't show this again" turns it into one chat line for the characters after. Once per
+-- character either way.
 local _, ns = ...
 local W = {}
 ns.Welcome = W
@@ -44,7 +44,7 @@ function W.Text()
   return table.concat(out, "\n\n")
 end
 
--- the one chat line (after "Don't show this again", and for installs from before 5.3.1)
+-- the one chat line (after "Don't show this again")
 function W.ChatText()
   local Eng = E()
   local ctx = Eng and Eng.Context and Eng.Context()

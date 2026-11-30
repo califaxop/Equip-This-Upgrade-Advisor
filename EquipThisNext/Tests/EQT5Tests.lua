@@ -261,11 +261,11 @@ T.Test("5.3: tanking by stance, form or aura, in any spec: the mix, label and ra
   T.Eq(B.IsTank(), false, "the stance off: not a tank")
 end)
 
-T.Test("5.3.1: a new install: the welcome window once per character; 'Don't show this again': a chat line for the next", function()
+T.Test("5.3.1: the welcome window once per character, new install or not; 'Don't show this again': a chat line for the next", function()
   local ns = loadEQT(nil)   -- (no saved settings: a new install)
   MOCK.RunTimers()          -- (the welcome waits until the engine has read the character)
   local W = ns.Welcome
-  T.Eq(ns.db.welcome.chat, false, "a new install: the window")
+  T.Eq(ns.db.welcome.chat, false, "the window")
   T.Ok(ns.db.welcome.chars[ns.CharKey()], "shown to this character (at login)")
   local text = W.Text()
   T.Ok(text:find("after 8 such fights", 1, true) and text:find("single enemy", 1, true), text)
@@ -280,13 +280,14 @@ T.Test("5.3.1: a new install: the welcome window once per character; 'Don't show
   T.Ok(table.concat(PRINTS, " "):find("learns how you play", 1, true), table.concat(PRINTS, " "))
 end)
 
-T.Test("5.3.1: an install from before: no window, the chat line", function()
-  local ns = loadEQT({ tooltip = true })   -- (saved settings from an earlier version)
-  PRINTS = {}
+T.Test("5.3.1: an install from before gets the window too (regression: the test build gave it a chat line)", function()
+  local ns = loadEQT({ tooltip = true, welcome = { chars = {}, chat = true } })   -- (an earlier version's, and the test build's)
   MOCK.RunTimers()
-  T.Ok(table.concat(PRINTS, " "):find("learns how you play", 1, true), "the chat line: " .. table.concat(PRINTS, " "))
-  T.Eq(ns.db.welcome.chat, true)
-  T.Ok(ns.db.welcome.chars[ns.CharKey()], "told once")
+  T.Eq(ns.db.welcome.chat, false)
+  T.Ok(ns.db.welcome.chars[ns.CharKey()], "shown once")
+  local kept = loadEQT({ tooltip = true, welcome = { v = 2, chars = {}, chat = true } })   -- ("Don't show this again" ticked in 5.3.1)
+  MOCK.RunTimers()
+  T.Eq(kept.db.welcome.chat, true, "the choice is kept")
 end)
 
 T.Test("5.3.1: learning's progress on Shift and in the settings; a chat line when it's learned, once", function()

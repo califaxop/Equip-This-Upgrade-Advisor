@@ -35,16 +35,15 @@ function ns.CharKey()
 end
 
 function ns.LoadDB()
-  local fresh = EquipThisDB == nil
   EquipThisDB = EquipThisDB or {}
   for k, v in pairs(ns.DEFAULTS) do
     if EquipThisDB[k] == nil then EquipThisDB[k] = Copy(v) end
   end
   ns.db = EquipThisDB
-  -- (5.3.1) the welcome: characters that have had it; chat = a chat line instead of the window
-  -- (chosen in the window, or already for installs from before 5.3.1)
-  if type(ns.db.welcome) ~= "table" then ns.db.welcome = { chars = {}, chat = not fresh } end
-  ns.db.welcome.chars = ns.db.welcome.chars or {}
+  -- (5.3.1) the welcome, for every install: characters that have had it; chat = a chat line instead
+  -- of the window (chosen with "Don't show this again"). v2: the 5.3.1 test build gave installs from
+  -- before it the chat line; they get the window too now
+  if type(ns.db.welcome) ~= "table" or ns.db.welcome.v ~= 2 then ns.db.welcome = { v = 2, chars = {}, chat = false } end
   -- (5.0: the old scoring's settings are gone: Forever Upgrades' values, stat priorities)
   for _, k in ipairs({ "priorities", "skills", "scaleSkills", "model", "learn", "learned", "learnSeen", "split",
     "weights", "scales", "scale", "importanceV", "form" }) do ns.db[k] = nil end
