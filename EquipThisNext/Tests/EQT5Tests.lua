@@ -260,3 +260,55 @@ T.Test("5.3: tanking by stance, form or aura, in any spec: the mix, label and ra
   B.Sync()
   T.Eq(B.IsTank(), false, "the stance off: not a tank")
 end)
+
+T.Test("5.3.1: a new install: the welcome window once per character; 'Don't show this again': a chat line for the next", function()
+  local ns = loadEQT(nil)   -- (no saved settings: a new install)
+  MOCK.RunTimers()          -- (the welcome waits until the engine has read the character)
+  local W = ns.Welcome
+  T.Eq(ns.db.welcome.chat, false, "a new install: the window")
+  T.Ok(ns.db.welcome.chars[ns.CharKey()], "shown to this character (at login)")
+  local text = W.Text()
+  T.Ok(text:find("after 8 such fights", 1, true) and text:find("single enemy", 1, true), text)
+  T.Ok(text:find("Shift", 1, true), "where to see the progress")
+  T.Eq(W.Check(), nil, "not again for this character")
+  SlashCmdList.EQUIPTHIS("welcome")   -- (any time: /eqt welcome)
+  -- ticked: the next character gets the chat line
+  ns.db.welcome.chat = true
+  ns.db.welcome.chars = {}
+  PRINTS = {}
+  T.Eq(W.Check(), "chat")
+  T.Ok(table.concat(PRINTS, " "):find("learns how you play", 1, true), table.concat(PRINTS, " "))
+end)
+
+T.Test("5.3.1: an install from before: no window, the chat line", function()
+  local ns = loadEQT({ tooltip = true })   -- (saved settings from an earlier version)
+  PRINTS = {}
+  MOCK.RunTimers()
+  T.Ok(table.concat(PRINTS, " "):find("learns how you play", 1, true), "the chat line: " .. table.concat(PRINTS, " "))
+  T.Eq(ns.db.welcome.chat, true)
+  T.Ok(ns.db.welcome.chars[ns.CharKey()], "told once")
+end)
+
+T.Test("5.3.1: learning's progress on Shift and in the settings; a chat line when it's learned, once", function()
+  local ns = loadEQT(nil)
+  local B, Eng = ns.Bridge, ns.Engine
+  local FR = Eng.FightRecorder
+  Eng.db.rotation, Eng.db.fightLog = {}, {}
+  T.Eq(B.LearningText(), "Learning your rotation from your fights: 0 of 8")
+  local said = 0
+  FR.OnLearned = function() said = said + 1 end
+  local ctx = Eng.Context()
+  local key = Eng.Evaluator.RotationKey(Eng.profile)
+  local by = {}
+  for _, p in ipairs(ctx.base.dpsInfo.parts) do by[p.name] = p.dps end
+  local function fight() FR.Add(ctx, key, { Attack = by["auto attack"] * 24 }, {}, 30, 1) end
+  for _ = 1, 3 do fight() end
+  T.Eq(B.LearningText(), "Learning your rotation from your fights: 3 of 8")
+  for _ = 1, 5 do fight() end
+  T.Eq(B.LearningText(), nil, "learned: no line")
+  T.Eq(said, 1, "said once")
+  for _ = 1, 6 do fight() end
+  T.Eq(said, 1, "relearning every few fights isn't announced")
+  Eng.db.rotation[key] = { auto = false, source = "measured", rates = {}, strikes = {} }
+  T.Eq(B.Learning(), nil, "yours from /eqn measure: nothing to learn")
+end)

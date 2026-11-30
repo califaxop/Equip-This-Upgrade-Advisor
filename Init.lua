@@ -24,6 +24,7 @@ ev:SetScript("OnEvent", function(_, event, arg1)
     ns.Bridge.Sync()
     ns.Display.HookTooltips()
     ns.Display.HookRewards()
+    ns.Welcome.Start()
     -- sharing: the reminder's link opens the export window
     local FR = ns.Engine and ns.Engine.FightRecorder
     if FR then
@@ -34,6 +35,9 @@ ev:SetScript("OnEvent", function(_, event, arg1)
         end, ns)
       end
       C_Timer.After(30, function() pcall(FR.MaybeRemind) end)   -- (records waiting from before)
+      FR.OnLearned = function(rot)
+        ns.Print(format("has learned how you play from your last %d fights: comparisons now follow your own rotation.", math.floor(rot.fights or 0)))
+      end
     end
     -- the test build is part of Equip This! now
     local loaded = C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("EquipThisNext")
@@ -48,6 +52,7 @@ local HELP = {
   "/eqt item <shift-click an item> - the full working: each slot, each stat's part, effects, confidence",
   "/eqt report - submit your fight logs (if you've ticked \"Help improve Equip This!\")",
   "/eqt bug - the bug report: the form's link and a line to paste into it",
+  "/eqt welcome - the welcome window again (how Equip This! learns how you play)",
   "/eqt model - your character as Equip This! sees it: damage parts, rotation, threat, PvP, effective health",
   "/eqn - the engine's diagnostics (/eqn measure, /eqn abilities, /eqn weights, /eqn dump...)",
 }
@@ -66,6 +71,8 @@ SlashCmdList.EQUIPTHIS = function(msg)
     ns.ShowReport()
   elseif cmd == "bug" then
     ns.ShowBugReport()
+  elseif cmd == "welcome" then
+    ns.Welcome.Open()
   elseif cmd == "model" then
     if Diag then Diag.Model() end
   elseif cmd == "help" then

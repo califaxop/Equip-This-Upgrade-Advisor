@@ -119,6 +119,7 @@ function FR.Add(ctx, key, dmg, heal, duration, enemies)
   end
   if log.fights > FR.HALVE_AFTER then scale(log, 0.5) end
   if log.fights >= FR.LEARN_AFTER and log.fights - log.learnedAt >= FR.RELEARN_EVERY and log.active > 0 then
+    local first = log.learnedAt == 0   -- (the first time since the log started: FR.OnLearned says so)
     local rot = { rates = {}, strikes = {}, physical = {}, source = "measured", auto = true, fights = log.fights,
       uptime = log.active / log.duration }
     for n, a in pairs(log.rates) do rot.rates[n] = a / log.active end
@@ -129,6 +130,7 @@ function FR.Add(ctx, key, dmg, heal, duration, enemies)
     log.learnedAt = log.fights
     ns.evalContext = nil
     ns.Cache.Invalidate("evaluation")
+    if first and FR.OnLearned then pcall(FR.OnLearned, rot) end
     return rot
   end
 end

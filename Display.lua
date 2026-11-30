@@ -140,6 +140,8 @@ local function OnItemTooltip(tip, data)
         tip:AddLine(GREY .. "Assumed: " .. table.concat(c.assumptions, "; ") .. "|r", 1, 1, 1, true)
       end
       tip:AddLine(GREY .. "For " .. B.ScoringLabel() .. "|r", 1, 1, 1, true)
+      local learning = B.LearningText()
+      if learning then tip:AddLine(GREY .. learning .. "|r", 1, 1, 1, true) end
     end
     tip:Show()
   end

@@ -2,6 +2,16 @@
 
 Earlier versions: README.md, "Recent changes". The engine's development notes: EquipThisNext/DEVELOPMENT.md.
 
+## 5.3.1
+
+- New: a welcome window for each character on a new install, in the settings' design: Equip This!
+  learns how you play from your fights (8 against a single enemy), and what it uses until then for
+  your spec. "Don't show this again" makes it a chat line for your other characters (installs from
+  before 5.3.1 get the chat line). It can be turned back on in /eqt, Fight Logs; /eqt welcome
+  opens it any time.
+- Shift on an item shows how far the learning has got ("Learning your rotation from your fights:
+  3 of 8"), as does the Fight Logs page; a chat line says when it's learned.
+
 ## 5.3.0 (engineering review, Phase 1: evaluation correctness)
 
 - Fixed: Defense was counted twice. Each point from gear added its dodge, parry and block twice, and

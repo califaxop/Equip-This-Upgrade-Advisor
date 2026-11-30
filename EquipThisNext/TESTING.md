@@ -113,6 +113,7 @@ Every defect confirmed in the review, and its test:
 | a hunter's ranged weapon | Modelled (no "isn't modelled" note); a warrior's bow says it isn't, and adds nothing to melee DPS |
 | threat parts | Threat built from the same damage parts as DPS, for the option and the baseline; each stat's part has its threat % |
 | `/eqn defense` | The table per attacker level and the in-game check |
+| 5.3.1 (EQT5Tests) | The welcome: a new install's window once per character, the chat line after "Don't show this again" and for older installs; learning's progress and the one "learned" line |
 | 5.3 (EQT5Tests) | The tooltip's verdict is the engine's own score: a tank's threat and EHP, mixed by the synced slider |
 
 Run against 5.2.0's code, 12 of these 16 fail. The 4 that pass check mechanics that were already

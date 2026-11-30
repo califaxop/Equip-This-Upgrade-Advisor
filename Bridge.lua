@@ -113,6 +113,26 @@ function B.MainMetric()
   return key, UNIT[key]
 end
 
+-- How far learning your rotation from your fights has got (5.3.1): { fights, need, relearn }, or
+-- nil when it's learned, off, or yours from /eqn measure
+function B.Learning()
+  local Eng = E()
+  if not (Eng and Eng.db and Eng.db.learn ~= false and Eng.profile and Eng.FightRecorder and Eng.Evaluator) then return nil end
+  local key = Eng.Evaluator.RotationKey(Eng.profile)
+  local rot = Eng.db.rotation and Eng.db.rotation[key]
+  if rot and not rot.auto then return nil end
+  local FR = Eng.FightRecorder
+  local log = Eng.db.fightLog and Eng.db.fightLog[key]
+  local n = (log and log.v == FR.LOG_VERSION and log.fights) or 0
+  if n >= FR.LEARN_AFTER then return nil end
+  return { fights = math.floor(n), need = FR.LEARN_AFTER, relearn = rot ~= nil }
+end
+function B.LearningText()
+  local l = B.Learning()
+  if not l then return nil end
+  return format("%s your rotation from your fights: %d of %d", l.relearn and "Relearning" or "Learning", l.fights, l.need)
+end
+
 ---------------------------------------------------------------------------
 -- Raid at 60: how much of what hits you is magic (Warcraft Logs, 40-player Classic raids, recent
 -- public kills of each boss; 4.3.0). While leveling the engine's 20% is used.

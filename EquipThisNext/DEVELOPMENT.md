@@ -879,3 +879,15 @@ Found, not fixed (data, recorded in MODEL_ASSUMPTIONS.md):
   against the damage meter), `/eqn sheet`, `/eqn weights`, `/eqn compare`, `/eqn dump`.
 
 Totals: 201 tests, all passing.
+
+## 5.3.1: the welcome
+
+- `Welcome.lua` (the addon, not the engine): on a new install (no saved `EquipThisDB`), each
+  character's first login opens a window (`UI.Popup`, the settings' design) once the engine has
+  read the character, out of combat. It says learning takes `FightRecorder.LEARN_AFTER` fights
+  against a single enemy and what's used until then (the rotation's source: own logs, borrowed,
+  assumed, or none). "Don't show this again" sets `welcome.chat`: later characters get one chat
+  line. Installs from before 5.3.1 start with `welcome.chat` on.
+- `Bridge.Learning()`: the learning's progress for Shift and the Fight Logs page.
+- `FightRecorder.OnLearned`: called the first time a log learns (again after a respec), not at
+  each relearning; the addon prints one line.
