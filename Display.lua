@@ -17,12 +17,14 @@ end
 
 local function pct(x) return x and format("%s%+.1f%%|r", x >= 0 and GREEN or RED, x) or nil end
 -- the separate numbers under the verdict: "DPS +5.1%  EHP -0.3%"
+-- (5.3.4: a metric the item doesn't move, under 0.05 % either way, is left out: "HPS +0.0%")
+local function moves(v) return v and math.abs(v) >= 0.05 end
 function D.Metrics(c)
   local m, out = c.metrics or {}, {}
-  if m.dps and not m.tps then out[#out + 1] = "DPS " .. pct(m.dps) end
-  if m.hps then out[#out + 1] = "HPS " .. pct(m.hps) end
-  if m.tps then out[#out + 1] = "Threat " .. pct(m.tps) end
-  if m.ehp then out[#out + 1] = "EHP " .. pct(m.ehp) end
+  if moves(m.dps) and not m.tps then out[#out + 1] = "DPS " .. pct(m.dps) end
+  if moves(m.hps) then out[#out + 1] = "HPS " .. pct(m.hps) end
+  if moves(m.tps) then out[#out + 1] = "Threat " .. pct(m.tps) end
+  if moves(m.ehp) then out[#out + 1] = "EHP " .. pct(m.ehp) end
   return table.concat(out, GREY .. "  ·  |r")
 end
 

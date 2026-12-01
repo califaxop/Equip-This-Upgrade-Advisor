@@ -395,3 +395,12 @@ T.Test("5.3.4: gear changed but not read yet (just before combat): the tooltip s
   T.Ok(ns.Bridge.Compare(link).kind ~= "changed", "read again: compared")
   MOCK.WORN[slot] = old
 end)
+
+T.Test("5.3.4: a metric the item doesn't move (0.0 %) isn't shown on the tooltip", function()
+  local ns = loadEQT(nil)
+  local D = ns.Display
+  T.Eq(D.Metrics({ metrics = { dps = 1.234, hps = 0.0, ehp = 2.4 } }):find("HPS"), nil, "HPS 0.0 left out")
+  T.Ok(D.Metrics({ metrics = { dps = 1.234, hps = 0.0, ehp = 2.4 } }):find("EHP"))
+  T.Eq(D.Metrics({ metrics = { dps = 0.04, ehp = -0.01 } }), "", "nothing moves: no numbers line")
+  T.Ok(D.Metrics({ metrics = { tps = 0.5, dps = 2, ehp = -0.3 } }):find("Threat"), "a tank: threat")
+end)

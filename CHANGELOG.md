@@ -5,6 +5,7 @@
 - Fixed: gear changed just before combat was still compared as it was before (a ring taken off read
   as Equipped; the one put on was compared against it), since your gear is read again only after
   combat. Until then tooltips now say "Gear will be re-evaluated after combat".
+- A number the item doesn't change (0.0 %, e.g. "HPS +0.0%") is no longer shown on its tooltip.
 
 ## 5.3.3
 
