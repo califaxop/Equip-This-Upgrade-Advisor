@@ -388,7 +388,7 @@ T.Test("5.3.4: gear changed but not read yet (just before combat): the tooltip s
   local c = ns.Bridge.Compare(link)
   T.Eq(c.kind, "changed")
   local L = ns.Display.Lines(link)
-  T.Ok(L[1]:find("your gear changed", 1, true), L[1])
+  T.Ok(L[1]:find("Gear will be re-evaluated after combat", 1, true), L[1])
   -- combat ends: read again, compared again
   MOCK.inCombat = false
   MOCK.Fire("PLAYER_EQUIPMENT_CHANGED", slot); MOCK.Fire("PLAYER_REGEN_ENABLED"); MOCK.RunTimers(); MOCK.RunTimers()

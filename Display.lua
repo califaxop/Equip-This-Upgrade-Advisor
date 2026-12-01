@@ -67,7 +67,7 @@ function D.Lines(link)
   elseif c.kind == "equipped" then one = GREY .. "Equipped|r"
   elseif c.kind == "twohand" then one = GREY .. "Off-hand: you use a two-hander (no one-hander in your bags to pair it with)|r"
   elseif c.kind == "armortype" then one = GREY .. "Not " .. c.best .. " (your setting)|r"
-  elseif c.kind == "changed" then one = GREY .. "your gear changed: compared again after combat|r" end
+  elseif c.kind == "changed" then one = GREY .. "Gear will be re-evaluated after combat|r" end
   if one then return { GOLD .. "Equip This!:|r " .. one }, c end
   local vs = Named(c.vs)
   local hand = c.hand == "oh" and (" " .. GREY .. "(off-hand)|r") or ""

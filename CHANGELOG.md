@@ -4,7 +4,7 @@
 
 - Fixed: gear changed just before combat was still compared as it was before (a ring taken off read
   as Equipped; the one put on was compared against it), since your gear is read again only after
-  combat. Until then tooltips now say "your gear changed: compared again after combat".
+  combat. Until then tooltips now say "Gear will be re-evaluated after combat".
 
 ## 5.3.3
 
