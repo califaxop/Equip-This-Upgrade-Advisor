@@ -29,6 +29,16 @@ function Ev.IsTank(profile, sources, settings)
   return false
 end
 
+-- Resurrection Sickness on you (5.3.3): your attributes are lowered while it lasts, and the
+-- character is read as it is, so the numbers are off until it wears off (the character is read
+-- again then: UNIT_AURA). By name, or Classic's spell ID 15007 (not confirmed for Forever).
+function Ev.ResSick(profile)
+  for _, a in ipairs(profile.buffs and profile.buffs.harmful or {}) do
+    if a.name == "Resurrection Sickness" or a.spellId == 15007 then return true end
+  end
+  return false
+end
+
 -- PvP (milestone 4c): its own assumptions, never PvE's.
 --   target: a player of your level, armored like you (your armor's reduction vs your level, from
 --   the game's calculator); no glancing blows; its dodge 5%, parry not counted; spells: 4% miss
@@ -419,6 +429,7 @@ function Ev.Context(profile, settings)
     baselineArmor = state.armor, magicShare = settings and settings.magicShare,
     canDualWield = settings and settings.canDualWield,
     mix = settings and tonumber(settings.mix) or 0,   -- (the build's damage / survival slider: Ev.Score)
+    resSick = Ev.ResSick(profile),
   }
   -- your best weapon skill (not above 5 x level): what weapons are valued at
   local best = state.weaponSkill or 0
@@ -882,6 +893,7 @@ function Ev.Compare(ctx, candidate)
   if b and relevant(b.lost) > 0 then reasons[#reasons + 1] = "a replaced item has effects not counted yet" end
   if b and b.setUnknown and #b.setUnknown > 0 then reasons[#reasons + 1] = "a set bonus that changes isn't a plain stat" end
   if #ctx.state.assumed > 0 then reasons[#reasons + 1] = "assumed: " .. table.concat(ctx.state.assumed, ", ") end
+  if ctx.resSick then reasons[#reasons + 1] = "Resurrection Sickness lowers your stats right now" end
   if ctx.talents.unchecked > 0 then reasons[#reasons + 1] = "a talent's number isn't confirmed" end
   if ctx.state.missingRating and next(ctx.state.missingRating) then reasons[#reasons + 1] = "a rating conversion is unknown" end
   if ctx.profile.stats.stale then reasons[#reasons + 1] = "stats are from before combat" end
@@ -906,6 +918,7 @@ function Ev.Compare(ctx, candidate)
   res.reasons = reasons
   res.assumptions = Ev.Assumptions(ctx)
   local serious = relevant(candidate.effects) > 0 or (b and relevant(b.lost) > 0) or (b and b.setUnknown and #b.setUnknown > 0)
+    or ctx.resSick
   res.confidence = serious and "low" or (#reasons > 1 and "medium" or "high")
   return res
 end

@@ -277,6 +277,7 @@ function Diag.Model()
       mi.cost, mi.fight, mi.available, ctx.state.regenCast or 0,
       mi.limit < 1 and string.format(": spells cast %d%% as often", mi.limit * 100 + 0.5) or ": enough")
   end
+  if ctx.resSick then P("Resurrection Sickness is on you: your stats are lowered, so these numbers are off until it wears off.") end
   local rot = ctx.rotation or {}
   f("rotation: %s", rot.source == "measured" and (rot.auto and "learned from your fights" or "learned from your fights (/eqn measure)")
     or rot.source == "none" and "your spells aren't counted until /eqn measure learns how you use them"

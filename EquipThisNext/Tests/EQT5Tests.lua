@@ -357,3 +357,22 @@ T.Test("5.3.2: while learning, each fight says how far it's got in chat (or why 
   T.Eq(fight(1), "", "learned: quiet")
   T.Eq(fight(3), "", "learned: quiet about left-out fights too")
 end)
+
+T.Test("5.3.3: Resurrection Sickness: a line on the tooltip, low confidence, said in /eqt model; gone when it wears off", function()
+  MOCK.DEBUFFS = { { name = "Resurrection Sickness", spellId = 15007 } }
+  local ns = loadEQT(nil)
+  local link = "|cff0070dd|Hitem:1008::::::::42|h[Ring of Procs]|h|r"
+  T.Eq(ns.Engine.Context().resSick, true)
+  local L, c = ns.Display.Lines(link)
+  T.Ok(table.concat(L, " "):find("Resurrection Sickness: numbers are off until it wears off", 1, true), table.concat(L, " / "))
+  T.Eq(c.confidence, "low")
+  PRINTS = {}
+  SlashCmdList.EQUIPTHIS("model")
+  T.Ok(table.concat(PRINTS, " "):find("Resurrection Sickness is on you", 1, true))
+  -- it wears off: the character is read again (UNIT_AURA), and the line goes
+  MOCK.DEBUFFS = nil
+  MOCK.Fire("UNIT_AURA", "player"); MOCK.RunTimers()
+  T.Eq(ns.Engine.Context().resSick, false)
+  local L2 = ns.Display.Lines(link)
+  T.Ok(not table.concat(L2, " "):find("Resurrection Sickness", 1, true))
+end)

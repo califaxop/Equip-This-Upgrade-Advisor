@@ -903,3 +903,10 @@ Totals: 201 tests, all passing.
 - `FightRecorder.OnFight({ fights, need, why })`: after each fight while a log hasn't learned yet
   (first time, after a respec or a Retrain); the addon prints the count, or why the fight wasn't
   counted. Nothing once learned.
+
+## 5.3.3: Resurrection Sickness
+
+`Evaluator.ResSick(profile)`: the debuff on you (by name, or Classic's spell ID 15007, not
+confirmed for Forever). The character is read as it is, so while it lasts the numbers are off:
+`ctx.resSick` adds a reason (confidence low), a tooltip line (`Bridge.Compare` → `Display`) and a
+line in `/eqn model`. When it ends, UNIT_AURA reads the character again.

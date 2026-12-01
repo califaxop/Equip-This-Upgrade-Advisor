@@ -253,6 +253,7 @@ C_UnitAuras = {
   GetAuraDataByIndex = function(unit, i, filter)
     if MOCK.aurasSecret then error("Auras cannot be accessed when secret") end
     if filter == "HELPFUL" then return MOCK.BUFFS[i] end
+    if filter == "HARMFUL" then return MOCK.DEBUFFS and MOCK.DEBUFFS[i] end
     return nil
   end,
 }

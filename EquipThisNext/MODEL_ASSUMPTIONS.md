@@ -300,3 +300,9 @@ low before learning; learning doesn't add those spells either.
 | A Feral Combat druid seen out of form is taken to fight in one | Assumed (gear is often compared in caster form); said with each comparison |
 | The form's swing: the character sheet's, read in the form | Verified (read), when scanned in a form. Out of form, the weapon's swing stands in for it (the attack power's value per second is the same) |
 | Moonkin Form: not a melee form | Inferred |
+
+## Temporary debuffs (5.3.3)
+
+| Behaviour | Class |
+|---|---|
+| Resurrection Sickness on you: numbers said to be off, confidence low (not corrected) | Seen in game: a +4 Defense ring read EHP −2.8 % with it on (about −2 % without). The debuff found by name, or Classic's spell ID 15007 (Inferred for Forever) |

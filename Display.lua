@@ -87,6 +87,7 @@ function D.Lines(link)
   if partner and vs then verdict = verdict .. " " .. GREY .. "vs|r " .. vs end
   L[#L + 1] = verdict .. " " .. GREY .. "for your build (" .. D.BuildMix() .. ")|r"
   if c.enchant then L[#L + 1] = GREY .. "with your " .. c.enchant .. " on it|r" end
+  if c.resSick then L[#L + 1] = GREY .. "Resurrection Sickness: numbers are off until it wears off|r" end
   return L, c
 end
 

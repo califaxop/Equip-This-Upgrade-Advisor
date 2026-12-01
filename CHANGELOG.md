@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.3.3
+
+- Resurrection Sickness lowers your stats while it lasts, and Equip This! reads your character as it
+  is: while it's on you, tooltips say "Resurrection Sickness: numbers are off until it wears off",
+  confidence is low, and /eqt model says so. When it wears off your character is read again.
+
 ## 5.3.2
 
 - New: Retrain (/eqt > Fight Logs, or /eqt retrain). After asking, it forgets what Equip This!
