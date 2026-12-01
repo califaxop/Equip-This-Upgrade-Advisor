@@ -376,3 +376,22 @@ T.Test("5.3.3: Resurrection Sickness: a line on the tooltip, low confidence, sai
   local L2 = ns.Display.Lines(link)
   T.Ok(not table.concat(L2, " "):find("Resurrection Sickness", 1, true))
 end)
+
+T.Test("5.3.4: gear changed but not read yet (just before combat): the tooltip says so instead of comparing with the old gear", function()
+  local ns = loadEQT(nil)
+  local link = "|cff0070dd|Hitem:1008::::::::42|h[Ring of Procs]|h|r"
+  T.Ok(ns.Bridge.Compare(link).kind ~= "changed", "as read: compared")
+  -- a ring swapped, then combat before it's read
+  local slot, old = 11, MOCK.WORN[11]
+  MOCK.inCombat = true
+  MOCK.WORN[slot] = old and nil or "|cff1eff00|Hitem:1010::::::::42|h[Blade of Bags]|h|r"
+  local c = ns.Bridge.Compare(link)
+  T.Eq(c.kind, "changed")
+  local L = ns.Display.Lines(link)
+  T.Ok(L[1]:find("your gear changed", 1, true), L[1])
+  -- combat ends: read again, compared again
+  MOCK.inCombat = false
+  MOCK.Fire("PLAYER_EQUIPMENT_CHANGED", slot); MOCK.Fire("PLAYER_REGEN_ENABLED"); MOCK.RunTimers(); MOCK.RunTimers()
+  T.Ok(ns.Bridge.Compare(link).kind ~= "changed", "read again: compared")
+  MOCK.WORN[slot] = old
+end)

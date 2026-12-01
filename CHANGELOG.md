@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.3.4
+
+- Fixed: gear changed just before combat was still compared as it was before (a ring taken off read
+  as Equipped; the one put on was compared against it), since your gear is read again only after
+  combat. Until then tooltips now say "your gear changed: compared again after combat".
+
 ## 5.3.3
 
 - Resurrection Sickness lowers your stats while it lasts, and Equip This! reads your character as it

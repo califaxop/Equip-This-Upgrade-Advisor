@@ -24,6 +24,9 @@ function ns.Context()
 end
 
 function TT.Evaluate(link)
+  if ns.EquipmentAPI.Changed(ns.profile) then
+    return { status = "none", code = "gearChanged", why = "your gear changed: compared again once it's read (after combat)" }
+  end
   local cached = Cache.Get("evaluation", link)
   if cached then return cached end
   local ctx, why = ns.Context()

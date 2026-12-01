@@ -48,6 +48,27 @@ function Equip.Link(slot)
   return type(v) == "string" and v or nil
 end
 
+-- Your gear now vs as last read (5.3.4): true when a slot holds something else. Gear changed just
+-- before combat isn't read until after it (the game hides stats in combat), so comparisons against
+-- the old gear would be wrong in the meantime.
+function Equip.Changed(profile)
+  local slots = profile and profile.equipment and profile.equipment.slots
+  if not slots then return false end
+  for _, s in ipairs(Equip.SLOTS) do
+    local it = slots[s.id]
+    if it then
+      if it.empty then
+        if Equip.ItemID(s.id) then return true end
+      elseif it.link then
+        if Equip.Link(s.id) ~= it.link then return true end
+      elseif Equip.ItemID(s.id) ~= it.itemID then   -- (read before its link was ready)
+        return true
+      end
+    end
+  end
+  return false
+end
+
 function Equip.ItemID(slot)
   return Compat.Value("GetInventoryItemID", "player", slot)
 end

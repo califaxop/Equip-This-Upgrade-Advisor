@@ -910,3 +910,11 @@ Totals: 201 tests, all passing.
 confirmed for Forever). The character is read as it is, so while it lasts the numbers are off:
 `ctx.resSick` adds a reason (confidence low), a tooltip line (`Bridge.Compare` → `Display`) and a
 line in `/eqn model`. When it ends, UNIT_AURA reads the character again.
+
+## 5.3.4: gear changed before combat
+
+Gear isn't read in combat (the game hides stats then), so a change just before a pull left the
+profile on the old gear: the ring taken off read Equipped, the one put on was compared against it
+(seen in game). `EquipmentAPI.Changed(profile)`: each slot's link (or ID) now vs as read. When it
+differs, `Tooltip.Evaluate` returns `code = "gearChanged"` and the tooltip says so; reading after
+combat (or the change's own rescan out of combat) puts it right.

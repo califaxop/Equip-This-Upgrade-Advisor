@@ -236,6 +236,7 @@ function B.Compare(link)
   -- engine doesn't evaluate (consumables, trade goods, bags...) shows no Equip This! lines
   if st == "none" then
     if res.code == "needsOneHander" then return { kind = "twohand", why = res.why } end
+    if res.code == "gearChanged" then return { kind = "changed" } end
     return nil
   end
   local b = res.best
