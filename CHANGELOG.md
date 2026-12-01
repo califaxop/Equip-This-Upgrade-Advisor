@@ -8,6 +8,8 @@ Earlier versions: README.md, "Recent changes". The engine's development notes: E
   play from your fights (8 against a single enemy), and what it uses until then for your spec.
   "Don't show this again" makes it a chat line for your other characters. It can be turned back on
   in /eqt, Fight Logs; /eqt welcome opens it any time.
+- Quest rewards: the upgrade reads "Upgrade for your build" (was "Best for <spec, build>"), the
+  best to sell "Best Vendor Price" (was "Sells for most").
 - Shift on an item shows how far the learning has got ("Learning your rotation from your fights:
   3 of 8"), as does the Fight Logs page; a chat line says when it's learned.
 

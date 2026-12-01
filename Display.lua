@@ -241,9 +241,9 @@ function D.MarkRewards()
   end
   local buttons = ChoiceButtons()
   if best and buttons[best] then
-    Mark(buttons[best], "best", "|cff40ff40Best for " .. B.ScoringLabel() .. "|r")
+    Mark(buttons[best], "best", "|cff40ff40Upgrade for your build|r")
   elseif rich and ns.db.sellFallback and buttons[rich] then
-    Mark(buttons[rich], "sell", "|cffffd200Sells for most|r")
+    Mark(buttons[rich], "sell", "|cffffd200Best Vendor Price|r")
   end
 end
 

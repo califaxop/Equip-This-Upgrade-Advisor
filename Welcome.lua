@@ -65,8 +65,8 @@ local function Build()
   win.body:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -12)
   win.body:SetWidth(432); win.body:SetJustifyV("TOP"); win.body:SetSpacing(3)
   local check = UI.Check(win, { function() return ns.db.welcome.chat end, function(v) ns.db.welcome.chat = v end })
-  check:SetPoint("BOTTOMLEFT", 18, 14)
-  local label = UI.Font(win, "GameFontHighlightSmall", "Don't show this again (new characters get a chat message instead)")
+  check:SetPoint("BOTTOMLEFT", 18, 44)   -- (its own row, above the button: 5.3.1, the label ran under it)
+  local label = UI.Font(win, "GameFontHighlightSmall", "Don't show this again (a chat message instead)")
   label:SetPoint("LEFT", check, "RIGHT", 2, 0)
   win.check = check
   local ok = UI.Button(win, "Got it", 96, function() win:Hide() end)
@@ -76,7 +76,7 @@ end
 function W.Open()
   if not win then Build() end
   win.body:SetText(W.Text())
-  win:SetHeight(math.max(260, 34 + 30 + (win.body:GetStringHeight() or 160) + 70))
+  win:SetHeight(math.max(260, 34 + 30 + (win.body:GetStringHeight() or 160) + 100))
   win.check.Refresh()
   win:Show()
   return win
