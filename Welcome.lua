@@ -29,7 +29,7 @@ end
 function W.Text()
   local Eng = E()
   local ctx = Eng and Eng.Context and Eng.Context()
-  local need = Eng and Eng.FightRecorder and Eng.FightRecorder.LEARN_AFTER or 8
+  local need = Eng and Eng.FightRecorder and Eng.FightRecorder.LEARN_AFTER or 10
   local learn = not (Eng and Eng.db) or Eng.db.learn ~= false
   local out = { "Equip This! shows on item tooltips whether gear is an upgrade for you: your damage (healing, or threat as a tank) and your survivability, worked out from your own character." }
   if learn then
@@ -48,7 +48,7 @@ end
 function W.ChatText()
   local Eng = E()
   local ctx = Eng and Eng.Context and Eng.Context()
-  local need = Eng and Eng.FightRecorder and Eng.FightRecorder.LEARN_AFTER or 8
+  local need = Eng and Eng.FightRecorder and Eng.FightRecorder.LEARN_AFTER or 10
   if Eng and Eng.db and Eng.db.learn == false then return nil end
   local rot = ctx and ctx.rotation or {}
   if rot.source == "measured" then return nil end

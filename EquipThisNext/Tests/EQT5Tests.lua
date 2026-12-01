@@ -268,7 +268,7 @@ T.Test("5.3.1: the welcome window once per character, new install or not; 'Don't
   T.Eq(ns.db.welcome.chat, false, "the window")
   T.Ok(ns.db.welcome.chars[ns.CharKey()], "shown to this character (at login)")
   local text = W.Text()
-  T.Ok(text:find("after 8 such fights", 1, true) and text:find("single enemy", 1, true), text)
+  T.Ok(text:find("after 10 such fights", 1, true) and text:find("single enemy", 1, true), text)
   T.Ok(text:find("Shift", 1, true), "where to see the progress")
   T.Eq(W.Check(), nil, "not again for this character")
   SlashCmdList.EQUIPTHIS("welcome")   -- (any time: /eqt welcome)
@@ -295,7 +295,7 @@ T.Test("5.3.1: learning's progress on Shift and in the settings; a chat line whe
   local B, Eng = ns.Bridge, ns.Engine
   local FR = Eng.FightRecorder
   Eng.db.rotation, Eng.db.fightLog = {}, {}
-  T.Eq(B.LearningText(), "Learning your rotation from your fights: 0 of 8")
+  T.Eq(B.LearningText(), "Learning your rotation from your fights: 0 of 10")
   local said = 0
   FR.OnLearned = function() said = said + 1 end
   local ctx = Eng.Context()
@@ -304,12 +304,38 @@ T.Test("5.3.1: learning's progress on Shift and in the settings; a chat line whe
   for _, p in ipairs(ctx.base.dpsInfo.parts) do by[p.name] = p.dps end
   local function fight() FR.Add(ctx, key, { Attack = by["auto attack"] * 24 }, {}, 30, 1) end
   for _ = 1, 3 do fight() end
-  T.Eq(B.LearningText(), "Learning your rotation from your fights: 3 of 8")
-  for _ = 1, 5 do fight() end
+  T.Eq(B.LearningText(), "Learning your rotation from your fights: 3 of 10")
+  for _ = 1, 7 do fight() end
   T.Eq(B.LearningText(), nil, "learned: no line")
   T.Eq(said, 1, "said once")
   for _ = 1, 6 do fight() end
   T.Eq(said, 1, "relearning every few fights isn't announced")
   Eng.db.rotation[key] = { auto = false, source = "measured", rates = {}, strikes = {} }
   T.Eq(B.Learning(), nil, "yours from /eqn measure: nothing to learn")
+end)
+
+T.Test("5.3.2: Retrain asks, then forgets this spec's rotation (fights, measurements) and learns again from the next 10", function()
+  local ns = loadEQT(nil)
+  local B, Eng = ns.Bridge, ns.Engine
+  local FR = Eng.FightRecorder
+  T.Eq(FR.LEARN_AFTER, 10)
+  local key = Eng.Evaluator.RotationKey(Eng.profile)
+  Eng.db.rotation = { [key] = { auto = true, source = "measured", rates = { ["Lightning Bolt"] = 0.1 }, strikes = {} }, ["MAGE:Fire"] = { rates = {}, strikes = {} } }
+  Eng.db.fightLog = { [key] = { v = FR.LOG_VERSION, fights = 14, duration = 400, active = 300, learnedAt = 13, rates = {}, strikes = {}, physical = {},
+    skipped = { targets = 0, uptime = 0 }, unknownTargets = 0, restarts = 0 } }
+  Eng.db.measurements = { { key = key, duration = 30 }, { key = "MAGE:Fire", duration = 20 } }
+  B.Sync()
+  T.Eq(B.LearningText(), nil, "learned")
+  SlashCmdList.EQUIPTHIS("retrain")   -- (asks: the same as the settings' button)
+  local ask = B.Retrain(true)
+  T.Ok(ask and ask.onYes, "it asks first")
+  T.Ok(Eng.db.rotation[key], "nothing forgotten until yes")
+  PRINTS = {}
+  ask.onYes()
+  T.Eq(Eng.db.rotation[key], nil); T.Eq(Eng.db.fightLog[key], nil)
+  T.Eq(#Eng.db.measurements, 1, "this spec's measurement gone"); T.Eq(Eng.db.measurements[1].key, "MAGE:Fire")
+  T.Ok(Eng.db.rotation["MAGE:Fire"], "other specs kept")
+  T.Ok(Eng.Context().rotation.source ~= "measured", "the default rotation until learned again")
+  T.Eq(B.LearningText(), "Learning your rotation from your fights: 0 of 10")
+  T.Ok(table.concat(PRINTS, " "):find("next 10 fights", 1, true), table.concat(PRINTS, " "))
 end)

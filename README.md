@@ -12,7 +12,7 @@ Equip This! isn't a list of stat weights. It tries every item on your own charac
 - **Gear for where you're going.** Pick a spec other than the one your talents say, and the raid you're gearing for at 60 (how much of what hits you is magic). Set how long your fights last, and Intellect, Spirit and mana regen are worth what they're worth over that fight.
 
 ## Numbers from how you play
-- **It learns your rotation.** After each fight, Equip This! reads the game's damage meter and learns how often you use each ability and spell. Weave shocks between Stormstrikes, and spell power counts for you; don't, and it won't. A new character starts from a default (real raid logs) and becomes yours after about 8 fights. It all stays on your computer.
+- **It learns your rotation.** After each fight, Equip This! reads the game's damage meter and learns how often you use each ability and spell. Weave shocks between Stormstrikes, and spell power counts for you; don't, and it won't. A new character starts from a default (real raid logs) and becomes yours after about 10 fights (Retrain in /eqt > Fight Logs starts it over). It all stays on your computer.
 - **Your character, not a template.** Your stats come straight from your character sheet; your talents, weapon skill, weapon imbue (Windfury...), procs, set bonuses and enchants all count, with Forever's own spell coefficients, cooldowns, proc rates and threat values from the game's data.
 - **Every number apart, and honest.** Each tooltip says what the item is tried with ("vs [your item]" or "paired with [the shield in your bags]"), then damage (or healing, or threat) and survivability (effective health) separately, then the verdict for your build. Hold Shift for where the numbers come from and how sure they are. Effects it can't count are named, never quietly treated as nothing.
 
@@ -28,7 +28,7 @@ Equip This! gets better with real fights from every class. Tick "Help improve Eq
 ## Quick start
 1. Install and play: Equip This! works out of the box.
 2. Type `/eqt` to pick your spec and slide toward the character you want to build.
-3. Play: after about 8 fights, the numbers follow how you play.
+3. Play: after about 10 fights, the numbers follow how you play. Changed how you play a lot? /eqt > Fight Logs > Retrain.
 
 ## Commands
 | Command | Does |
@@ -42,7 +42,7 @@ Equip This! gets better with real fights from every class. Tick "Help improve Eq
 
 ## Good to know
 - Equip-line stats and effects are read from English item tooltips.
-- A brand-new character starts from a default rotation; it becomes yours after about 8 fights.
+- A brand-new character starts from a default rotation; it becomes yours after about 10 fights.
 
 ## Credits
 Forever's own game tables (spells, items, enchants, proc rates, threat), via [wago.tools](https://wago.tools). Default rotations, raid damage mixes and server-kept proc rates: [Warcraft Logs](https://www.warcraftlogs.com), from WoW Classic (Era) 40-player raids, not Forever's own: Forever's versions may differ, and your own fights replace the rotations.
@@ -54,6 +54,7 @@ New versions come out every **Wednesday at 12:00 UTC** (8 PM Philippine time, 8 
 Found a bug, have feedback or want a feature? Click **Bugs & Feedback** at the top right of the settings window (or type `/eqt bug`): it gives you the form's link and, for a bug, a line to paste into it with everything we need. Or [open an issue](https://github.com/califaxop/Equip-This-Upgrade-Advisor/issues/new/choose) directly: there's a short form for each.
 
 ## Recent changes
+- **5.3.2:** New: Retrain (/eqt > Fight Logs, or `/eqt retrain`): forget what Equip This! learned of how you play in this spec and learn it again, after asking first. Learning now takes 10 fights against a single enemy (was 8), for a better sample.
 - **5.3.1:** New: a welcome window for each character (in the settings' design) explains that Equip This! learns how you play from 8 fights against a single enemy, and what it uses for your spec until then. Tick "Don't show this again" for a chat line on your other characters instead. Shift on an item shows the learning's progress ("3 of 8"), and a chat line says when it's done. Quest rewards now read "Upgrade for your build" and "Best Vendor Price".
 - **5.3.0:** Fixed: Defense was counted twice in survival, so tanks' survival and Defense gear were overrated; it's now applied once, by the game's own rules. The slot an item replaces and its bag partner are now chosen the way the verdict is shown (threat for tanks, your damage / survival mix). A hunter's ranged weapon no longer says it isn't modelled. New: `/eqn defense`. Also: vs higher-level targets, melee miss and dodge no longer count the level difference twice; spell-damage procs count your spell hit; the off-hand uses its own hit. Shift on a tooltip lists what the model assumes for you. Fixed: "Increased Defense" counted twice; after a /reload, "I tank" and your mix weren't used until you changed a setting. Learned rotations: fights from earlier levels no longer make them low; fights against more than one enemy, or with little auto-attacking, are left out; a respec starts the learning over. Druids in Cat or Bear Form: only a weapon's stats count. Tanking by stance, form or aura in any spec counts as tanking everywhere. A worn ring or trinket that isn't unique now says Equipped instead of comparing itself with your other one. Tests run automatically (201), and a release stops if one fails.
 - **5.2.0:** A new settings window in the game's own Settings design (the same with any UI installed): pages down the left (Spec, Show, Your Build, Fight Logs, Status), the game's checkboxes, sliders and buttons, and a search box that jumps to any setting. The fight logs, "What's inside" and Bugs & Feedback windows match. With several of the author's addons installed, each settings window shows them all as icon tabs at its top left: click one for its settings, in the same place.

@@ -38,12 +38,12 @@ T.Test("a fight from an earlier level counts the same as today's (regression: le
   local lbW, lbS = S.PerCast(weak.spells["Lightning Bolt"], weak.state, weak), S.PerCast(strong.spells["Lightning Bolt"], strong.state, strong)
   T.Ok(lbS > lbW * 1.1, "(the stronger character does more per cast)")
   local rot
-  for i = 1, 11 do
-    local ctx = i <= 5 and weak or strong
+  for i = 1, 13 do
+    local ctx = i <= 6 and weak or strong
     rot = FR.Add(ctx, key, play(ctx, 30, 0.8, 1 / 10, 1 / 20), {}, 30, 1) or rot
   end
   T.Ok(rot and rot.auto and rot.source == "measured", "learned")
-  T.Eq(rot.fights, 11)
+  T.Eq(rot.fights, 13)
   T.Near(rot.rates["Lightning Bolt"], 1 / 20, 1e-9, "Lightning Bolt: the rate played")
   T.Near(rot.strikes["Stormstrike"], 1 / 10, 1e-9, "Stormstrike: the rate played")
   T.Near(rot.uptime, 0.8, 1e-9, "auto-attacking 80 % of the time")
@@ -100,7 +100,7 @@ end)
 T.Test("a respec starts the averages over; the rotation learned before is used until the new one is learned", function()
   local key = fresh()
   local ctx = ctxWith()
-  for _ = 1, 8 do FR.Add(ctx, key, play(ctx, 30, 0.8, 0.1, 0.05), {}, 30, 1) end
+  for _ = 1, 10 do FR.Add(ctx, key, play(ctx, 30, 0.8, 0.1, 0.05), {}, 30, 1) end
   local before = ns.db.rotation[key]
   T.Ok(before, "learned")
   -- leveling: one more point in a talent isn't a respec
@@ -109,7 +109,7 @@ T.Test("a respec starts the averages over; the rotation learned before is used u
   T.Ok(name, "(the fixture has talents)")
   local more = ctxWith(nil, nil, function(p) p.talents.nodes[#p.talents.nodes + 1] = { name = "New Talent", rank = 1 } end)
   FR.Add(more, key, play(more, 30, 0.8, 0.1, 0.05), {}, 30, 1)
-  T.Eq(ns.db.fightLog[key].fights, 9, "a talent point added: kept")
+  T.Eq(ns.db.fightLog[key].fights, 11, "a talent point added: kept")
   -- a talent with fewer points: started over
   local less = ctxWith(nil, nil, function(p)
     for _, n in ipairs(p.talents.nodes) do if n.name == name then n.rank = n.rank - 1 end end
@@ -159,7 +159,7 @@ T.Test("after a real fight: a multi-target one is left out, and /eqn model says 
   PRINTS = {}
   SlashCmdList.EQUIPTHISNEXT("model")
   local out = table.concat(PRINTS, " ")
-  T.Ok(out:find("fights learned from: 1 %(learns at 8%); left out: 1 with more than one enemy, 0 auto%-attacking under 15%% of the time; enemies unread: 0"), out)
+  T.Ok(out:find("fights learned from: 1 %(learns at 10%); left out: 1 with more than one enemy, 0 auto%-attacking under 15%% of the time; enemies unread: 0"), out)
   T.Ok(out:find("auto attacks vs the model's, latest fight first: 90, 90%%"), out)
   T.Eq(n.errors.count, 0)
 end)

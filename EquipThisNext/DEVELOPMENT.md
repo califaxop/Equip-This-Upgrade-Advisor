@@ -892,3 +892,11 @@ Totals: 201 tests, all passing.
 - `Bridge.Learning()`: the learning's progress for Shift and the Fight Logs page.
 - `FightRecorder.OnLearned`: called the first time a log learns (again after a respec), not at
   each relearning; the addon prints one line.
+
+## 5.3.2: Retrain, and 10 fights
+
+- `FightRecorder.LEARN_AFTER` is 10 (was 8): a better sample before the first learning.
+- `FightRecorder.Forget(key)`: forgets a class and spec's fight log, learned rotation and its `/eqn
+  measure` measurements (`Ev.Rotation` would otherwise fall back to the last one). `Bridge.Retrain`
+  asks first (`UI.Confirm`), then forgets the current spec's; the settings' "Retrain" button (Fight
+  Logs) and `/eqt retrain`. The first learning after it says so (`FightRecorder.OnLearned`).

@@ -4,6 +4,26 @@ local _, ns = ...
 local UI = {}
 ns.UI = UI
 
+-- A Yes / No question (5.3.2: Retrain asks first)
+local confirms = {}
+function UI.Confirm(name, text, onYes)
+  local w = confirms[name]
+  if not w then
+    w = UI.Popup(name, 400, 160, "Equip This!")
+    w.text = UI.Font(w, "GameFontHighlight")
+    w.text:SetPoint("TOP", 0, -40); w.text:SetWidth(360); w.text:SetJustifyH("CENTER")
+    local yes = UI.Button(w, YES or "Yes", 100, function() w:Hide(); if w.onYes then w.onYes() end end)
+    yes:SetPoint("BOTTOMRIGHT", w, "BOTTOM", -4, 16)
+    local no = UI.Button(w, NO or "No", 100, function() w:Hide() end)
+    no:SetPoint("BOTTOMLEFT", w, "BOTTOM", 4, 16)
+    confirms[name] = w
+  end
+  w.onYes = onYes
+  w.text:SetText(text)
+  w:Show()
+  return w
+end
+
 -- A window with text to copy (several lines), selected and ready: Ctrl+C. onClose (optional): called
 -- once when it closes (to bring back the window it was opened from).
 function UI.ShowText(name, title, note, text, onClose)

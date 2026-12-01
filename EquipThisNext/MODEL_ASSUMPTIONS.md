@@ -232,8 +232,9 @@ ability's and spell's casts per second of fighting are learned, per class and ta
 | Enemy count unreadable: learned from as before, and counted ("enemies unread" in `/eqn model`) | Assumed one target. Never silent |
 | Melee and ranged: an auto-attack reading under 0.15 (`MIN_UPTIME`): left out | Assumed (tuning): only fights with almost no melee (kiting). The melee model has no target armor and the run-in counts as not attacking, so normal fights read well under 1: 38-75 % in the 5.3.0 test (13 fights), and 0.5, then 0.3, left out normal fights. `/eqn model` shows the latest 10 readings |
 | The target's armor isn't modelled (PvE): the reading counts it as time not attacking | Inferred, tested: spells' learned rates come out high by 1 / (1 − the armor's reduction), physical ones as played, so the share of damage each part has is your fights' own (`Phase3Tests`, armor 0 / 30 / 45 %). Verdicts follow those shares, so they aren't affected; the casts a minute shown for spells and the DPS total are (`/eqn model` says so). Correcting the spell rates alone would undervalue spell power; a mob armor value would be assumed (it isn't read) |
-| A talent with fewer points than before: the averages start over; the old rotation is used until 8 new fights learn a new one | Inferred (a respec within the same tree). Talents not read are never taken for a respec |
-| Learned from 8 fights, again every 3; older fights count half past 60 | Assumed (tuning) |
+| A talent with fewer points than before: the averages start over; the old rotation is used until 10 new fights learn a new one | Inferred (a respec within the same tree). Talents not read are never taken for a respec |
+| Learned from 10 fights (8 before 5.3.2), again every 3; older fights count half past 60 | Assumed (tuning) |
+| Retrain (5.3.2): this spec's fight log, learned rotation and `/eqn measure` measurements are forgotten; the default rotation until learned again | Your choice |
 | A log from before 5.3.0 (damage totals): replaced; the rotation learned from it is kept until relearned | Its totals can't be split back into fights |
 | Abilities you started using while leveling count as unused in the fights before | Assumed; the halving past 60 fights lets it fade |
 
@@ -245,7 +246,7 @@ how far its model goes before your own fights are learned from:
 - **Default rotation:** "own logs" = Warcraft Logs for that spec (Generated); "borrowed" = the
   closest logged spec of your class, limited to abilities in your spellbook (Generated, a weaker
   fit); "assumed" = the spell model's own rotation; "none" = spells aren't counted until learned.
-- Every spec's rotation is replaced by your own once 8 fights are learned from (Phase 3).
+- Every spec's rotation is replaced by your own once 10 fights are learned from (Phase 3).
 
 | Class | Spec | Kind (main metric) | Default rotation | Not modelled, or a weaker fit |
 |---|---|---|---|---|

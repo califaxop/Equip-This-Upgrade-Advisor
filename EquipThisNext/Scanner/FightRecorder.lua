@@ -19,7 +19,7 @@ local Events, Compat = ns.Events, ns.Compat
 FR.MIN_FIGHT = 6        -- seconds: shorter fights are left out
 FR.SLACK = 5            -- seconds the meter's session may run past your own combat timer
 FR.MAX_FIGHT = 3600     -- seconds: no single fight is longer (anything above is a meter glitch)
-FR.LEARN_AFTER = 8      -- fights before the first learning
+FR.LEARN_AFTER = 10     -- fights before the first learning (5.3.2: 8 before; a better sample)
 FR.RELEARN_EVERY = 3    -- fights between learnings
 FR.HALVE_AFTER = 60     -- fights: then the totals halve
 -- melee and ranged: a fight whose auto-attack reading (measured auto-attack damage / the model's) is
@@ -133,6 +133,25 @@ function FR.Add(ctx, key, dmg, heal, duration, enemies)
     if first and FR.OnLearned then pcall(FR.OnLearned, rot) end
     return rot
   end
+end
+
+-- Retrain (5.3.2): forget what was learned for this class and spec (the fight log, the rotation,
+-- and /eqn measure's measurements of it), to learn again from the next fights. Until then the
+-- rotation is the default one again (Warcraft Logs, assumed, or none). Returns true if anything went.
+function FR.Forget(key)
+  local db = ns.db
+  if not db then return false end
+  local gone = (db.fightLog and db.fightLog[key] ~= nil) or (db.rotation and db.rotation[key] ~= nil) or false
+  if db.fightLog then db.fightLog[key] = nil end
+  if db.rotation then db.rotation[key] = nil end
+  local kept = {}
+  for _, m in ipairs(db.measurements or {}) do
+    if m.key == key or m.key == nil then gone = true else kept[#kept + 1] = m end
+  end
+  db.measurements = kept
+  ns.evalContext = nil
+  ns.Cache.Invalidate("evaluation")
+  return gone
 end
 
 -- an anonymous record for sharing

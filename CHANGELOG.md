@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.3.2
+
+- New: Retrain (/eqt > Fight Logs, or /eqt retrain). After asking, it forgets what Equip This!
+  learned of how you play in this spec (its fights and /eqn measure's measurements; other specs are
+  kept) and learns it again from your next fights. Until then comparisons use the default rotation.
+- Learning now takes 10 fights against a single enemy (was 8): a better sample.
+
 Earlier versions: README.md, "Recent changes". The engine's development notes: EquipThisNext/DEVELOPMENT.md.
 
 ## 5.3.1

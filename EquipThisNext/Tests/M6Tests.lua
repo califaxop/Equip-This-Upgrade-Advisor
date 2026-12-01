@@ -105,17 +105,17 @@ T.Test("5.0: after each fight the rotation is learned from the damage meter; opt
     MOCK.meter = { id = id, duration = 20, spells = { [6603] = by["auto attack"] * 18, [17364] = by["Stormstrike"] * 12, [403] = 400 } }
     MOCK.Fight(); MOCK.RunTimers()
   end
-  for i = 1, 7 do fight(100 + i) end
-  T.Eq(n5.db.rotation[key], nil, "not yet: fewer than 8 fights")
-  fight(108)
+  for i = 1, 9 do fight(100 + i) end
+  T.Eq(n5.db.rotation[key], nil, "not yet: fewer than 10 fights")
+  fight(110)
   local rot = n5.db.rotation[key]
-  T.Ok(rot and rot.auto and rot.source == "measured", "learned after 8 fights")
+  T.Ok(rot and rot.auto and rot.source == "measured", "learned after 10 fights")
   T.Ok(rot.rates["Lightning Bolt"], "Lightning Bolt learned")
-  fight(108)
-  T.Eq(n5.db.fightLog[key].fights, 8, "the same fight isn't counted twice")
+  fight(110)
+  T.Eq(n5.db.fightLog[key].fights, 10, "the same fight isn't counted twice")
   T.Eq(#n5.db.shared, 0, "nothing kept to share unless opted in")
   SlashCmdList.EQUIPTHISNEXT("share")
-  fight(109)
+  fight(111)
   T.Eq(#n5.db.shared, 1)
   local text, n = n5.FightRecorder.ReportText()
   T.Eq(n, 1)

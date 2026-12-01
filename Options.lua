@@ -185,6 +185,8 @@ local function PageFights(_, R)
   R:Check("Learn from my fights", E("learn"), Changed, "From the game's damage meter, after each fight: how often you use each ability and spell decides what's worth most to you. After each fight Equip This! works out how often you used each, with your character as it was in that fight, and learns from them every few fights. Fights against more than one enemy, and ones you were hardly auto-attacking in, are left out; a respec starts over. It stays on your computer.")
   local progress = R:Note("")
   R:Track({ Refresh = function() progress:SetText(B.LearningText() or "Your rotation is learned: comparisons follow it.") end })
+  R:Button("Retrain", "Retrain", 96, function() B.Retrain(true) end,
+    "Forget what Equip This! has learned of how you play in this spec, and learn it again from your next fights (after a big change in how you play: a new rotation, new abilities). Asks first.")
   R:Check("Welcome window for new characters", { function() return not ns.db.welcome.chat end, function(v) ns.db.welcome.chat = not v end }, Changed,
     "Each new character gets a window saying how Equip This! learns your rotation. Off: a chat line instead.")
   R:Section("Helping improve Equip This!")
@@ -275,6 +277,8 @@ local function GetWindow()
   end
   return window
 end
+-- (after a change made outside the window: Retrain)
+function ns.RefreshOptions() if window and window:IsShown() then window.Refresh() end end
 function ns.OpenOptions()
   local w = GetWindow()
   if w then UI.ToggleWindow(w) end

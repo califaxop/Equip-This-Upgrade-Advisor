@@ -127,6 +127,22 @@ function B.Learning()
   if n >= FR.LEARN_AFTER then return nil end
   return { fights = math.floor(n), need = FR.LEARN_AFTER, relearn = rot ~= nil }
 end
+-- Retrain (5.3.2): forget your rotation for this spec and learn it again from your next fights.
+-- ask = true: asks first (the settings' button, /eqt retrain).
+function B.Retrain(ask)
+  local Eng = E()
+  if not (Eng and Eng.profile and Eng.FightRecorder) then ns.Print("your character isn't read yet: try again in a moment."); return end
+  local spec = tostring(B.Tree() or "this spec")
+  local need = Eng.FightRecorder.LEARN_AFTER
+  local function go()
+    Eng.FightRecorder.Forget(Eng.Evaluator.RotationKey(Eng.profile))
+    B.Sync()
+    ns.Print(format("forgot how you play as %s: learning again from your next %d fights against a single enemy.", spec, need))
+    if ns.RefreshOptions then ns.RefreshOptions() end
+  end
+  if not ask then return go() end
+  return ns.UI.Confirm("EquipThisRetrain", format("Retrain Equip This! for %s?\n\nWhat it learned of how you play is forgotten, and learned again from your next %d fights. Until then it uses the default rotation.", spec, need), go)
+end
 function B.LearningText()
   local l = B.Learning()
   if not l then return nil end

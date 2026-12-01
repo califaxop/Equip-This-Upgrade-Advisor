@@ -113,6 +113,7 @@ Every defect confirmed in the review, and its test:
 | a hunter's ranged weapon | Modelled (no "isn't modelled" note); a warrior's bow says it isn't, and adds nothing to melee DPS |
 | threat parts | Threat built from the same damage parts as DPS, for the option and the baseline; each stat's part has its threat % |
 | `/eqn defense` | The table per attacker level and the in-game check |
+| 5.3.2 (EQT5Tests) | Retrain asks first, then forgets this spec's rotation, fight log and measurements (not other specs'); learning again shows 0 of 10 |
 | 5.3.1 (EQT5Tests) | The welcome: the window once per character for new and updated installs, the chat line after "Don't show this again"; learning's progress and the one "learned" line |
 | 5.3 (EQT5Tests) | The tooltip's verdict is the engine's own score: a tank's threat and EHP, mixed by the synced slider |
 
@@ -140,7 +141,7 @@ were: crit vs higher levels, the dual-wield penalty, the spell table.
 
 | Test | Checks |
 |---|---|
-| earlier levels | 5 fights with a weaker character, 6 with a stronger one, played the same: the learned rates are the ones played |
+| earlier levels | 6 fights with a weaker character, 7 with a stronger one, played the same: the learned rates are the ones played |
 | more than one enemy | Left out and counted; one enemy is learned from |
 | enemy count | Read from the meter; none listed or a hidden value is unknown (nil), never one; unknown fights are learned from and counted |
 | low uptime | A melee fight reading 10 %, or no auto attacks, is left out; 20 % is kept; the readings are kept for `/eqn model`; a caster never is |

@@ -52,6 +52,7 @@ local HELP = {
   "/eqt item <shift-click an item> - the full working: each slot, each stat's part, effects, confidence",
   "/eqt report - submit your fight logs (if you've ticked \"Help improve Equip This!\")",
   "/eqt bug - the bug report: the form's link and a line to paste into it",
+  "/eqt retrain - forget how you play in this spec and learn it again from your next fights (asks first)",
   "/eqt welcome - the welcome window again (how Equip This! learns how you play)",
   "/eqt model - your character as Equip This! sees it: damage parts, rotation, threat, PvP, effective health",
   "/eqn - the engine's diagnostics (/eqn measure, /eqn abilities, /eqn weights, /eqn dump...)",
@@ -71,6 +72,8 @@ SlashCmdList.EQUIPTHIS = function(msg)
     ns.ShowReport()
   elseif cmd == "bug" then
     ns.ShowBugReport()
+  elseif cmd == "retrain" then
+    ns.Bridge.Retrain(true)
   elseif cmd == "welcome" then
     ns.Welcome.Open()
   elseif cmd == "model" then
