@@ -396,13 +396,14 @@ T.Test("5.3.4: gear changed but not read yet (just before combat): the tooltip s
   MOCK.WORN[slot] = old
 end)
 
-T.Test("5.3.4: a metric the item doesn't move (0.0 %) isn't shown on the tooltip", function()
+T.Test("5.3.5: a metric the item moves less than 1 % isn't shown on the tooltip (5.3.4: only 0.0 %)", function()
   local ns = loadEQT(nil)
   local D = ns.Display
-  T.Eq(D.Metrics({ metrics = { dps = 1.234, hps = 0.0, ehp = 2.4 } }):find("HPS"), nil, "HPS 0.0 left out")
-  T.Ok(D.Metrics({ metrics = { dps = 1.234, hps = 0.0, ehp = 2.4 } }):find("EHP"))
-  T.Eq(D.Metrics({ metrics = { dps = 0.04, ehp = -0.01 } }), "", "nothing moves: no numbers line")
-  T.Ok(D.Metrics({ metrics = { tps = 0.5, dps = 2, ehp = -0.3 } }):find("Threat"), "a tank: threat")
+  local m = D.Metrics({ metrics = { dps = 1.234, hps = -0.4, ehp = 2.4 } })
+  T.Eq(m:find("HPS"), nil, "HPS -0.4 left out")
+  T.Ok(m:find("DPS") and m:find("EHP"), m)
+  T.Eq(D.Metrics({ metrics = { dps = 0.6, ehp = -0.9 } }), "", "nothing moves 1 %: no numbers line")
+  T.Ok(D.Metrics({ metrics = { tps = 11.5, dps = 2, ehp = -16.3, hps = 0.3 } }):find("Threat"), "a tank: threat")
 end)
 
 T.Test("5.3.4: a verdict under 1 % either way reads About the same", function()

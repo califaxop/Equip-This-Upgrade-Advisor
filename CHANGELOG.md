@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.3.5
+
+- A number an item changes by less than 1 % either way (e.g. "HPS -0.4%") is no longer shown on
+  its tooltip (5.3.4 hid only 0.0 %), the same 1 % as an "About the same" verdict. Shift's "From:"
+  breakdown still lists the small parts.
+
 ## 5.3.4
 
 - Fixed: gear changed just before combat was still compared as it was before (a ring taken off read
