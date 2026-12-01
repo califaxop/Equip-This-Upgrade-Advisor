@@ -33,10 +33,10 @@ function W.Text()
   local learn = not (Eng and Eng.db) or Eng.db.learn ~= false
   local out = { "Equip This! shows on item tooltips whether gear is an upgrade for you: your damage (healing, or threat as a tank) and your survivability, worked out from your own character." }
   if learn then
-    out[#out + 1] = string.format("It learns how you play: after each fight against a single enemy it reads the game's damage meter, and after %d such fights comparisons follow your own rotation. %s It stays on your computer (/eqt, Fight Logs).",
+    out[#out + 1] = string.format("It learns how you play: after each fight against a single enemy it reads the game's damage meter, and after %d such fights comparisons follow your own rotation. %s It stays on your computer (/eqt > Fight Logs).",
       need, StartText(ctx))
   else
-    out[#out + 1] = "Learning from your fights is off (/eqt, Fight Logs): turn it on for comparisons that follow your own rotation. " .. StartText(ctx, true)
+    out[#out + 1] = "Learning from your fights is off (/eqt > Fight Logs): turn it on for comparisons that follow your own rotation. " .. StartText(ctx, true)
   end
   local l = ns.Bridge.Learning()
   if l and l.fights > 0 then out[#out + 1] = string.format("So far: %d of %d fights.", l.fights, l.need) end
@@ -66,7 +66,7 @@ local function Build()
   win.body:SetWidth(432); win.body:SetJustifyV("TOP"); win.body:SetSpacing(3)
   local check = UI.Check(win, { function() return ns.db.welcome.chat end, function(v) ns.db.welcome.chat = v end })
   check:SetPoint("BOTTOMLEFT", 18, 44)   -- (its own row, above the button: 5.3.1, the label ran under it)
-  local label = UI.Font(win, "GameFontHighlightSmall", "Don't show this again (a chat message instead)")
+  local label = UI.Font(win, "GameFontHighlightSmall", "Don't show this again")
   label:SetPoint("LEFT", check, "RIGHT", 2, 0)
   win.check = check
   local ok = UI.Button(win, "Got it", 96, function() win:Hide() end)
