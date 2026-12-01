@@ -61,7 +61,7 @@ T.Test("5.0: Equip This! loads with the engine inside; the tooltip line comes fr
   OUT("    tooltip: " .. all:gsub("\n", " / "))
   -- the order: what it's tried with, the numbers apart, the verdict for your build (labelled)
   T.Ok(tt.lines[1] and tt.lines[1]:find("Equip This!:") and tt.lines[1]:find("vs") and tt.lines[1]:find("Band of Sets"), "1: " .. tostring(tt.lines[1]))
-  T.Ok(tt.lines[2] and tt.lines[2]:find("DPS") and tt.lines[2]:find("EHP"), "2: the numbers: " .. tostring(tt.lines[2]))
+  T.Ok(tt.lines[2] and tt.lines[2]:find("DPS") and not tt.lines[2]:find("EHP"), "2: the numbers (EHP +0.2 %: under 1 %, left out): " .. tostring(tt.lines[2]))
   T.Ok(tt.lines[3] and (tt.lines[3]:find("Upgrade") or tt.lines[3]:find("Downgrade")) and tt.lines[3]:find("for your build %(75%% damage / 25%% survival%)"), "3: " .. tostring(tt.lines[3]))
   IsShiftKeyDown = function() return true end
   local tt2 = MOCK.MakeTooltip("|cff0070dd|Hitem:1008::::::::42|h[Ring of Procs]|h|r"); function tt2:Show() end
