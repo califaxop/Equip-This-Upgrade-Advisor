@@ -221,6 +221,9 @@ function B.Facts(link)
   return { sell = it.sellPrice or 0, usable = it.canUse ~= false, equipLoc = it.equipLoc }
 end
 
+-- a verdict under 1 % either way is "About the same" (5.3.4; was 0.1 %): too small to act on, and
+-- such an item doesn't glow as the best quest reward
+B.SAME = 1
 function B.Compare(link)
   local Eng = E()
   if not (Eng and Eng.Tooltip and Eng.Context and Eng.Context()) then return nil end
@@ -258,7 +261,7 @@ function B.Compare(link)
     if v then c.parts[p.stat] = (c.parts[p.stat] or 0) + v end
   end
   if #(b.removed or {}) == 0 then c.kind = "new"
-  elseif math.abs(c.pct) < 0.1 then c.kind = "same"
+  elseif math.abs(c.pct) < B.SAME then c.kind = "same"
   else c.kind = c.pct > 0 and "upgrade" or "downgrade" end
   c.vs = b.removed and b.removed[1] and b.removed[1].link
   for _, a in ipairs(b.added or {}) do

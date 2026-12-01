@@ -6,6 +6,8 @@
   as Equipped; the one put on was compared against it), since your gear is read again only after
   combat. Until then tooltips now say "Gear will be re-evaluated after combat".
 - A number the item doesn't change (0.0 %, e.g. "HPS +0.0%") is no longer shown on its tooltip.
+- A verdict under 1 % either way now reads "About the same" (was under 0.1 %): too small to act on.
+  Such an item doesn't glow as the best quest reward.
 
 ## 5.3.3
 

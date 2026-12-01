@@ -404,3 +404,18 @@ T.Test("5.3.4: a metric the item doesn't move (0.0 %) isn't shown on the tooltip
   T.Eq(D.Metrics({ metrics = { dps = 0.04, ehp = -0.01 } }), "", "nothing moves: no numbers line")
   T.Ok(D.Metrics({ metrics = { tps = 0.5, dps = 2, ehp = -0.3 } }):find("Threat"), "a tank: threat")
 end)
+
+T.Test("5.3.4: a verdict under 1 % either way reads About the same", function()
+  local ns = loadEQT(nil)
+  local B = ns.Bridge
+  local link = "|cff0070dd|Hitem:1008::::::::42|h[Ring of Procs]|h|r"
+  local c = B.Compare(link)
+  local saved = B.SAME
+  B.SAME = math.abs(c.pct) + 0.01   -- (just over this item's verdict)
+  ns.Engine.Cache.Invalidate("evaluation")
+  T.Eq(B.Compare(link).kind, "same")
+  local L = ns.Display.Lines(link)
+  T.Ok(table.concat(L, " "):find("About the same", 1, true), table.concat(L, " / "))
+  B.SAME = saved
+  T.Eq(B.SAME, 1)
+end)
