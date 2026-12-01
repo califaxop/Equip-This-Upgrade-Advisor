@@ -103,8 +103,15 @@ function FR.Add(ctx, key, dmg, heal, duration, enemies)
     while #log.readings > FR.READINGS do table.remove(log.readings) end
   end
   local why = FR.Skip(ctx, rec, enemies)
+  -- (5.3.2) while it's still learning (before the first learning, or again after a respec or a
+  -- Retrain), each fight is told: counted, or left out and why (FR.OnFight)
+  local learning = log.learnedAt == 0
+  local function tell(reason)
+    if learning and FR.OnFight then pcall(FR.OnFight, { fights = math.floor(log.fights), need = FR.LEARN_AFTER, why = reason }) end
+  end
   if why then
     log.skipped[why] = log.skipped[why] + 1
+    tell(why)
     return nil, why
   end
   local one = Ev.LearnRotation(ctx, rec)
@@ -133,6 +140,7 @@ function FR.Add(ctx, key, dmg, heal, duration, enemies)
     if first and FR.OnLearned then pcall(FR.OnLearned, rot) end
     return rot
   end
+  tell(nil)
 end
 
 -- Retrain (5.3.2): forget what was learned for this class and spec (the fight log, the rotation,

@@ -35,6 +35,15 @@ ev:SetScript("OnEvent", function(_, event, arg1)
         end, ns)
       end
       C_Timer.After(30, function() pcall(FR.MaybeRemind) end)   -- (records waiting from before)
+      -- while learning: after each fight, how far it's got (counted, or left out and why)
+      local WHY = { targets = "more than one enemy", uptime = "too little auto-attacking" }
+      FR.OnFight = function(f)
+        if f.why then
+          ns.Print(format("that fight wasn't counted (%s): still %d of %d fights.", WHY[f.why] or f.why, f.fights, f.need))
+        else
+          ns.Print(format("learning how you play: %d of %d fights.", f.fights, f.need))
+        end
+      end
       FR.OnLearned = function(rot)
         ns.Print(format("has learned how you play from your last %d fights: comparisons now follow your own rotation.", math.floor(rot.fights or 0)))
       end

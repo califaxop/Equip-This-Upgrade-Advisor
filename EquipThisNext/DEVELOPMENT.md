@@ -900,3 +900,6 @@ Totals: 201 tests, all passing.
   measure` measurements (`Ev.Rotation` would otherwise fall back to the last one). `Bridge.Retrain`
   asks first (`UI.Confirm`), then forgets the current spec's; the settings' "Retrain" button (Fight
   Logs) and `/eqt retrain`. The first learning after it says so (`FightRecorder.OnLearned`).
+- `FightRecorder.OnFight({ fights, need, why })`: after each fight while a log hasn't learned yet
+  (first time, after a respec or a Retrain); the addon prints the count, or why the fight wasn't
+  counted. Nothing once learned.

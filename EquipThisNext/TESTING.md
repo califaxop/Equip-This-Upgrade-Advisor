@@ -113,6 +113,7 @@ Every defect confirmed in the review, and its test:
 | a hunter's ranged weapon | Modelled (no "isn't modelled" note); a warrior's bow says it isn't, and adds nothing to melee DPS |
 | threat parts | Threat built from the same damage parts as DPS, for the option and the baseline; each stat's part has its threat % |
 | `/eqn defense` | The table per attacker level and the in-game check |
+| 5.3.2 (EQT5Tests) | While learning, each fight's chat line: "1 of 10", or why it wasn't counted; quiet once learned |
 | 5.3.2 (EQT5Tests) | Retrain asks first, then forgets this spec's rotation, fight log and measurements (not other specs'); learning again shows 0 of 10 |
 | 5.3.1 (EQT5Tests) | The welcome: the window once per character for new and updated installs, the chat line after "Don't show this again"; learning's progress and the one "learned" line |
 | 5.3 (EQT5Tests) | The tooltip's verdict is the engine's own score: a tank's threat and EHP, mixed by the synced slider |

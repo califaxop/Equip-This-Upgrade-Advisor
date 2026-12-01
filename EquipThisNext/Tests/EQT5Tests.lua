@@ -339,3 +339,21 @@ T.Test("5.3.2: Retrain asks, then forgets this spec's rotation (fights, measurem
   T.Eq(B.LearningText(), "Learning your rotation from your fights: 0 of 10")
   T.Ok(table.concat(PRINTS, " "):find("next 10 fights", 1, true), table.concat(PRINTS, " "))
 end)
+
+T.Test("5.3.2: while learning, each fight says how far it's got in chat (or why it wasn't counted); quiet once learned", function()
+  local ns = loadEQT(nil)
+  local Eng = ns.Engine
+  local FR = Eng.FightRecorder
+  Eng.db.rotation, Eng.db.fightLog = {}, {}
+  local ctx = Eng.Context()
+  local key = Eng.Evaluator.RotationKey(Eng.profile)
+  local by = {}
+  for _, p in ipairs(ctx.base.dpsInfo.parts) do by[p.name] = p.dps end
+  local function fight(enemies) PRINTS = {}; FR.Add(ctx, key, { Attack = by["auto attack"] * 24 }, {}, 30, enemies); return table.concat(PRINTS, " ") end
+  T.Ok(fight(1):find("learning how you play: 1 of 10 fights.", 1, true))
+  T.Ok(fight(3):find("wasn't counted (more than one enemy): still 1 of 10", 1, true))
+  for _ = 2, 9 do fight(1) end
+  T.Ok(fight(1):find("has learned how you play from your last 10 fights", 1, true), "the 10th: learned")
+  T.Eq(fight(1), "", "learned: quiet")
+  T.Eq(fight(3), "", "learned: quiet about left-out fights too")
+end)

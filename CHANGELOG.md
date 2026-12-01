@@ -6,6 +6,9 @@
   learned of how you play in this spec (its fights and /eqn measure's measurements; other specs are
   kept) and learns it again from your next fights. Until then comparisons use the default rotation.
 - Learning now takes 10 fights against a single enemy (was 8): a better sample.
+- While learning, a chat line after each fight says how far it's got ("learning how you play: 4 of
+  10 fights"), or why a fight wasn't counted (more than one enemy, too little auto-attacking).
+  Quiet once learned.
 
 Earlier versions: README.md, "Recent changes". The engine's development notes: EquipThisNext/DEVELOPMENT.md.
 
