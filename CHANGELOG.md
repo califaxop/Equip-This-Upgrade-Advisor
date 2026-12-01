@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.3.6
+
+- We've added a Changelogs tab to the settings window (the note icon at the end of the icon row): the latest changes to each of our addons you have installed.
+
 ## 5.3.5
 
 - A number an item changes by less than 1 % either way (e.g. "HPS -0.4%") is no longer shown on

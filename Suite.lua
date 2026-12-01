@@ -2,7 +2,8 @@
 -- CalifaxOP's addons together (the same file in each): every installed one's settings window shows
 -- all of them as icon tabs at its top left. Clicking another opens that addon's settings in the
 -- same place. They find each other through one shared list (CalifaxOPAddons), which holds only
--- each addon's name, icon, tagline and how to get its settings window.
+-- each addon's name, icon, tagline and how to get its settings window; and (Changelogs, last in the
+-- row) each one's latest changes, in one window.
 ---------------------------------------------------------------------------
 local _, ns = ...
 local REG = type(_G.CalifaxOPAddons) == "table" and _G.CalifaxOPAddons or {}
@@ -11,6 +12,13 @@ local Suite = {}
 ns.Suite = Suite
 
 local SIZE, GAP = 34, 6 -- the icon tabs
+
+-- Each addon's latest changes (its Changes.lua): REG.changes[key] = { { version, { line, ... } }, ... },
+-- newest first. Shown in the Changelogs window, the last tab: the latest 2 versions of each.
+REG.changes = type(REG.changes) == "table" and REG.changes or {}
+function Suite.Changes(key, list) REG.changes[key] = list end
+Suite.SHOW_VERSIONS = 2
+local LOG_KEY = "*changelogs"
 
 -- e: { key, name, tagline, icon, order, window = function() return the settings window (built if needed) end }
 function Suite.Register(e)
@@ -68,6 +76,10 @@ function Suite.Tabs(w, key, x, y)
     local list = {}
     for _, e in ipairs(REG) do list[#list + 1] = e end
     table.sort(list, function(a, b) return (a.order or 99) < (b.order or 99) end)
+    if next(REG.changes) then
+      list[#list + 1] = { key = LOG_KEY, name = "Changelogs", tagline = "What's new in our addons.",
+        icon = "Interface\\Icons\\INV_Misc_Note_01", window = Suite.ChangelogWindow }
+    end
     for i, e in ipairs(list) do
       tabs[i] = tabs[i] or Tab(i)
       local b, on = tabs[i], e.key == key
@@ -83,4 +95,73 @@ function Suite.Tabs(w, key, x, y)
   end
   w:HookScript("OnShow", refresh)
   refresh()
+end
+
+---------------------------------------------------------------------------
+-- The Changelogs window: every installed addon's latest changes, in the tab order. One window,
+-- shared by all of them (the first to open it builds it), in the game's Settings frame.
+---------------------------------------------------------------------------
+local function Line(parent, font, color)
+  local fs = parent:CreateFontString(nil, "OVERLAY", font)
+  fs:SetJustifyH("LEFT"); fs:SetWordWrap(true)
+  if color then fs:SetTextColor(color[1], color[2], color[3]) end
+  return fs
+end
+function Suite.ChangelogWindow()
+  if REG.logWindow then return REG.logWindow end
+  local w = CreateFrame("Frame", "CalifaxOPChangelogs", UIParent, "SettingsFrameTemplate")
+  w:SetSize(680, 580); w:SetFrameStrata("DIALOG"); w:SetToplevel(true); w:SetClampedToScreen(true)
+  w:SetMovable(true); w:EnableMouse(true); w:RegisterForDrag("LeftButton")
+  w:SetScript("OnDragStart", w.StartMoving); w:SetScript("OnDragStop", w.StopMovingOrSizing)
+  local under = w:CreateTexture(nil, "BACKGROUND", nil, -8)   -- (as the settings windows: slightly see-through)
+  under:SetColorTexture(0.05, 0.045, 0.04, 0.55)
+  under:SetPoint("TOPLEFT", 4, -4); under:SetPoint("BOTTOMRIGHT", -4, 4)
+  local nine = rawget(w, "NineSlice")   -- (only the template's own parts: never a made-up one)
+  local title = type(nine) == "table" and rawget(nine, "Text")
+  if type(title) == "table" and title.SetText then title:SetText("Changelogs") end
+  tinsert(UISpecialFrames, "CalifaxOPChangelogs")
+  w:HookScript("OnShow", function(self) self:Raise() end)
+  Suite.Tabs(w, LOG_KEY, 30, -27)
+  local scroll = CreateFrame("ScrollFrame", nil, w, "ScrollFrameTemplate")
+  scroll:SetPoint("TOPLEFT", 30, -78); scroll:SetPoint("BOTTOMRIGHT", -40, 22)
+  local body = CreateFrame("Frame", nil, scroll)
+  body:SetSize(600, 1)
+  scroll:SetScrollChild(body)
+  local pool = {}
+  local function Fill()
+    for _, fs in ipairs(pool) do fs:Hide() end
+    local n, y = 0, 0
+    local function put(font, color, text, indent, gap)
+      n = n + 1
+      local fs = pool[n] or Line(body, font, color)
+      pool[n] = fs
+      fs:SetFontObject(font); fs:SetTextColor(color[1], color[2], color[3])
+      fs:ClearAllPoints(); fs:SetPoint("TOPLEFT", indent, -y); fs:SetWidth(600 - indent)
+      fs:SetText(text); fs:Show()
+      y = y + (fs:GetStringHeight() or 14) + gap
+    end
+    local list = {}
+    for _, e in ipairs(REG) do if REG.changes[e.key] then list[#list + 1] = e end end
+    table.sort(list, function(a, b) return (a.order or 99) < (b.order or 99) end)
+    for i, e in ipairs(list) do
+      if i > 1 then y = y + 14 end
+      put("GameFontNormalLarge", { 1, 0.82, 0 }, e.name, 0, 8)
+      for v, entry in ipairs(REG.changes[e.key]) do
+        if v > Suite.SHOW_VERSIONS then break end
+        put("GameFontHighlight", { 1, 1, 1 }, "Version " .. tostring(entry[1]), 6, 4)
+        for _, l in ipairs(entry[2] or {}) do put("GameFontHighlightSmall", { 0.82, 0.82, 0.82 }, "\226\128\162 " .. l, 16, 4) end
+        y = y + 6
+      end
+    end
+    body:SetHeight(math.max(1, y))
+  end
+  w.Fill = Fill
+  w:HookScript("OnShow", Fill)
+  local close = CreateFrame("Button", nil, w, "UIPanelButtonTemplate")
+  close:SetSize(96, 22); close:SetText(CLOSE or "Close"); close:SetPoint("BOTTOMRIGHT", -16, 14)
+  close:SetScript("OnClick", function() w:Hide() end)
+  scroll:SetPoint("BOTTOMRIGHT", -40, 46)
+  w:Hide()
+  REG.logWindow = w
+  return w
 end

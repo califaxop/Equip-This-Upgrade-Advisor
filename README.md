@@ -54,6 +54,7 @@ New versions come out every **Wednesday at 12:00 UTC** (8 PM Philippine time, 8 
 Found a bug, have feedback or want a feature? Click **Bugs & Feedback** at the top right of the settings window (or type `/eqt bug`): it gives you the form's link and, for a bug, a line to paste into it with everything we need. Or [open an issue](https://github.com/califaxop/Equip-This-Upgrade-Advisor/issues/new/choose) directly: there's a short form for each.
 
 ## Recent changes
+- **5.3.6:** We've added a Changelogs tab to the settings window (the note icon at the end of the icon row): the latest changes to each of our addons you have installed.
 - **5.3.5:** Numbers an item changes by less than 1% (e.g. "HPS -0.4%") are no longer shown on its tooltip; Shift's breakdown still lists them.
 - **5.3.4:** Fixed: after changing gear just before combat, tooltips compared against your old gear until combat ended (a ring you'd taken off showed as Equipped). They now say "Gear will be re-evaluated after combat" until it's read. Numbers an item doesn't change (0.0%) are no longer shown, and a verdict under 1% either way reads "About the same".
 - **5.3.3:** While Resurrection Sickness is on you (your stats lowered), tooltips say the numbers are off until it wears off, with low confidence; they're right again once it's gone.

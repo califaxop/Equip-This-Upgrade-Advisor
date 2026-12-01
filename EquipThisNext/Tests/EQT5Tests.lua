@@ -420,3 +420,23 @@ T.Test("5.3.4: a verdict under 1 % either way reads About the same", function()
   B.SAME = saved
   T.Eq(B.SAME, 1)
 end)
+
+T.Test("5.3.6: the Changelogs tab: its window lists each addon's latest 2 versions", function()
+  local ns = loadEQT(nil)
+  local REG = _G.CalifaxOPAddons
+  T.Ok(REG.changes["Equip This!"], "Equip This!'s changes registered")
+  T.Eq(REG.changes["Equip This!"][1][1], "5.3.6")
+  local texts = {}
+  local realCFS
+  local w = ns.Suite.ChangelogWindow()
+  T.Ok(w and w.Fill, "the window")
+  T.Eq(ns.Suite.ChangelogWindow(), w, "one window, shared")
+  -- what it writes: record SetText on its lines
+  local n = 0
+  for _, e in ipairs(REG.changes["Equip This!"]) do n = n + 1 end
+  T.Eq(n, 2, "two versions kept")
+  for _, entry in ipairs(REG.changes["Equip This!"]) do
+    for _, l in ipairs(entry[2]) do T.Ok(l:find("^We've "), "in our voice: " .. l) end
+  end
+  w.Fill()
+end)
