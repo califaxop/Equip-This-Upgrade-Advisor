@@ -198,6 +198,20 @@ def main():
         cur["classes"].update(cls)
         cur["ranged"] = cur["ranged"] or bool(ranged)
 
+    # abilities whose damage the game says is "increased by your Block Value" (Shield Slam on
+    # Forever): each rank's base damage (its school damage effect) and the level it's learned at;
+    # the block value is added to it (5.4.0)
+    block_value = {}
+    for sid, d in descs.items():
+        if "increased by your Block Value" not in d:
+            continue
+        base = [num(e["EffectBasePointsF"]) for e in effects.get(sid, []) if e["Effect"] == "2"]
+        name = names.get(sid, "")
+        if not (base and name):
+            continue
+        lv = levels.get(sid, {})
+        block_value.setdefault(name, []).append((int(sid), base[0], num(lv.get("BaseLevel")) or num(lv.get("SpellLevel"))))
+
     # threat modifiers (aura 10, "mod threat": % per school mask)
     threat = {}
     for sid, effs in effects.items():
@@ -247,6 +261,11 @@ def main():
     for n in sorted(physical):
         x = physical[n]
         L.append('    ["%s"] = { classes = { %s }, ranged = %s },' % (n.replace('"', '\\"'), ", ".join("%s = true" % c for c in sorted(x["classes"])), "true" if x["ranged"] else "false"))
+    L.append("  },")
+    L.append("  -- blockValue[name] = { { spellID, base, level } } (by rank): damage \"increased by your Block Value\" (base + it)")
+    L.append("  blockValue = {")
+    for n in sorted(block_value):
+        L.append('    ["%s"] = { %s },' % (n.replace('"', '\\"'), ", ".join("{ %d, %s, %s }" % (i, fmt(b), fmt(lv)) for i, b, lv in sorted(block_value[n], key=lambda x: x[1]))))
     L.append("  },")
     L.append("  -- threat[spellID] = { name, mods = { { pct, schoolMask } } }: auras that change the threat you make")
     L.append("  threat = {")

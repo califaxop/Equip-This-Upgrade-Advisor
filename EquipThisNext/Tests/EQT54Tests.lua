@@ -54,3 +54,32 @@ T.Test("5.4.0: the evaluator passes the raid's swing and schools; PvP keeps its 
   T.Eq(pc.magicSchools, nil, "PvP: any school")
   T.Ok(pc.swingRaw ~= 2656, "PvP: a player's swing, not a boss's")
 end)
+
+T.Test("5.4.0: leveling: a tank's block value counts against an elite's swing", function()
+  local lv = { level = 40, health = 2500, armor = 3000, defense = 200, sheetDefense = 200, dodge = 6, parry = 6, block = 8,
+    hasShield = true, blockValue = 45, res = res() }
+  local more = copy(lv); more.blockValue = 55
+  local function gain(ctx) return S.EHP(more, ctx) / S.EHP(lv, ctx) - 1 end
+  local solo, tanking = gain({ offset = 0 }), gain({ offset = 0, tank = true })
+  T.Ok(tanking > solo, string.format("tanking elites +%.3f%% vs soloing +%.3f%%", tanking * 100, solo * 100))
+  T.Ok(tanking > 0.001, "worth something to a leveling tank")
+end)
+
+T.Test("5.4.0: Shield Slam scales with its rank's base plus block value (Forever's data), not the weapon", function()
+  local Ev = ns.Evaluator
+  local G = ns.GENERATED.blockValue["Shield Slam"]
+  T.Ok(G and #G == 4 and G[4][2] == 655 and G[4][3] == 60, "four ranks from the game's tables")
+  T.Eq(Ev.BlockValueBase("Shield Slam", { level = 60, blockValue = 150 }), 805)
+  T.Eq(Ev.BlockValueBase("Shield Slam", { level = 50, blockValue = 100 }), 605, "rank 2 at level 50")
+  T.Eq(Ev.BlockValueBase("Mortal Strike", { level = 60, blockValue = 150 }), nil)
+  -- the model's scale follows block value, and a weapon change doesn't touch it
+  local st = { level = 60, blockValue = 150, AP = 1000, mh = { dps = 50, speed = 2.6 }, swing = 200, speed = 2.6, weaponSkill = 300, hit = 0, crit = 5 }
+  local ctx = { offset = 3 }
+  local okA, a = pcall(Ev.PhysicalScale, st, ctx, false, "Shield Slam")
+  T.Ok(okA, "the scale: " .. tostring(a))
+  local st2 = copy(st); st2.blockValue = 250
+  local b = Ev.PhysicalScale(st2, ctx, false, "Shield Slam")
+  T.Near(b / a, 905 / 805, 1e-6, "100 more block value: 905 / 805 of the damage")
+  local st3 = copy(st); st3.mh.dps = 90
+  T.Near(Ev.PhysicalScale(st3, ctx, false, "Shield Slam"), a, 1e-9, "the weapon doesn't change it")
+end)

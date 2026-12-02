@@ -922,6 +922,10 @@ ns.GENERATED = {
     ["Whirlwind"] = { classes = { WARRIOR = true }, ranged = false },
     ["Wing Clip"] = { classes = { HUNTER = true }, ranged = false },
   },
+  -- blockValue[name] = { { spellID, base, level } } (by rank): damage "increased by your Block Value" (base + it)
+  blockValue = {
+    ["Shield Slam"] = { { 23922, 430, 40 }, { 23923, 505, 48 }, { 23924, 580, 54 }, { 23925, 655, 60 } },
+  },
   -- threat[spellID] = { name, mods = { { pct, schoolMask } } }: auras that change the threat you make
   threat = {
     [3025] = { name = "Cat Form (Passive)", mods = { { -29, 127 } } },

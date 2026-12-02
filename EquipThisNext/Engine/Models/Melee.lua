@@ -141,7 +141,7 @@ function M.DPS(state, ctx)
   -- physical abilities learned from your fights or the logs (Mortal Strike, Sinister Strike...)
   for name, ph in pairs(ctx.rotation and ctx.rotation.physical or {}) do
     if not ph.ranged then
-      local d = ph.k * ns.Evaluator.PhysicalScale(state, ctx, false)
+      local d = ph.k * ns.Evaluator.PhysicalScale(state, ctx, false, name)
       parts[#parts + 1] = { name = name, dps = d, school = "Physical" }
       dps = dps + d
     end

@@ -24,6 +24,7 @@ local _, ns = ...; ns = ns.Engine
 local S = ns and ns.Module and ns.Module("SurvivalModel") or {}
 
 S.MAGIC_SHARE = 0.20
+S.ELITE = 3            -- an elite's swing over a normal mob's of its level (tanks while leveling)
 S.SCHOOLS = { "RES_FIRE", "RES_FROST", "RES_NATURE", "RES_SHADOW", "RES_ARCANE" }
 
 -- K for an attacker level: from the game's armor effectiveness measured at the current armor, or the
@@ -68,8 +69,10 @@ function S.EHP(state, ctx)
   local dr = (state.armor or 0) / ((state.armor or 0) + K)
   dr = math.min(dr, 0.75)
   -- an enemy's raw swing: at the level cap the raid's boss (Equip This!'s raid choice, 5.4.0); while
-  -- leveling about 2 x its level (normal mobs: close to the CMaNGOS Classic database's median)
-  local raw = ctx.swingRaw or (2 * a)
+  -- leveling about 2 x its level for a normal mob, and 3 times that for a tank, who takes the hits
+  -- of elites in dungeons (the CMaNGOS Classic database's medians, levels 20-58: elites hit 2.6 to
+  -- 3.3 times as hard as normal mobs of their level; inferred, Forever's own data isn't public)
+  local raw = ctx.swingRaw or (ctx.tank and S.ELITE or 1) * 2 * a
   local after = raw * (1 - dr)
   local blocked = math.max(0, after - (state.blockValue or 0)) / after
   local melee = ((hit + crit * 2 + crush * 1.5 + block * blocked) / 100) * (1 - dr)

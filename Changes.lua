@@ -3,7 +3,7 @@
 local _, ns = ...
 ns.Suite.Changes("Equip This!", {
   { "5.4.0", {
-    "We've made block value count at the level cap: survivability now weighs it against how hard the bosses of your raid hit, not a small enemy's swing, so shields and block value gear are scored fairly for tanks.",
+    "We've made block value count properly: survivability weighs it against how hard your enemies really hit (your raid's bosses at the level cap; elites while you tank on the way up), and for warriors it raises Shield Slam's damage and threat once Equip This! has learned you use it.",
     "We've made the raid you pick (Settings: Raid at 60) count the right resistance: fire in Molten Core and Blackwing Lair, nature in Ahn'Qiraj. Until you pick one, every resistance counts the same.",
   } },
   { "5.3.6", {

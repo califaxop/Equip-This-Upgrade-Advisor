@@ -134,7 +134,24 @@ end
 -- 2.4; ranged 2.8), times the special attack table (hit + 2 x crit). Abilities that scale with attack
 -- power alone (Bloodthirst...) or have a flat part are approximated by this.
 Ev.NORMALIZED = { twoHand = 3.3, dagger = 1.7, oneHand = 2.4, ranged = 2.8 }
-function Ev.PhysicalScale(state, ctx, ranged)
+-- an ability whose damage is its rank's base "increased by your Block Value" (Shield Slam on Forever,
+-- Data/Generated.lua blockValue, 5.4.0): your highest rank for your level, plus your block value
+function Ev.BlockValueBase(name, state)
+  local ranks = ns.GENERATED and ns.GENERATED.blockValue and ns.GENERATED.blockValue[name]
+  if not ranks then return nil end
+  local base
+  for _, r in ipairs(ranks) do if (r[3] or 0) <= (state.level or 0) then base = r[2] end end
+  base = base or ranks[1][2]
+  return base + math.max(0, state.blockValue or 0)
+end
+
+-- name (optional): the ability, for one that scales with something else than the weapon (block value)
+function Ev.PhysicalScale(state, ctx, ranged, name)
+  local bv = name and not ranged and Ev.BlockValueBase(name, state)
+  if bv then
+    local y = ns.MeleeModel.Special(state, ctx)
+    return bv * (y.hit + y.crit * 2) / 100
+  end
   if ranged then
     local w = state.ranged
     local base = w and (w.dps + (state.RAP or 0) / 14) * Ev.NORMALIZED.ranged
@@ -303,7 +320,7 @@ function Ev.LearnRotation(ctx, rec)
     if book and not book[name] then phys = false end
     if phys and amt > 0 and not known[name] and not (ctx.spells and ctx.spells[name]) and name ~= anchor then
       local ranged = g and g.ranged or false
-      local scale = Ev.PhysicalScale(ctx.state, ctx, ranged)
+      local scale = Ev.PhysicalScale(ctx.state, ctx, ranged, name)
       if scale > 0 then out.physical[name] = { k = amt / active / scale, ranged = ranged } end
     end
   end

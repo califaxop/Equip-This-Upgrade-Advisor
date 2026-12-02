@@ -6,8 +6,15 @@
   of 2 x its level (about 126 from a level 63 boss), which any block absorbed whole, so more block
   value was worth nothing. It now uses the median raw swing of the raid's bosses (Raid at 60:
   Molten Core 2656, Blackwing Lair 4150, Ahn'Qiraj 3560, Naxxramas 6640, before your armor),
-  inferred from the public CMaNGOS Classic database since Forever's own isn't public. Leveling
-  keeps 2 x level (normal mobs: close to that database's median).
+  inferred from the public CMaNGOS Classic database since Forever's own isn't public. While
+  leveling a normal mob's 2 x level stays (close to that database's median), and a tank's is an
+  elite's, 3 times that (elites there hit 2.6 to 3.3 times as hard as normal mobs of their level),
+  so block value counts for tanks on the way to 60 too.
+- Shield Slam's damage is its rank's base (430, 505, 580, 655 from Forever's spell tables) plus
+  your block value, as its description says ("increased by your Block Value"), instead of scaling
+  with your weapon. Block value then raises a warrior's damage and threat too. It counts once Equip
+  This! has learned your rotation from your fights (Learn from my fights): the default Protection
+  rotation, from Classic logs, has no Shield Slam.
 - Resistances follow the raid you pick: its magic is weighed by school, measured on Warcraft Logs
   (4.3.0's mixes), so Fire resistance counts in Molten Core and Blackwing Lair, Nature in
   Ahn'Qiraj. Raid at 60 has a new "Not picked yet" (the default): Naxxramas' numbers, with every
