@@ -56,6 +56,41 @@ function SE.Form(profile)
   return nil
 end
 
+-- the form on you that raises the armor from items (Bear, Dire Bear, Moonkin on Forever: Data/
+-- Generated.lua itemArmor, read from the game's tables; 5.4.0), or nil
+function SE.ArmorForm(profile)
+  local IA = ns.GENERATED and ns.GENERATED.itemArmor or {}
+  for _, a in ipairs(profile.buffs and profile.buffs.helpful or {}) do
+    if a.name and IA[a.name] then return a.name, IA[a.name] end
+  end
+end
+
+-- Thick Hide on Forever (5.4.0): base armor from Defense skill while in Bear Form (and Moonkin).
+-- From the talent's own description as the game shows it: "another N base Armor for each point of
+-- defense skill beyond five times your level" (per point above 5 x level), or "base Armor equal to
+-- N% of your Defense skill" (every point). Returns armor per point, above (true: only beyond 5 x level).
+function SE.ThickHide(profile)
+  local text = profile.calc and profile.calc.talentText or {}
+  for _, n in ipairs(profile.talents and profile.talents.nodes or {}) do
+    if n.name == "Thick Hide" and (n.rank or 0) > 0 then
+      local d = n.spellID and text[n.spellID]
+      if type(d) == "string" then
+        local per = tonumber(d:match("another ([%d%.]+) base [Aa]rmor for each point of [Dd]efense skill beyond"))
+        if per then return per, true end
+        local pct = tonumber(d:match("base [Aa]rmor equal to ([%d%.]+)%% of your [Dd]efense skill"))
+        if pct then return pct / 100, false end
+      end
+    end
+  end
+end
+
+-- armor from Defense skill d (Thick Hide)
+function SE.ArmorFromDefense(state, d)
+  if not state.armorPerDefense then return 0 end
+  if state.armorPerDefenseAbove then d = math.max(0, d - (state.level or 0) * 5) end
+  return d * state.armorPerDefense
+end
+
 function SE.Baseline(profile)
   local val = profile.stats and profile.stats.values
   if not val or not next(val) then return nil, "no character sheet read yet" end
@@ -108,6 +143,10 @@ function SE.Baseline(profile)
   local ws = profile.stats.weaponSkills and profile.stats.weaponSkills[16]
   s.skills = profile.stats.skillByLine or {}
   s.form = SE.Form(profile)
+  -- a form raising the armor from items: its % (the sheet already has it); Thick Hide in bear
+  s.armorForm, s.itemArmorPct = SE.ArmorForm(profile)
+  s.itemArmorPct = s.itemArmorPct or 0
+  if s.form == "bear" then s.armorPerDefense, s.armorPerDefenseAbove = SE.ThickHide(profile) end
   if s.form then
     -- Cat or Bear Form: the Feral Combat skill (Forever's paper doll), not the weapon's
     local fs = s.skills[ns.StatDefs.FERAL_SKILL]
@@ -225,11 +264,13 @@ function SE.Apply(state, delta, talents, weapons)
   end
   s.HEAL = state.HEAL + g("HEAL")
   s.health = state.health + g("STA") * state.slope.hpPerSTA + g("HEALTH")
-  s.armor = state.armor + g("ARMOR") + g("AGI") * SE.ARMOR_PER_AGILITY
+  -- (armor from items: times a form's bonus, Bear Form +180%, Dire Bear and Moonkin +360% on Forever)
+  s.armor = state.armor + g("ARMOR") * (1 + (state.itemArmorPct or 0) / 100) + g("AGI") * SE.ARMOR_PER_AGILITY
   -- defense (rating: the game's conversion to skill; "+N Defense": skill). Its effect on dodge, parry,
   -- block, miss, crit and crushing is the survival model's, applied there once (5.3.0: it was added
   -- to dodge, parry and block here too, so each point counted twice)
   s.defense = state.defense + rate(s, "CR_DEFENSE_SKILL", g("DEFENSE_RATING")) + g("DEFENSE_SKILL")
+  s.armor = s.armor + SE.ArmorFromDefense(state, s.defense) - SE.ArmorFromDefense(state, state.defense)   -- (Thick Hide)
   s.dodge = state.dodge + g("AGI") * state.slope.dodgePerAGI + rate(s, "CR_DODGE", g("DODGE_RATING"))
   s.parry = state.parry + rate(s, "CR_PARRY", g("PARRY_RATING"))
   s.block = state.block + rate(s, "CR_BLOCK", g("BLOCK_RATING"))
@@ -241,6 +282,8 @@ function SE.Apply(state, delta, talents, weapons)
   s.spellCrit = s.spellCrit + g("SPELLCRIT_PCT") + g("CRIT_PCT")
   s.dodge = s.dodge + g("DODGE_PCT")
   s.parry = s.parry + g("PARRY_PCT")
+  -- no parry on the sheet: you can't parry (druids, shamans without the talent): gear doesn't change that
+  if (state.parry or 0) <= 0 then s.parry = 0 end
   s.block = s.block + g("BLOCK_PCT")
   s.haste = s.haste + g("HASTE_PCT")
   -- mana: 15 per Intellect (MANA_PER_INTELLECT in Forever's paper doll code), MP5 gear / 5 a second

@@ -15,6 +15,23 @@
   with your weapon. Block value then raises a warrior's damage and threat too. It counts once Equip
   This! has learned your rotation from your fights (Learn from my fights): the default Protection
   rotation, from Classic logs, has no Shield Slam.
+- Expertise counts. It was read from your character sheet but never used. As in the game's own
+  GetEnemyDodgeChance / GetEnemyParryChance, expertise (a %) takes off the target's dodge, and what's
+  over the dodge comes off its parry. Tanks face their target, so their attacks can be parried (the
+  client's own tables, read in game: 6.5% dodge and 3% parry against a boss in Forever's paper doll
+  code; everyone else is taken to attack from behind, where nothing is parried). Expertise now raises
+  a tank's damage and threat up to its caps.
+- Bear Form, Dire Bear Form and Moonkin Form raise the armor from items (+180%, +360% and +360% on
+  Forever, read from its spell tables): items' armor is valued that way while you're in the form, and
+  for a Feral Combat druid who tanks seen out of form (Dire Bear Form once known). Armor was worth
+  about a quarter of what it should be for a bear.
+- Thick Hide (Forever's version gives base armor for Defense skill in bear) counts: read from the
+  talent's own description in game, so Defense is worth more to a bear.
+- Parry on gear no longer counts for characters with no parry (druids, shamans without it).
+- The melee hit cap stays at 9% against a boss three levels up: that's Forever's own paper doll
+  (meleeMissChances 5.0 / 5.2 / 5.4 / 9.0), which some guides give as 8%.
+- `/eqn model` shows the target's dodge and parry from the game's tables, your expertise, whether
+  you face the target, and your form's armor bonus and Thick Hide.
 - Resistances follow the raid you pick: its magic is weighed by school, measured on Warcraft Logs
   (4.3.0's mixes), so Fire resistance counts in Molten Core and Blackwing Lair, Nature in
   Ahn'Qiraj. Raid at 60 has a new "Not picked yet" (the default): Naxxramas' numbers, with every

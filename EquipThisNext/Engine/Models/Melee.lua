@@ -26,6 +26,28 @@ M.MISS = { [0] = 5.0, 5.2, 5.4, 9.0 }
 M.DUAL_WIELD_MISS = 19     -- (Classic: +19 % miss for both hands while dual wielding: assumed for Forever)
 M.OFFHAND_DAMAGE = 0.5     -- (Classic: an off-hand hit does half damage)
 M.DODGE = { [0] = 5.0, 5.5, 6.0, 6.5 }
+-- the target's parry, from the front only (5.4.0): Forever's Camelot PaperDollFrame.lua,
+-- BASE_ENEMY_PARRY_CHANCE (-1.5 / 0 / 1.5 / 3.0; below 0 is none). In game both tables are read
+-- from the client itself (CalcScanner: ctx.enemyDodge / ctx.enemyParry); these are the fallback.
+M.PARRY = { [0] = 0, 0, 1.5, 3.0 }
+
+-- the target's dodge and parry against you, after your expertise (5.4.0), the way the game's own
+-- GetEnemyDodgeChance / GetEnemyParryChance work it out: expertise (in %) takes off the dodge, and
+-- what's left of it over the dodge comes off the parry. Parry only when you face the target
+-- (ctx.front: a tank); from behind (everyone else) nothing is parried. Not in PvP (a player's own
+-- dodge isn't known: 5% assumed, as before).
+function M.Avoid(state, ctx, off, gap)
+  if ctx.pvp then return math.max(0, M.PVP_DODGE + gap), 0 end
+  local d = (ctx.enemyDodge and ctx.enemyDodge[off]) or M.DODGE[off]
+  local exp = math.max(0, state.expertise or 0)
+  local dodge = math.max(0, d + gap - exp)
+  local parry = 0
+  if ctx.front then
+    local p = (ctx.enemyParry and ctx.enemyParry[off]) or M.PARRY[off]
+    parry = math.max(0, p - math.max(0, exp - d))
+  end
+  return dodge, parry
+end
 M.CRIT_MULT = 2.0
 -- vs a player (PvP, ctx.pvp): no glancing blows (they're a mob thing); the target's dodge 5% (assumed:
 -- a player's own dodge isn't known); parry not counted (hit from behind: assumed)
@@ -41,9 +63,9 @@ function M.Special(state, ctx, weaponSkill)
   local gap = M.SkillGap(state, weaponSkill)
   local critDown = ((state.level + off) * 5 - weaponSkill) * 0.04
   local miss = math.max(0, M.MISS[off] + gap - (state.hit or 0))
-  local dodge = math.max(0, (ctx.pvp and M.PVP_DODGE or M.DODGE[off]) + gap)
-  local crit = math.min(math.max(0, (state.crit or 0) - critDown), math.max(0, 100 - miss - dodge))
-  return { miss = miss, dodge = dodge, crit = crit, hit = math.max(0, 100 - miss - dodge - crit) }
+  local dodge, parry = M.Avoid(state, ctx, off, gap)
+  local crit = math.min(math.max(0, (state.crit or 0) - critDown), math.max(0, 100 - miss - dodge - parry))
+  return { miss = miss, dodge = dodge, parry = parry, crit = crit, hit = math.max(0, 100 - miss - dodge - parry - crit) }
 end
 
 -- Procs a second from landed hits a second. rate: { chance = % per hit } or { ppm = procs a minute
@@ -72,7 +94,7 @@ function M.Table(state, ctx, weaponSkill, dualWield, handHit)
   local diff = (state.level + off) * 5 - weaponSkill   -- target defense - your skill (crit, assumed glancing)
   local gap = M.SkillGap(state, weaponSkill)
   local miss = math.max(0, M.MISS[off] + (dualWield and M.DUAL_WIELD_MISS or 0) + gap - (handHit or state.hit or 0))
-  local dodge = math.max(0, (ctx.pvp and M.PVP_DODGE or M.DODGE[off]) + gap)
+  local dodge, parry = M.Avoid(state, ctx, off, gap)
   -- glancing: the game's numbers for this skill (or the main-hand's when that's all there is)
   local bySkill = ctx.glancingBySkill and ctx.glancingBySkill[weaponSkill]
   local g = (bySkill and bySkill[off]) or (weaponSkill == state.baseSkill and ctx.glancing) or (not ctx.glancingBySkill and ctx.glancing) or nil
@@ -86,9 +108,9 @@ function M.Table(state, ctx, weaponSkill, dualWield, handHit)
     glance, penalty, assumed = math.max(0, 10 + math.max(0, diff) * 2), 0.05, true
   end
   local crit = math.max(0, (state.crit or 0) - diff * 0.04)
-  crit = math.min(crit, math.max(0, 100 - miss - dodge - glance))
-  local hit = math.max(0, 100 - miss - dodge - glance - crit)
-  return { miss = miss, dodge = dodge, glance = glance, glancePenalty = penalty, crit = crit, hit = hit, assumedGlancing = assumed }
+  crit = math.min(crit, math.max(0, 100 - miss - dodge - parry - glance))
+  local hit = math.max(0, 100 - miss - dodge - parry - glance - crit)
+  return { miss = miss, dodge = dodge, parry = parry, glance = glance, glancePenalty = penalty, crit = crit, hit = hit, assumedGlancing = assumed }
 end
 
 -- Auto-attack DPS, or nil and why.

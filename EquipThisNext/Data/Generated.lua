@@ -925,6 +925,12 @@ ns.GENERATED = {
   blockValue = {
     ["Shield Slam"] = { { 23922, 430, 40 }, { 23923, 505, 48 }, { 23924, 580, 54 }, { 23925, 655, 60 } },
   },
+  -- itemArmor[form name] = % more armor from items while in that form
+  itemArmor = {
+    ["Bear Form"] = 180,
+    ["Dire Bear Form"] = 360,
+    ["Moonkin Form"] = 360,
+  },
   -- threat[spellID] = { name, mods = { { pct, schoolMask } } }: auras that change the threat you make
   threat = {
     [3025] = { name = "Cat Form (Passive)", mods = { { -29, 127 } } },

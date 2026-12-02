@@ -4,6 +4,7 @@ local _, ns = ...
 ns.Suite.Changes("Equip This!", {
   { "5.4.0", {
     "We've made block value count properly: survivability weighs it against how hard your enemies really hit (your raid's bosses at the level cap; elites while you tank on the way up), and for warriors it raises Shield Slam's damage and threat once Equip This! has learned you use it.",
+    "We've made tank stats count the way Forever works them: Expertise (it takes off a boss's dodge, then its parry, and tanks facing a boss can be parried), Bear, Dire Bear and Moonkin Form's armor bonus on your items, and Thick Hide's armor from Defense. Parry on gear no longer counts for characters who can't parry.",
     "We've made the raid you pick (Settings: Raid at 60) count the right resistance: fire in Molten Core and Blackwing Lair, nature in Ahn'Qiraj. Until you pick one, every resistance counts the same.",
   } },
   { "5.3.6", {

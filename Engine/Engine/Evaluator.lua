@@ -441,6 +441,8 @@ function Ev.Context(profile, settings)
     threat = ns.ThreatModel and ns.ThreatModel.Sources(profile) or {},
     fightLength = settings and tonumber(settings.fightLength),
     wantPvp = settings and settings.pvp,
+    enemyDodge = calc.enemyDodge and next(calc.enemyDodge) and calc.enemyDodge or nil,
+    enemyParry = calc.enemyParry and next(calc.enemyParry) and calc.enemyParry or nil,
     glancing = (state.form and calc.glancingBySkill and calc.glancingBySkill[state.weaponSkill] or calc.glancing or {})[offset],
     armorEffect = calc.armorEffect,
     glancingBySkill = calc.glancingBySkill and next(calc.glancingBySkill) and calc.glancingBySkill or nil,
@@ -471,6 +473,24 @@ function Ev.Context(profile, settings)
   ctx.rotation = Ev.Rotation(ctx, settings)
   if ctx.todayBase then ctx.todayBase = Ev.Performance(ctx.rawState, ctx) end
   ctx.tank = Ev.IsTank(profile, ctx.threat, settings)
+  ctx.front = ctx.tank   -- (a tank faces the target: its attacks can be parried; 5.4.0)
+  -- a Feral Combat druid seen out of form who tanks: valued in bear (Dire Bear Form once known), so
+  -- the form's armor bonus on your items and Thick Hide count (the sheet has neither out of form)
+  if state.form == "feral" and ctx.tank and not state.armorForm then
+    local IA = ns.GENERATED and ns.GENERATED.itemArmor or {}
+    local known = false
+    for _, n in pairs(profile.spells and profile.spells.known or {}) do
+      if tostring(n):gsub(" %(.*%)$", "") == "Dire Bear Form" then known = true end
+    end
+    local name = known and "Dire Bear Form" or "Bear Form"
+    local pct = IA[name]
+    if pct then
+      state.armorForm, state.itemArmorPct = name, pct
+      state.armorPerDefense, state.armorPerDefenseAbove = ns.StatEngine.ThickHide(profile)
+      -- (ctx.baselineArmor stays the sheet's: the game's armor effectiveness was measured at it)
+      state.armor = state.armor + (gear.ARMOR or 0) * pct / 100 + ns.StatEngine.ArmorFromDefense(state, state.defense)
+    end
+  end
   ctx.base = Ev.Performance(state, ctx)
   if ctx.wantPvp then ctx.pvpBase = Ev.PvP(state, ctx) end
   -- buffs and talents in the sheet beyond gear, per primary stat (stat.X.pos - gear)

@@ -4,6 +4,9 @@
 --   armorEffect[level]  armor reduction at your armor vs an attacker of that level (levels you..+3, and 63)
 --   glancing[offset]    { chance, penalty } of your main-hand vs targets 0-3 levels above you
 --   talentText[spellID] the descriptions of talents you have points in
+--   enemyDodge[offset], enemyParry[offset]  a target's dodge / parry 0-3 levels above you, before your
+--                       expertise: the client's own BASE_ENEMY_DODGE_CHANCE / BASE_ENEMY_PARRY_CHANCE
+--                       (Forever's paper doll; below 0 is none) (5.4.0)
 -- Calculators are hidden while stats are (combat): then the last readable set is kept.
 local _, ns = ...
 local CalcScanner = ns.Module("CalcScanner")
@@ -45,6 +48,12 @@ function CalcScanner.Scan(profile)
   end
   for _, n in ipairs(profile.talents and profile.talents.nodes or {}) do
     if (n.rank or 0) > 0 and n.spellID then c.talentText[n.spellID] = Spell.Description(n.spellID) end
+  end
+  c.enemyDodge, c.enemyParry = {}, {}
+  local bd, bp = rawget(_G, "BASE_ENEMY_DODGE_CHANCE"), rawget(_G, "BASE_ENEMY_PARRY_CHANCE")
+  for off = 0, 3 do
+    if type(bd) == "table" and type(bd[off]) == "number" then c.enemyDodge[off] = math.max(0, bd[off]) end
+    if type(bp) == "table" and type(bp[off]) == "number" then c.enemyParry[off] = math.max(0, bp[off]) end
   end
   c.seenBuffs = ns.db and ns.db.seenBuffs and ns.Database.Copy(ns.db.seenBuffs) or nil
   profile.calc = c

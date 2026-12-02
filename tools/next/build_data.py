@@ -212,6 +212,19 @@ def main():
         lv = levels.get(sid, {})
         block_value.setdefault(name, []).append((int(sid), base[0], num(lv.get("BaseLevel")) or num(lv.get("SpellLevel"))))
 
+    # forms that raise the armor from items (Bear Form, Dire Bear Form on Forever): the description's
+    # "Armor contribution from items by $<passive>s<n>%" -> that passive spell's effect n (5.4.0)
+    item_armor = {}
+    for sid, d in descs.items():
+        m = re.search(r"Armor contribution from items by \$(\d+)s(\d)%", d)
+        name = names.get(sid, "")
+        if not (m and name):
+            continue
+        idx = str(int(m.group(2)) - 1)
+        for e in effects.get(m.group(1), []):
+            if e["EffectIndex"] == idx:
+                item_armor[name] = num(e["EffectBasePointsF"])
+
     # threat modifiers (aura 10, "mod threat": % per school mask)
     threat = {}
     for sid, effs in effects.items():
@@ -266,6 +279,11 @@ def main():
     L.append("  blockValue = {")
     for n in sorted(block_value):
         L.append('    ["%s"] = { %s },' % (n.replace('"', '\\"'), ", ".join("{ %d, %s, %s }" % (i, fmt(b), fmt(lv)) for i, b, lv in sorted(block_value[n], key=lambda x: x[1]))))
+    L.append("  },")
+    L.append("  -- itemArmor[form name] = % more armor from items while in that form")
+    L.append("  itemArmor = {")
+    for n in sorted(item_armor):
+        L.append('    ["%s"] = %s,' % (n.replace('"', '\\"'), fmt(item_armor[n])))
     L.append("  },")
     L.append("  -- threat[spellID] = { name, mods = { { pct, schoolMask } } }: auras that change the threat you make")
     L.append("  threat = {")

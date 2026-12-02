@@ -83,3 +83,62 @@ T.Test("5.4.0: Shield Slam scales with its rank's base plus block value (Forever
   local st3 = copy(st); st3.mh.dps = 90
   T.Near(Ev.PhysicalScale(st3, ctx, false, "Shield Slam"), a, 1e-9, "the weapon doesn't change it")
 end)
+
+T.Test("5.4.0: expertise takes off the target's dodge, then its parry; parry only from the front (tanks)", function()
+  local M = ns.MeleeModel
+  local st = { level = 60, weaponSkill = 300, hit = 9, crit = 10, expertise = 0 }
+  local behind = M.Special(st, { offset = 3 })
+  T.Eq(behind.dodge, 6.5); T.Eq(behind.parry, 0, "from behind: nothing parried")
+  local front = M.Special(st, { offset = 3, front = true })
+  T.Eq(front.parry, 3.0, "from the front: Forever's paper doll parry (3% vs +3)")
+  st.expertise = 5
+  local e5 = M.Special(st, { offset = 3, front = true })
+  T.Near(e5.dodge, 1.5, 1e-9); T.Eq(e5.parry, 3.0, "expertise below the dodge: parry untouched")
+  st.expertise = 8
+  local e8 = M.Special(st, { offset = 3, front = true })
+  T.Eq(e8.dodge, 0); T.Near(e8.parry, 1.5, 1e-9, "past the dodge: the rest comes off the parry")
+  -- the client's own tables win when read (ctx.enemyDodge / enemyParry)
+  st.expertise = 0
+  local live = M.Special(st, { offset = 3, front = true, enemyDodge = { [3] = 6.5 }, enemyParry = { [3] = 7.5 } })
+  T.Eq(live.parry, 7.5)
+  -- white swings too
+  local w = M.Table(st, { offset = 3, front = true }, 300)
+  T.Eq(w.parry, 3.0)
+  T.Near(w.miss + w.dodge + w.parry + w.glance + w.crit + w.hit, 100, 1e-9)
+end)
+
+T.Test("5.4.0: Bear Form armor from items (Forever's tables) and no parry for those who can't parry", function()
+  local SE = ns.StatEngine
+  T.Eq(ns.GENERATED.itemArmor["Dire Bear Form"], 360); T.Eq(ns.GENERATED.itemArmor["Bear Form"], 180)
+  local P = ns.CharacterProfile
+  local p = ns.Database.Copy(FIXTURE_SHAMAN42)
+  for _, n in ipairs(p.talents.nodes) do n.groupIDs = n.groupIDs or { n.groupID } end
+  P.AssignTrees(p.talents); P.SumTreePoints(p.talents)
+  local base = SE.Baseline(p)
+  base.parry, base.itemArmorPct = 0, 360
+  base.rating.CR_PARRY = base.rating.CR_PARRY or 1 / 15
+  local a0 = base.armor
+  local s = SE.Apply(base, { ARMOR = 100, PARRY_RATING = 15 })
+  T.Eq(s.armor, a0 + 460, "100 armor on an item: 460 in Dire Bear Form")
+  T.Eq(s.parry, 0, "can't parry: parry rating does nothing")
+  base.parry = 5
+  T.Ok(SE.Apply(base, { PARRY_RATING = 15 }).parry > 5, "can parry: it counts")
+  base.parry = 0
+  -- Thick Hide: armor per Defense point (above 5 x level here)
+  base.armorPerDefense, base.armorPerDefenseAbove = 2, true
+  base.defense = base.level * 5 + 5
+  local s2 = SE.Apply(base, { DEFENSE_SKILL = 10 })
+  T.Eq(s2.armor, a0 + 20, "10 Defense above 5 x level: 20 armor from Thick Hide")
+  base.defense = base.level * 5 - 4
+  T.Eq(SE.Apply(base, { DEFENSE_SKILL = 10 }).armor, a0 + 12, "only the part beyond 5 x level counts")
+end)
+
+T.Test("5.4.0: Thick Hide read from the game's description (either wording)", function()
+  local SE = ns.StatEngine
+  local function prof(text) return { talents = { nodes = { { name = "Thick Hide", rank = 1, spellID = 1 } } }, calc = { talentText = { [1] = text } } } end
+  local per, above = SE.ThickHide(prof("While in Bear Form, you gain 3 additional base Armor per level and another 1.00 base Armor for each point of defense skill beyond five times your level."))
+  T.Eq(per, 1); T.Eq(above, true)
+  per, above = SE.ThickHide(prof("While in Bear Form, Dire Bear Form, or Moonkin Form, you gain additional base Armor equal to 100% of your Defense skill."))
+  T.Eq(per, 1); T.Eq(above, false)
+  T.Eq(SE.ThickHide(prof("Something else")), nil)
+end)

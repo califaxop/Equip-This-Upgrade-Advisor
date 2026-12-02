@@ -234,8 +234,8 @@ function Diag.Model()
     ctx.melee and "melee (DPS = auto attacks, weapon strikes, imbue, item procs, spells)" or (ctx.healer and "healer (HPS from your heals)" or "caster (DPS from your spells)"))
   if b.dps and b.dpsInfo and b.dpsInfo.table then
     local t = b.dpsInfo.table
-    f("DPS %s; melee: swing %s every %.2fs; miss %.1f%% dodge %.1f%% glancing %.1f%% (-%d%%) crit %.1f%% hit %.1f%%%s; speed x%.3f%s",
-      n1(b.dps), n1(s.swing), s.speed, t.miss, t.dodge, t.glance, t.glancePenalty * 100 + 0.5, t.crit, t.hit,
+    f("DPS %s; melee: swing %s every %.2fs; miss %.1f%% dodge %.1f%% parry %.1f%% glancing %.1f%% (-%d%%) crit %.1f%% hit %.1f%%%s; speed x%.3f%s",
+      n1(b.dps), n1(s.swing), s.speed, t.miss, t.dodge, t.parry or 0, t.glance, t.glancePenalty * 100 + 0.5, t.crit, t.hit,
       t.assumedGlancing and " (glancing assumed)" or "", b.dpsInfo.speedMult,
       b.dpsInfo.flurryUptime > 0 and string.format(" (Flurry up %d%%)", b.dpsInfo.flurryUptime * 100 + 0.5) or "")
   elseif b.why.dps then f("DPS: %s", b.why.dps) end
@@ -503,6 +503,16 @@ function Diag.Sheet()
   f("rating conversions (game): %s", #r > 0 and table.concat(r, ", ") or "none read")
   local g = calc.glancing and calc.glancing[ctx.offset]
   f("glancing vs this target (game): %s", g and string.format("%.1f%% chance, %.1f%% less damage", g.chance * 100, (g.penalty or 0) * 100) or "not read")
+  local off, s = math.max(0, math.min(3, ctx.offset or 0)), ctx.state
+  f("target's dodge / parry before your expertise (game tables): %s / %s; your expertise %.2f%%; %s",
+    calc.enemyDodge and calc.enemyDodge[off] and string.format("%.1f%%", calc.enemyDodge[off]) or "not read",
+    calc.enemyParry and calc.enemyParry[off] and string.format("%.1f%%", calc.enemyParry[off]) or "not read",
+    s.expertise or 0, ctx.front and "you face it (a tank): parry counts" or "from behind: no parry")
+  if s.armorForm or s.armorPerDefense then
+    f("armor: %s +%d%% armor from items%s", tostring(s.armorForm or "no form"), s.itemArmorPct or 0,
+      s.armorPerDefense and string.format("; Thick Hide %.2f armor per Defense point%s", s.armorPerDefense,
+        s.armorPerDefenseAbove and " beyond 5 x level" or "") or "")
+  end
   local e = calc.armorEffect and calc.armorEffect[ctx.state.level + ctx.offset]
   f("armor reduction vs this target (game): %s", e and string.format("%.1f%%", e * 100) or "not read")
 end
