@@ -83,10 +83,10 @@ end)
 T.Test("assumptions are shown, for the character they touch", function()
   local function has(list, word) for _, x in ipairs(list) do if x:find(word, 1, true) then return true end end return false end
   local tank = Ev.Assumptions({ melee = true, tank = true, offset = 3, state = { oh = { speed = 2 } }, rotation = {} })
-  T.Ok(has(tank, "parried") and has(tank, "Sunder Armor") and has(tank, "off-hand") and has(tank, "crit vs higher-level"), table.concat(tank, " | "))
+  T.Ok(has(tank, "parries") and has(tank, "Sunder Armor") and has(tank, "off-hand") and has(tank, "crit vs higher-level"), table.concat(tank, " | "))
   local healer = Ev.Assumptions({ healer = true, offset = 0, rotation = { rates = { ["Healing Wave"] = 0.3 } } })
   T.Ok(has(healer, "overhealing") and has(healer, "spell crits"), table.concat(healer, " | "))
-  T.Ok(not has(healer, "parried") and not has(healer, "off-hand"), "nothing that doesn't touch a healer")
+  T.Ok(not has(healer, "parries") and not has(healer, "off-hand"), "nothing that doesn't touch a healer")
   local p = MakeClassProfile(ns, "PRIEST", "Holy")
   local res = Ev.Compare(Ev.Context(p, { targetOffset = 0, maxLevel = 60 }), { link = "item:7", itemID = 7, loaded = true,
     equipLoc = "INVTYPE_FINGER", stats = { ITEM_MOD_SPIRIT_SHORT = 10 }, effects = {} })
