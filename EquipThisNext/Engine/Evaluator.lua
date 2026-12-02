@@ -597,7 +597,7 @@ function Ev.Assumptions(ctx)
   end
   if ctx.melee and ctx.state and ctx.state.oh then add("off-hand hits do half damage; talents that raise it aren't counted") end
   if ctx.tank then
-    add("your attacks can be parried from the front: not counted")
+    add("you face your target, so it parries too: its dodge and parry are the game's paper doll tables (read in game), less your expertise")
     add("abilities' own threat (Sunder Armor, Heroic Strike...) and threat from healing aren't counted")
   end
   if next(rot.physical or {}) then add("abilities scale with a normalized weapon speed (1H 2.4, 2H 3.3, dagger 1.7, ranged 2.8: inferred)") end
