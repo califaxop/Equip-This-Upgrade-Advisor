@@ -425,7 +425,8 @@ T.Test("5.3.6: the Changelogs tab: its window lists each addon's latest 2 versio
   local ns = loadEQT(nil)
   local REG = _G.CalifaxOPAddons
   T.Ok(REG.changes["Equip This!"], "Equip This!'s changes registered")
-  T.Eq(REG.changes["Equip This!"][1][1], "5.3.6")
+  local toc = assert(io.open(EQT .. "EquipThis.toc")):read("*a")
+  T.Eq(REG.changes["Equip This!"][1][1], toc:match("## Version:%s*(%S+)"), "the newest is this version")
   local texts = {}
   local realCFS
   local w = ns.Suite.ChangelogWindow()
