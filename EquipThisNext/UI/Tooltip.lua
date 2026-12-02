@@ -18,6 +18,7 @@ function ns.Context()
     rotation = ns.db and ns.db.rotation, lastMeasurement = ns.db and ns.db.measurements and ns.db.measurements[1],
     pvp = ns.db and ns.db.pvp, role = ns.db and ns.db.role, fightLength = ns.db and ns.db.fightLength,
     tree = ns.db and ns.db.tree ~= "auto" and ns.db.tree or nil, magicShare = ns.db and ns.db.magicShare,
+    magicSchools = ns.db and ns.db.magicSchools, bossSwing = ns.db and ns.db.bossSwing,
     mix = ns.db and ns.db.mix })
   ns.evalContext = ctx
   return ctx, why

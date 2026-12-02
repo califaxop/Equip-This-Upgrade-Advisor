@@ -611,7 +611,7 @@ function Diag.Defense()
     s.dodge or 0, s.parry or 0, s.block or 0, s.hasShield and "" or " (no shield: block not counted)"))
   for off = 0, 3 do
     local _, info = ns.SurvivalModel.EHP(s, { offset = off, armorEffect = ctx.armorEffect, baselineArmor = ctx.baselineArmor,
-      magicShare = ctx.magicShare })
+      magicShare = ctx.magicShare, magicSchools = ctx.magicSchools, swingRaw = ctx.swingRaw })
     local t = type(info) == "table" and info.table
     if not t then return P("no EHP: " .. tostring(info)) end
     P(string.format("  vs level %d: miss %.2f, dodge %.2f, parry %.2f, block %.2f, crit %.2f, crushing %.2f", s.level + off,

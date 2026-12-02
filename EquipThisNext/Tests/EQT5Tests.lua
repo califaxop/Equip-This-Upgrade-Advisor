@@ -440,3 +440,27 @@ T.Test("5.3.6: the Changelogs tab: its window lists each addon's latest 2 versio
   end
   w.Fill()
 end)
+
+T.Test("5.4.0: Raid at 60: not picked = resistances as a whole; a raid = its schools and its bosses' swing", function()
+  local ns = loadEQT(nil)
+  local B = ns.Bridge
+  MOCK.level = 60
+  T.Eq(B.RaidChosen(), nil, "a new character: none picked")
+  T.Eq(B.Raid(), "naxx", "Naxxramas' numbers meanwhile")
+  T.Eq(B.MagicSchools(), nil, "resistances counted as a whole")
+  T.Eq(B.BossSwing(), 6640)
+  B.SetRaid("mc")
+  T.Eq(B.MagicSchools().RES_FIRE, 0.64); T.Eq(B.BossSwing(), 2656)
+  B.Sync()
+  local db = ns.Engine and ns.Engine.db
+  T.Ok(db, "the engine's settings"); T.Eq(db.bossSwing, 2656); T.Eq(db.magicSchools.RES_FIRE, 0.64)
+  B.SetRaid("naxx")
+  T.Eq(B.RaidChosen(), "naxx", "Naxxramas picked is kept as picked")
+  T.Ok(B.MagicSchools().RES_NATURE > 0.4)
+  B.SetRaid("none")
+  T.Eq(B.RaidChosen(), nil); T.Eq(B.MagicSchools(), nil)
+  MOCK.level = 42
+  T.Eq(B.BossSwing(), nil, "leveling: the model's own")
+  T.Eq(B.MagicSchools(), nil)
+  MOCK.level = nil
+end)

@@ -15,7 +15,8 @@ ns.DEFAULTS = {
   bestArmorOnly = false,  -- from level 40, only mail (shamans, hunters) or plate (warriors, paladins) can be upgrades
   pvp = false,            -- a PvP line on tooltips too (burst, sustained, survival vs players)
   fightLength = 180,      -- seconds a fight lasts, for mana
-  raids = {},             -- per character: the raid its level-cap EHP is for ("mc", "bwl", "aq40"; none: Naxxramas)
+  raids = {},             -- per character: the raid its level-cap EHP is for ("mc", "bwl", "aq40", "naxx"; none: not picked,
+                          -- Naxxramas' numbers with resistances counted as a whole)
   builds = {},            -- per spec ("CLASS:Tree"): { build = "auto" | "damage" | ..., survival = 0-1, tank = true }
 }
 

@@ -150,26 +150,58 @@ function B.LearningText()
 end
 
 ---------------------------------------------------------------------------
--- Raid at 60: how much of what hits you is magic (Warcraft Logs, 40-player Classic raids, recent
--- public kills of each boss; 4.3.0). While leveling the engine's 20% is used.
+-- Raid at 60: how much of what hits you is magic, and of which schools (Warcraft Logs, 40-player
+-- Classic raids, recent public kills of each boss; 4.3.0, the schools back in 5.4.0), and how hard
+-- its bosses swing (5.4.0: the median boss's raw melee hit, before your armor; inferred from the
+-- CMaNGOS Classic database, creature_template's melee damage, attack power and damage multiplier,
+-- since Forever's server data isn't public). While leveling the engine's 20% is used, split evenly.
+-- No raid picked: Naxxramas' magic share and swing, but the magic split evenly over the schools
+-- (resistances count as a whole until you say where you raid).
 ---------------------------------------------------------------------------
 B.RAIDS = {
-  mc = { name = "Molten Core", tank = 0.32, other = 0.76 },
-  bwl = { name = "Blackwing Lair", tank = 0.32, other = 0.85 },
-  aq40 = { name = "Temple of Ahn'Qiraj", tank = 0.17, other = 0.63 },
-  naxx = { name = "Naxxramas", tank = 0.12, other = 0.69 },
+  mc = { name = "Molten Core", tank = 0.32, other = 0.76, swing = 2656,
+    tankSchools = { RES_FIRE = 0.78, RES_SHADOW = 0.18, RES_ARCANE = 0.04 },
+    otherSchools = { RES_FIRE = 0.64, RES_SHADOW = 0.23, RES_ARCANE = 0.13 } },
+  bwl = { name = "Blackwing Lair", tank = 0.32, other = 0.85, swing = 4150,
+    tankSchools = { RES_SHADOW = 0.50, RES_FIRE = 0.49, RES_NATURE = 0.01 },
+    otherSchools = { RES_FIRE = 0.75, RES_SHADOW = 0.21, RES_NATURE = 0.04 } },
+  aq40 = { name = "Temple of Ahn'Qiraj", tank = 0.17, other = 0.63, swing = 3560,
+    tankSchools = { RES_NATURE = 0.68, RES_SHADOW = 0.28, RES_FIRE = 0.02, RES_FROST = 0.01 },
+    otherSchools = { RES_NATURE = 0.71, RES_SHADOW = 0.17, RES_ARCANE = 0.10, RES_FIRE = 0.01, RES_FROST = 0.01 } },
+  naxx = { name = "Naxxramas", tank = 0.12, other = 0.69, swing = 6640,
+    tankSchools = { RES_SHADOW = 0.36, RES_FIRE = 0.20, RES_NATURE = 0.19, RES_FROST = 0.16, RES_HOLY = 0.04, RES_ARCANE = 0.03 },
+    otherSchools = { RES_NATURE = 0.44, RES_SHADOW = 0.28, RES_FROST = 0.16, RES_FIRE = 0.09, RES_ARCANE = 0.03 } },
 }
 B.RAID_ORDER = { "mc", "bwl", "aq40", "naxx" }
-function B.Raid()
+B.DEFAULT_RAID = "naxx"
+-- the raid you picked for this character, or nil (none picked yet)
+function B.RaidChosen()
   local r = ns.db and ns.db.raids and ns.db.raids[ns.CharKey()]
   if r and B.RAIDS[r] then return r end
-  return "naxx"
+  return nil
 end
-function B.SetRaid(r) ns.db.raids = ns.db.raids or {}; ns.db.raids[ns.CharKey()] = (r ~= "naxx") and r or nil end
+-- the raid the numbers use: yours, else Naxxramas
+function B.Raid() return B.RaidChosen() or B.DEFAULT_RAID end
+function B.SetRaid(r)
+  ns.db.raids = ns.db.raids or {}
+  ns.db.raids[ns.CharKey()] = B.RAIDS[r] and r or nil   -- ("none": not picked)
+end
 function B.MagicShare()
   if level() < B.MaxLevel() then return nil end
   local r = B.RAIDS[B.Raid()]
   return B.IsTank() and r.tank or r.other
+end
+-- the schools of that magic, once you've picked a raid (nil: split evenly)
+function B.MagicSchools()
+  if level() < B.MaxLevel() then return nil end
+  local k = B.RaidChosen()
+  if not k then return nil end
+  return B.IsTank() and B.RAIDS[k].tankSchools or B.RAIDS[k].otherSchools
+end
+-- a boss's raw melee swing in that raid (block value takes its share of it); nil while leveling
+function B.BossSwing()
+  if level() < B.MaxLevel() then return nil end
+  return B.RAIDS[B.Raid()].swing
 end
 
 -- Equip This!'s settings into the engine's, and start over (call after any change)
@@ -182,6 +214,8 @@ local function Push(db)
   db.fightLength = ns.db.fightLength or 180
   db.role = B.IsTank() and "tank" or "auto"
   db.magicShare = B.MagicShare()
+  db.magicSchools = B.MagicSchools()
+  db.bossSwing = B.BossSwing()
   db.mix = B.Mix()   -- (the engine picks the best option by the same mix the verdict shows)
 end
 function B.Sync()

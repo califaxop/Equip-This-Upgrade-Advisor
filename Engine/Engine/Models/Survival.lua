@@ -67,14 +67,21 @@ function S.EHP(state, ctx)
   local K, assumedK = S.ArmorK(ctx, a, ctx.baselineArmor)
   local dr = (state.armor or 0) / ((state.armor or 0) + K)
   dr = math.min(dr, 0.75)
-  local raw = ctx.swingRaw or (2 * a)          -- (an enemy's raw swing: about 2 x its level while leveling, assumed)
+  -- an enemy's raw swing: at the level cap the raid's boss (Equip This!'s raid choice, 5.4.0); while
+  -- leveling about 2 x its level (normal mobs: close to the CMaNGOS Classic database's median)
+  local raw = ctx.swingRaw or (2 * a)
   local after = raw * (1 - dr)
   local blocked = math.max(0, after - (state.blockValue or 0)) / after
   local melee = ((hit + crit * 2 + crush * 1.5 + block * blocked) / 100) * (1 - dr)
+  -- the magic's schools: the raid's (ctx.magicSchools: { RES_FIRE = part, ... }), else split evenly
   local spell = 0
-  for _, k in ipairs(S.SCHOOLS) do
-    local r = state.res and state.res[k] or 0
-    spell = spell + (1 - math.min(0.75, 0.75 * math.max(0, r) / (5 * a))) / #S.SCHOOLS
+  local function cut(k) local r = state.res and state.res[k] or 0; return 1 - math.min(0.75, 0.75 * math.max(0, r) / (5 * a)) end
+  if type(ctx.magicSchools) == "table" and next(ctx.magicSchools) then
+    local sum = 0
+    for k, part in pairs(ctx.magicSchools) do spell = spell + part * cut(k); sum = sum + part end
+    if sum > 0 then spell = spell / sum end
+  else
+    for _, k in ipairs(S.SCHOOLS) do spell = spell + cut(k) / #S.SCHOOLS end
   end
   local m = ctx.magicShare or S.MAGIC_SHARE
   local taken = (1 - m) * melee + m * spell

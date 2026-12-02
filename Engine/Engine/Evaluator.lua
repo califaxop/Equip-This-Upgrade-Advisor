@@ -57,6 +57,7 @@ function Ev.PvPContext(ctx)
   for k, v in pairs(ctx) do p[k] = v end
   p.pvp, p.offset, p.magicShare, p.glancing, p.glancingBySkill = true, 0, Ev.PVP_MAGIC_SHARE, nil, nil
   p.swingRaw = ctx.state.swing
+  p.magicSchools = nil   -- (a player's spells: any school)
   p.pvpCtx = nil
   ctx.pvpCtx = p
   return p
@@ -427,6 +428,7 @@ function Ev.Context(profile, settings)
     armorEffect = calc.armorEffect,
     glancingBySkill = calc.glancingBySkill and next(calc.glancingBySkill) and calc.glancingBySkill or nil,
     baselineArmor = state.armor, magicShare = settings and settings.magicShare,
+    magicSchools = settings and settings.magicSchools, swingRaw = settings and tonumber(settings.bossSwing),
     canDualWield = settings and settings.canDualWield,
     mix = settings and tonumber(settings.mix) or 0,   -- (the build's damage / survival slider: Ev.Score)
     resSick = Ev.ResSick(profile),

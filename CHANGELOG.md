@@ -1,5 +1,18 @@
 # Changelog
 
+## 5.4.0
+
+- Block value counts at the level cap. Survivability weighed a block against an enemy's raw swing
+  of 2 x its level (about 126 from a level 63 boss), which any block absorbed whole, so more block
+  value was worth nothing. It now uses the median raw swing of the raid's bosses (Raid at 60:
+  Molten Core 2656, Blackwing Lair 4150, Ahn'Qiraj 3560, Naxxramas 6640, before your armor),
+  inferred from the public CMaNGOS Classic database since Forever's own isn't public. Leveling
+  keeps 2 x level (normal mobs: close to that database's median).
+- Resistances follow the raid you pick: its magic is weighed by school, measured on Warcraft Logs
+  (4.3.0's mixes), so Fire resistance counts in Molten Core and Blackwing Lair, Nature in
+  Ahn'Qiraj. Raid at 60 has a new "Not picked yet" (the default): Naxxramas' numbers, with every
+  resistance counted the same. Picking Naxxramas is now kept as a choice.
+
 ## 5.3.6
 
 - We've added a Changelogs tab to the settings window (the note icon at the end of the icon row): the latest changes to each of our addons you have installed.

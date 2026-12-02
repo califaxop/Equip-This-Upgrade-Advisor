@@ -19,7 +19,9 @@ DB.DEFAULTS = {
   shared = {},       -- the opt-in records (at most 200)
   -- (also kept: lastSession, the damage meter session recorded last, so it is never recorded twice)
   tree = "auto",     -- the spec to evaluate for: "auto" (your talents) or a tree name
-  magicShare = nil,  -- share of incoming damage that's magic (Equip This!'s raid choice at 60); nil: the model's   -- [model part] = true: a measurement (/eqn measure) agreed with the model
+  magicShare = nil,  -- share of incoming damage that's magic (Equip This!'s raid choice at 60); nil: the model's
+  magicSchools = nil, -- { RES_FIRE = part, ... } of that magic (the raid picked); nil: split evenly
+  bossSwing = nil,   -- a boss's raw melee swing at the level cap (the raid's); nil: the model's   -- [model part] = true: a measurement (/eqn measure) agreed with the model
   measurements = {},
   rotation = {},    -- ["CLASS:Tree"] = how often you use each ability and spell, learned by /eqn measure  -- the last /eqn measure results (model vs the game's damage meter)   -- ["Name-Realm"] = { taken = time, profile = CharacterProfile }
 }
