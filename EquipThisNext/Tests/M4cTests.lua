@@ -33,8 +33,8 @@ T.Test("M4c: threat modifiers from Forever's tables: stances and forms by their 
   T.Near(TM.Multiplier(TM.Sources(p), "Physical"), 2.15, 1e-9, "Bear Form (Passive2) +115%")
   p.buffs.helpful = { { name = "Righteous Fury", spellId = 25780 } }
   local rf = TM.Sources(p)
-  T.Near(TM.Multiplier(rf, "Holy"), 1.9 * 1.33, 1e-9, "+90% Holy and +33% all, multiplied")
-  T.Near(TM.Multiplier(rf, "Physical"), 1.33, 1e-9)
+  T.Near(TM.Multiplier(rf, "Holy"), 1.9 * 1.8, 1e-9, "+90% Holy and +80% all (1.60.1.71346), multiplied")
+  T.Near(TM.Multiplier(rf, "Physical"), 1.8, 1e-9)
   p.buffs.helpful = {}
   p.identity.class = "ROGUE"
   T.Near(TM.Multiplier(TM.Sources(p), "Physical"), 0.71, 1e-9, "Rogue Passive -29%")
@@ -51,7 +51,7 @@ T.Test("M4c: a tank gets threat per second (its own number, not part of EHP); th
   T.Near(ctx.base.tps, want, 1e-9)
   local tal = 1
   for _, x in ipairs(ctx.threat) do if x.source == "talent" then tal = tal * (1 + x.pct / 100) end end
-  T.Near(ctx.base.tps, ctx.base.dps * 1.33 * tal, 1e-6, "all physical here: x1.33 and the talent's")
+  T.Near(ctx.base.tps, ctx.base.dps * 1.8 * tal, 1e-6, "all physical here: x1.8 and the talent's")
   T.Eq(Ev.Context(p, { targetOffset = 0, role = "notank" }).tank, false, "setting")
   p.buffs.helpful = {}
   T.Eq(Ev.Context(p, { targetOffset = 0, role = "tank" }).tank, true, "setting")

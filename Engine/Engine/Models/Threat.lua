@@ -3,7 +3,7 @@
 --
 -- Threat = damage x the threat modifiers on you for that damage's school. The modifiers are the
 -- game's own (Data/Generated.lua `threat`: Forever's "mod threat" auras): stances and forms through
--- their passives (Defensive Stance Passive +80%, Bear Form +115%), Righteous Fury (+90% Holy, +33%
+-- their passives (Defensive Stance Passive +80%, Bear Form +115%), Righteous Fury (+90% Holy, +80%
 -- all), class passives (Rogue -29%), talents (Defiance...). Several multiply together (assumed).
 -- Not counted: abilities' own extra threat (Sunder Armor, Heroic Strike, Rockbiter...: the server
 -- keeps those, not the client's tables), threat from healing, taunts.
