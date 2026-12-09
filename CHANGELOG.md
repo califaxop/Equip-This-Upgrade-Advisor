@@ -1,6 +1,6 @@
 # Changelog
 
-## 5.4.1
+## 5.4.2
 
 - Data refreshed from the game's tables (build 1.60.1.71346, was 71091): Seal of Fury and
   Judgement of Fury deal less (coefficient 0.1 -> 0.082 and 0.429 -> 0.352, lower base), Holy
