@@ -12,6 +12,10 @@ local Suite = {}
 ns.Suite = Suite
 
 local SIZE, GAP = 34, 6 -- the icon tabs
+-- the tagline stops this far in from the window's right: clear of the settings window's search box
+-- (260 wide, 18 in from the right) with a gap. Too long for one line, it takes the small font on up to
+-- two lines (with many addons installed, the tabs leave it less room).
+local RIGHT_ROOM = 290
 
 -- Each addon's latest changes (its Changes.lua): REG.changes[key] = { { version, { line, ... } }, ... },
 -- newest first. Shown in the Changelogs window, the last tab: the latest 2 versions of each.
@@ -41,6 +45,8 @@ end
 function Suite.Tabs(w, key, x, y)
   local tabs = {}
   local tagline = w:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  tagline:SetJustifyH("LEFT"); tagline:SetWordWrap(true)
+  if tagline.SetMaxLines then tagline:SetMaxLines(2) end
   local function Tab(i)
     local b = CreateFrame("Button", nil, w)
     b:SetSize(SIZE, SIZE); b:SetPoint("TOPLEFT", x + (i - 1) * (SIZE + GAP), y)
@@ -90,8 +96,14 @@ function Suite.Tabs(w, key, x, y)
       if on then tagline:SetText(e.tagline) end
     end
     for i = #list + 1, #tabs do tabs[i]:Hide() end
+    local left = x + #list * (SIZE + GAP) + 6
     tagline:ClearAllPoints()
-    tagline:SetPoint("LEFT", w, "TOPLEFT", x + #list * (SIZE + GAP) + 6, y - SIZE / 2)
+    tagline:SetPoint("LEFT", w, "TOPLEFT", left, y - SIZE / 2)
+    tagline:SetPoint("RIGHT", w, "TOPRIGHT", -RIGHT_ROOM, y - SIZE / 2)
+    tagline:SetFontObject(GameFontHighlight)
+    local room = (w:GetWidth() or 0) - RIGHT_ROOM - left
+    local need = tagline.GetUnboundedStringWidth and tagline:GetUnboundedStringWidth() or tagline:GetStringWidth()
+    if room > 0 and need and need > room then tagline:SetFontObject(GameFontHighlightSmall) end
   end
   w:HookScript("OnShow", refresh)
   refresh()
