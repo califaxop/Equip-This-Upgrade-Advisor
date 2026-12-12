@@ -33,7 +33,7 @@ function W.Text()
   local learn = not (Eng and Eng.db) or Eng.db.learn ~= false
   local out = { "Equip This! shows on item tooltips whether gear is an upgrade for you: your damage (healing, or threat as a tank) and your survivability, worked out from your own character." }
   if learn then
-    out[#out + 1] = string.format("It learns how you play: after each fight against a single enemy it reads the game's damage meter, and after %d such fights comparisons follow your own rotation. %s It stays on your computer (/eqt > Fight Logs).",
+    out[#out + 1] = string.format("It learns how you play: after each fight against a single enemy it reads Blizzard's damage meter, and after %d such fights comparisons follow your own rotation. %s It stays on your computer (/eqt > Fight Logs).",
       need, StartText(ctx))
   else
     out[#out + 1] = "Learning from your fights is off (/eqt > Fight Logs): turn it on for comparisons that follow your own rotation. " .. StartText(ctx, true)

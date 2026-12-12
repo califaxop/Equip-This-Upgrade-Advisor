@@ -41,7 +41,7 @@ end
 
 -- PvP (milestone 4c): its own assumptions, never PvE's.
 --   target: a player of your level, armored like you (your armor's reduction vs your level, from
---   the game's calculator); no glancing blows; its dodge 5%, parry not counted; spells: 4% miss
+--   Blizzard's calculator); no glancing blows; its dodge 5%, parry not counted; spells: 4% miss
 --   (same level), no resistances (assumed).
 --   sustained: DPS with your learned rotation vs that target
 --   burst: damage in the first Ev.BURST seconds: abilities with a cooldown used at once (and again
@@ -227,7 +227,7 @@ function Ev.RotationFromLogs(ctx, logs)
   return out
 end
 
--- which of your spells (by the game's name) a model part is: the damage meter calls auto attacks
+-- which of your spells (by Blizzard's name) a model part is: the damage meter calls auto attacks
 -- "Attack" (spell 6603, seen in game 0.4.1); a part named "Windfury 2" is any "Windfury..." spell
 Ev.PART_NAMES = { ["auto attack"] = { "^attack$", "auto attack", "^melee$" }, ["off-hand"] = { "off%-hand", "offhand" },
   ["auto shot"] = { "^auto shot$" } }
@@ -237,7 +237,7 @@ function Ev.PartMatches(partName, spellName)
   return false
 end
 
--- A measurement record from damage and healing by spell name (the game's damage meter), for
+-- A measurement record from damage and healing by spell name (Blizzard's damage meter), for
 -- LearnRotation: amounts matched to the model's parts, the rest kept by name
 function Ev.RecordFrom(ctx, byName, healByName, duration, fights)
   local rec = { duration = duration, fights = fights, level = ctx.state.level, key = Ev.RotationKey(ctx.profile),
@@ -487,7 +487,7 @@ function Ev.Context(profile, settings)
     if pct then
       state.armorForm, state.itemArmorPct = name, pct
       state.armorPerDefense, state.armorPerDefenseAbove = ns.StatEngine.ThickHide(profile)
-      -- (ctx.baselineArmor stays the sheet's: the game's armor effectiveness was measured at it)
+      -- (ctx.baselineArmor stays the sheet's: Blizzard's armor effectiveness was measured at it)
       state.armor = state.armor + (gear.ARMOR or 0) * pct / 100 + ns.StatEngine.ArmorFromDefense(state, state.defense)
     end
   end
@@ -598,7 +598,7 @@ function Ev.Assumptions(ctx)
   end
   if ctx.melee and ctx.state and ctx.state.oh then add("off-hand hits do half damage; talents that raise it aren't counted") end
   if ctx.tank then
-    add("you face your target, so it parries too: its dodge and parry are the game's paper doll tables (read in game), less your expertise")
+    add("you face your target, so it parries too: its dodge and parry are Blizzard's paper doll tables (read in game), less your expertise")
     add("abilities' own threat (Sunder Armor, Heroic Strike...) and threat from healing aren't counted")
   end
   if next(rot.physical or {}) then add("abilities scale with a normalized weapon speed (1H 2.4, 2H 3.3, dagger 1.7, ranged 2.8: inferred)") end
@@ -953,7 +953,7 @@ function Ev.Compare(ctx, candidate)
   if b and b.assumedRates and #b.assumedRates > 0 then reasons[#reasons + 1] = "proc rate assumed (once a minute): " .. table.concat(b.assumedRates, ", ") end
   if b and b.notes then for _, n in ipairs(b.notes) do if n:find("assumed") or n:find("isn't modelled") then reasons[#reasons + 1] = n end end end
   local tab = b and b.perf and b.perf.dpsInfo and b.perf.dpsInfo.table
-  if tab and tab.assumedGlancing then reasons[#reasons + 1] = "glancing blows assumed (Classic: the game's numbers weren't readable)" end
+  if tab and tab.assumedGlancing then reasons[#reasons + 1] = "glancing blows assumed (Classic: Blizzard's numbers weren't readable)" end
   res.reasons = reasons
   res.assumptions = Ev.Assumptions(ctx)
   local serious = relevant(candidate.effects) > 0 or (b and relevant(b.lost) > 0) or (b and b.setUnknown and #b.setUnknown > 0)

@@ -1,4 +1,4 @@
--- Settings window (/eqt), in the game's own Settings design (Settings.lua).
+-- Settings window (/eqt), in Blizzard's own Settings design (Settings.lua).
 local _, ns = ...
 local UI = ns.UI
 local window
@@ -183,7 +183,7 @@ end
 
 local function PageFights(_, R)
   R:Section("Learning how you fight")
-  R:Check("Learn from my fights", E("learn"), Changed, "From the game's damage meter, after each fight: how often you use each ability and spell decides what's worth most to you. After each fight Equip This! works out how often you used each, with your character as it was in that fight, and learns from them every few fights. Fights against more than one enemy, and ones you were hardly auto-attacking in, are left out; a respec starts over. It stays on your computer.")
+  R:Check("Learn from my fights", E("learn"), Changed, "From Blizzard's damage meter, after each fight: how often you use each ability and spell decides what's worth most to you. After each fight Equip This! works out how often you used each, with your character as it was in that fight, and learns from them every few fights. Fights against more than one enemy, and ones you were hardly auto-attacking in, are left out; a respec starts over. It stays on your computer.")
   local progress = R:Note("")
   R:Track({ Refresh = function() progress:SetText(B.LearningText() or "Your rotation is learned: comparisons follow it.") end })
   R:Button("Retrain", "Retrain", 96, function() B.Retrain(true) end,

@@ -1,8 +1,12 @@
 # Changelog
 
+## 5.4.3
+
+- We've called Blizzard's damage meter, tables and character sheet Blizzard's in the settings and chat, rather than "the game's".
+
 ## 5.4.2
 
-- Data refreshed from the game's tables (build 1.60.1.71346, was 71091): Seal of Fury and
+- Data refreshed from Blizzard's tables (build 1.60.1.71346, was 71091): Seal of Fury and
   Judgement of Fury deal less (coefficient 0.1 -> 0.082 and 0.429 -> 0.352, lower base), Holy
   Shock heals more (+20% base) and Righteous Fury's threat on every school is +80% (was +33%).
 
@@ -21,7 +25,7 @@
   with your weapon. Block value then raises a warrior's damage and threat too. It counts once Equip
   This! has learned your rotation from your fights (Learn from my fights): the default Protection
   rotation, from Classic logs, has no Shield Slam.
-- Expertise counts. It was read from your character sheet but never used. As in the game's own
+- Expertise counts. It was read from your character sheet but never used. As in Blizzard's own
   GetEnemyDodgeChance / GetEnemyParryChance, expertise (a %) takes off the target's dodge, and what's
   over the dodge comes off its parry. Tanks face their target, so their attacks can be parried (the
   client's own tables, read in game: 6.5% dodge and 3% parry against a boss in Forever's paper doll
@@ -36,7 +40,7 @@
 - Parry on gear no longer counts for characters with no parry (druids, shamans without it).
 - The melee hit cap stays at 9% against a boss three levels up: that's Forever's own paper doll
   (meleeMissChances 5.0 / 5.2 / 5.4 / 9.0), which some guides give as 8%.
-- `/eqn model` shows the target's dodge and parry from the game's tables, your expertise, whether
+- `/eqn model` shows the target's dodge and parry from Blizzard's tables, your expertise, whether
   you face the target, and your form's armor bonus and Thick Hide.
 - Resistances follow the raid you pick: its magic is weighed by school, measured on Warcraft Logs
   (4.3.0's mixes), so Fire resistance counts in Molten Core and Blackwing Lair, Nature in
@@ -95,7 +99,7 @@ Earlier versions: README.md, "Recent changes". The engine's development notes: E
 
 - Fixed: Defense was counted twice. Each point from gear added its dodge, parry and block twice, and
   the defense already on your character sheet was added again. Tanks' survival was overrated, and
-  Defense gear looked better than it is. It's now applied once, by the game's own rules (EquipThisNext/MODEL_ASSUMPTIONS.md).
+  Defense gear looked better than it is. It's now applied once, by Blizzard's own rules (EquipThisNext/MODEL_ASSUMPTIONS.md).
 - Fixed: a character who can't parry (or dodge) could get a little parry from Defense.
 - Fixed: "+N Defense" raised dodge only; it now counts like Defense Rating.
 - Fixed: if Defense couldn't be read, it counted as 0, as if every hit were a crit. It's now
@@ -118,7 +122,7 @@ Phase 2: model accuracy
 - Shift on a tooltip lists what the model assumes for your character ("Assumed: ..."), e.g. a
   tank's parry and ability threat, or a healer's overhealing. `/eqn model` shows it too.
 - Every formula is classified by source and confidence (EquipThisNext/MODEL_ASSUMPTIONS.md).
-- Fixed: "Increased Defense +N" counted twice (it's also in the game's stat table as Defense Rating).
+- Fixed: "Increased Defense +N" counted twice (it's also in Blizzard's stat table as Defense Rating).
 - Fixed: after a /reload or login, "I tank" and your damage / survival mix weren't used by the
   numbers (only by the label) until you changed a setting.
 - Fixed: a stat's internal name ("DEFENSE_SKILL") on the tooltip; every stat has a readable name.

@@ -326,7 +326,7 @@ function Diag.Abilities()
   f("item effects counted: %s", #fx > 0 and table.concat(fx, "; ") or "none")
 end
 
--- Milestone 4: the model against the game's own damage meter, for your last fight. Compared as
+-- Milestone 4: the model against Blizzard's own damage meter, for your last fight. Compared as
 -- shares of the damage the model covers (so downtime and spells it doesn't model don't skew it).
 -- (Forever's damage meter calls auto attacks "Attack", spell 6603: seen in game 0.4.1)
 local MATCH = { ["auto attack"] = { "^attack$", "auto attack", "^melee$" }, ["off-hand"] = { "off%-hand", "offhand" } }
@@ -380,11 +380,11 @@ end
 function Diag.Measure(arg)
   local Meter = ns.MeterAPI
   local ok, why = Meter.Available()
-  if not ok then return P("the game's damage meter isn't available: " .. tostring(why)) end
+  if not ok then return P("Blizzard's damage meter isn't available: " .. tostring(why)) end
   if ns.Compat.InCombat() then return P("after the fight: the damage meter is hidden in combat") end
   if arg == "reset" then
     Meter.Reset()
-    return P("damage meter cleared (the game's own meter too). Fight 15-20 mobs as you normally do, then /eqn measure.")
+    return P("damage meter cleared (Blizzard's own meter too). Fight 15-20 mobs as you normally do, then /eqn measure.")
   end
   local sessions = Meter.Sessions()
   if #sessions == 0 then return P("no finished fight yet: fight 15-20 mobs as you normally do (/eqn measure reset first), then /eqn measure") end
@@ -592,7 +592,7 @@ local HELP = {
   "/eqn spells [text] - spells known (with text: list the matches)",
   "/eqn api [all] - which game functions exist and how calls went",
   "/eqn model - current DPS and EHP with the attack table and talents used",
-  "/eqn sheet - your gear vs the character sheet (buffs), and the game's conversions",
+  "/eqn sheet - your gear vs the character sheet (buffs), and Blizzard's conversions",
   "/eqn defense - your defense, and miss, dodge, parry, block, crit and crushing against each attacker level",
   "/eqn weights - what 10 points of each stat change, right now",
   "/eqn compare <item link or ID> - full comparison: each slot, each stat's part, effects not counted",
@@ -600,11 +600,11 @@ local HELP = {
   "/eqn abilities - your abilities, imbue and item effects as the model counts them",
   "/eqn pvp - PvP numbers on tooltips on/off (burst, sustained, survival vs players)",
   "/eqn fight <seconds> - how long a fight lasts, for mana (default 180)",
-  "/eqn learn - learning how you fight after each fight (the game's damage meter) on/off",
+  "/eqn learn - learning how you fight after each fight (Blizzard's damage meter) on/off",
   "/eqn share - opt in: keep anonymous fight records to send the author (/eqn report) on/off",
   "/eqn bench - how long comparisons take, and the addon's memory",
   "/eqn role auto|tank|notank - tank: threat on tooltips (auto: Protection, or a threat stance/form/aura)",
-  "/eqn measure [last|reset] - the model's DPS parts vs the game's damage meter (all fights since reset, or the last)",
+  "/eqn measure [last|reset] - the model's DPS parts vs Blizzard's damage meter (all fights since reset, or the last)",
   "/eqn tooltip - comparison on item tooltips on/off",
   "/eqn scan - read everything again now",
   "/eqn dump - save everything to the SavedVariables file (for bug reports and tests); /eqn dump clear removes the saved snapshots",
@@ -628,7 +628,7 @@ function Diag.Defense()
     P(string.format("  vs level %d: miss %.2f, dodge %.2f, parry %.2f, block %.2f, crit %.2f, crushing %.2f", s.level + off,
       t.miss, t.dodge, t.parry, t.block, t.crit, t.crush))
   end
-  P("To check: the game's Defense tooltip (character sheet) lists miss, crit and crushing per attacker level: they should match. "
+  P("To check: Blizzard's Defense tooltip (character sheet) lists miss, crit and crushing per attacker level: they should match. "
     .. "Then note your sheet's Dodge, put on an item with Defense but no Agility or dodge, /eqn scan, /eqn defense: "
     .. "dodge on the sheet should change by 0.04% per Defense point (if it doesn't, tell the author: the model assumes it does).")
 end
