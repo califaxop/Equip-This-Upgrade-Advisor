@@ -334,8 +334,8 @@ T.Test("5.5.0: seven sections; each page is made once and kept", function()
   end
   T.Eq(MB.current, "method", "reopens on the section you left")
   -- every section's parts start with the first open (Methodology: the sources and its first part;
-  -- DPS: the total and the abilities; Healing and Survivability: all three)
-  local OPEN = { method = 2, dps = 2, healing = 3, survival = 3 }
+  -- DPS: the total and the abilities; Healing and Survivability: all three; Stat Weights: both)
+  local OPEN = { method = 2, dps = 2, healing = 3, survival = 3, weights = 2 }
   for _, s in ipairs(MB.SECTIONS) do
     local p = MB.pages[s.key]
     T.Ok(#p.parts >= 2, s.key .. " has parts")
@@ -711,7 +711,8 @@ T.Test("5.5.0 M4: Survivability: effective health, the attack table, defenses an
   local n = made
   page.impacts.rows[1]:Click()
   local why = plain(page.impacts.rows[1].detail:GetText())
-  T.Ok(why:find("Health: ") and why:find("a point of Stamina") and why:find("Effective health = health / that share"), why)
+  T.Ok(why:find("Health: ") and why:find("a point of Stamina") and why:find("You still take") and not why:find("character sheet"), why)
+  T.Ok(not why:find("(%d+%.%d%%) %-> %1"), "no unchanged 'x -> x'")
   for line in why:gmatch("[^\n]+") do OUT("      " .. line) end
   page.impacts.rows[2]:Click()
   local why2 = plain(page.impacts.rows[2].detail:GetText())
@@ -725,6 +726,72 @@ T.Test("5.5.0 M4: Survivability: effective health, the attack table, defenses an
   T.Eq(page.impacts.visible, false, "no stat lines without a character"); T.Ok(page.status.visible ~= false)
   E.profile = saved; MB.Refresh()
   T.Ok(page.impacts.visible ~= false, "back")
+  T.Eq(E.errors.count, 0, "no engine errors")
+end)
+
+T.Test("5.5.0 M5: Stat Weights: the inspector's weights, a step to choose, a line opens on what a stat becomes", function()
+  local ns = loadEQT()
+  local MB, MI, E = ns.ModelBreakdown, ns.Engine.ModelInspector, ns.Engine
+  OpenPanel(); ClickTab(MB.tab)
+  MB.Select("weights")
+  local page = MB.pages.weights
+  T.Eq(MB.weightStep, 10, "+10 at first")
+  T.Eq(page.steps.selected, 10)
+  local w = MI.GetWeights(10)
+  T.Ok(w, "weights")
+  local rows = page.table.data
+  T.Eq(#rows, #w.rows, "a line a stat")
+  local cols = { "dps", "hps", "tps", "ehp" }
+  for i, r in ipairs(w.rows) do
+    T.Eq(rows[i].key, r.key)
+    for j, m in ipairs(cols) do T.Eq(rows[i][j + 1], MB.WeightCell(r.metrics[m], m), r.key .. " " .. m) end
+    local x = r.metrics[w.main]
+    if r.unknown then T.Eq(plain(rows[i][2]), "?", "unknown: ?, never 0") end
+    OUT(string.format("    %-16s | %s | %s | %s | %s", plain(rows[i][1]), plain(rows[i][2]):gsub("\n", " "), plain(rows[i][3]),
+      plain(rows[i][4]):gsub("\n", " "), plain(rows[i][5]):gsub("\n", " ")))
+  end
+  T.Ok(plain(page.head.fs:GetText()):find("+10", 1, true), "the step said")
+  -- a cell: the change and its %
+  local c = MB.WeightCell({ state = "ok", diff = 3.26, pct = 1.234 }, "dps")
+  T.Eq(plain(c), "+3.3\n+1.23%")
+  T.Eq(plain(MB.WeightCell({ state = "ok", diff = 12.4, pct = 0.5 }, "ehp")), "+12\n+0.50%")
+  T.Eq(plain(MB.WeightCell({ state = "na" }, "hps")), "-"); T.Eq(plain(MB.WeightCell({ state = "unknown" }, "dps")), "?")
+  T.Eq(plain(MB.WeightCell({ state = "ok", diff = 0, pct = 0 }, "dps")), "0")
+  -- a click: what it becomes and the numbers before and after; no frames made
+  local n = made
+  local sta
+  for i, r in ipairs(w.rows) do if r.key == "STA" then sta = i end end
+  page.table.rows[sta]:Click()
+  local why = plain(page.table.rows[sta].detail:GetText())
+  T.Ok(why:find("+10 Stamina becomes:", 1, true) and why:find("health ") and why:find("Effective health: ") and why:find("Damage per second: [%d.,]+ %(no change%)"), why)
+  for line in why:gmatch("[^\n]+") do OUT("      " .. line) end
+  T.Eq(made, n, "no frames made")
+  -- how your stats connect
+  local con = plain(page.connect.fs:GetText())
+  T.Ok(con:find("1 Stamina", 1, true) and con:find("health"), con)
+  for line in con:gmatch("[^\n]+") do OUT("    " .. line) end
+  -- another step: +1, then a number of your own
+  page.steps.buttons[1]:Click()
+  T.Eq(MB.weightStep, 1); T.Eq(page.steps.selected, 1)
+  T.Eq(page.table.data[1].key, MI.GetWeights(1).rows[1].key)
+  T.Ok(plain(page.head.fs:GetText()):find("+1 ", 1, true))
+  local box = page.steps.box
+  T.Ok(box, "a box for a number")
+  box:SetText("37"); box:GetScript("OnEnterPressed")(box)
+  T.Eq(MB.weightStep, 37, "your own number")
+  T.Ok(plain(page.head.fs:GetText()):find("+37", 1, true))
+  box:SetText("0"); box:GetScript("OnEnterPressed")(box)
+  T.Eq(MB.weightStep, 37, "0: not taken")
+  box:SetText("5000"); box:GetScript("OnEnterPressed")(box)
+  T.Eq(MB.weightStep, 37, "too many: not taken")
+  page.steps.buttons[3]:Click(); T.Eq(MB.weightStep, 10)
+  -- no character read: nothing made up
+  local saved = E.profile
+  E.profile, E.evalContext = nil, nil
+  MB.Refresh()
+  T.Eq(#page.table.data, 0, "no lines without a character"); T.Ok(page.status.visible ~= false)
+  E.profile = saved; MB.Refresh()
+  T.Ok(#page.table.data > 0, "back")
   T.Eq(E.errors.count, 0, "no engine errors")
 end)
 

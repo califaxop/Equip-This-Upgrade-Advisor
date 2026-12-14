@@ -235,6 +235,11 @@ function SE.Apply(state, delta, talents, weapons)
   end
   local s = {}
   for k, x in pairs(state) do s[k] = x end
+  -- (its own list of unknown rating conversions: adding to it mustn't add to yours, 5.5.0)
+  if state.missingRating then
+    s.missingRating = {}
+    for k, x in pairs(state.missingRating) do s.missingRating[k] = x end
+  end
   s.res = {}
   for k, x in pairs(state.res or {}) do s.res[k] = x + (d[k] or 0) end
   local g = function(k) return d[k] or 0 end

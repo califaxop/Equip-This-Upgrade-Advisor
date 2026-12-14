@@ -382,6 +382,116 @@ T.Test("MB M4: at the level cap with a raid chosen: the raid's magic share and s
   T.Near(nat.diff, 0, 1e-9, "nature resistance: worth nothing against this raid")
 end)
 
+T.Test("MB M5: stat weights are Performance on StatEngine.Apply's copy; changing nothing (level 42 Shaman)", function()
+  local ctx = Ev.Context(fixture(), { targetOffset = 3 })
+  local before = { Dump(ctx), Dump(ctx.profile), Dump(ns.db) }
+  local w = MI.Weights(ctx, 10)
+  T.Eq(Dump(ctx), before[1], "context unchanged"); T.Eq(Dump(ctx.profile), before[2], "profile unchanged")
+  T.Eq(Dump(ns.db), before[3], "saved data unchanged")
+  T.Eq(w.step, 10); T.Eq(w.main, Ev.MainMetric(ctx)); T.Eq(#w.rows, #Ev.WEIGHT_STATS, "a row a stat")
+  local old = Ev.Weights(ctx, 10)
+  local known, unknown = 0, 0
+  for _, r in ipairs(w.rows) do
+    local s2 = ns.StatEngine.Apply(ctx.state, { [r.key] = 10 }, ctx.talents)
+    local p = Ev.Performance(s2, ctx)
+    local missing
+    for _, cr in ipairs(ns.StatDefs.RATINGS[r.key] or {}) do if not ctx.state.rating[cr] then missing = true end end
+    T.Eq(r.unknown ~= nil, missing == true, r.key .. ": unknown exactly when a rating conversion wasn't read")
+    for _, m in ipairs({ "dps", "hps", "tps", "ehp" }) do
+      local x = r.metrics[m]
+      if r.unknown then T.Eq(x.state, "unknown", r.key .. " " .. m .. ": unknown, never 0")
+      elseif type(ctx.base[m]) ~= "number" then T.Eq(x.state, "na", r.key .. " " .. m)
+      else
+        T.Eq(x.state, "ok", r.key .. " " .. m)
+        T.Eq(x.before, ctx.base[m]); T.Near(x.after, p[m], 1e-9, r.key .. " " .. m .. " = Performance after Apply")
+        T.Near(x.diff, p[m] - ctx.base[m], 1e-9); T.Near(x.perPoint, x.diff / 10, 1e-12, "a point")
+        if ctx.base[m] ~= 0 then T.Near(x.pct, x.diff / ctx.base[m] * 100, 1e-9) end
+        -- the same as the weights the verdicts use (Evaluator.Weights: % a point)
+        if old[r.key][m] then T.Near(x.pct / 10, old[r.key][m], 1e-9, r.key .. " " .. m .. " = Evaluator.Weights") end
+      end
+    end
+    if r.unknown then unknown = unknown + 1 else known = known + 1 end
+  end
+  T.Ok(known > 5 and unknown > 0, string.format("known %d, unknown %d (hit rating isn't read on the fixture)", known, unknown))
+  -- sorted by the main number's %, largest first; not-known last
+  local main, last = w.main, math.huge
+  for _, r in ipairs(w.rows) do
+    local x = r.metrics[main]
+    local v = x.state == "ok" and (x.pct or 0) or -math.huge
+    T.Ok(v <= last, "sorted: " .. r.key); last = v
+  end
+  -- what a stat turns into: Stamina into health, by the character's health a point
+  local by = {}
+  for _, r in ipairs(w.rows) do by[r.key] = r end
+  local hp
+  for _, c in ipairs(by.STA.converts) do if c.what == "health" then hp = c end end
+  T.Ok(hp, "Stamina: health")
+  T.Near(hp.after - hp.before, MI.Snapshot(ctx).survival.hpPerSTA * 10, 1e-6, "health a point of Stamina, x10")
+  T.Eq(by.RES_NATURE.metrics.dps.diff, 0, "nature resistance: no damage")
+  T.Ok(by.RES_NATURE.converts[1].what == "nature resistance")
+  -- weights for another step: the same path, scaled (marginal: not exactly x2 for all)
+  local w20 = MI.Weights(ctx, 20)
+  for _, r in ipairs(w20.rows) do
+    local x = r.metrics.dps
+    if x.state == "ok" then T.Near(x.perPoint, x.diff / 20, 1e-12) end
+  end
+  T.Eq(Dump(ctx), before[1], "still unchanged after two steps")
+end)
+
+T.Test("MB M5: how your stats connect: 1 point of each, by Apply alone", function()
+  local ctx = Ev.Context(fixture(), { targetOffset = 3 })
+  local before = Dump(ctx)
+  local cs = MI.Connections(ctx)
+  T.Eq(Dump(ctx), before, "context unchanged")
+  T.Eq(#cs, #MI.CONNECT)
+  local by = {}
+  for _, c in ipairs(cs) do by[c.key] = c end
+  local function get(c, what) for _, x in ipairs(c.converts or {}) do if x.what == what then return x.after - x.before end end end
+  T.Near(get(by.STA, "health"), MI.Snapshot(ctx).survival.hpPerSTA, 1e-9, "1 Stamina = health a point")
+  T.Near(get(by.STR, "attack power") or 0, ctx.state.slope.apPerSTR, 1e-9, "1 Strength = the sheet's AP a point")
+  T.Near(get(by.CRIT_RATING, "melee crit"), ctx.state.rating.CR_CRIT_MELEE, 1e-12, "1 crit rating = Blizzard's % a point")
+  T.Ok(by.HIT_RATING.unknown and not by.HIT_RATING.converts, "hit rating: not read, so not known (not 0)")
+end)
+
+T.Test("MB M5: weights in every class and spec; no errors, no changes", function()
+  local n = 0
+  for class, specs in pairs(FOREVER_SPECS) do
+    for _, spec in ipairs(specs) do
+      local ctx = Ev.Context(MakeClassProfile(ns, class, spec), { targetOffset = 3, maxLevel = 60 })
+      local before = Dump(ctx)
+      local ok, w = pcall(MI.Weights, ctx, 10)
+      T.Ok(ok, class .. " " .. spec .. ": " .. tostring(w))
+      if ok then
+        T.Eq(#w.rows, #Ev.WEIGHT_STATS)
+        for _, r in ipairs(w.rows) do
+          for m, x in pairs(r.metrics) do
+            if x.state == "ok" then T.Ok(x.diff == x.diff and x.after == x.after, class .. " " .. r.key .. " " .. m .. ": a number") end
+          end
+        end
+        n = n + 1
+      end
+      T.Eq(Dump(ctx), before, class .. " " .. spec .. ": unchanged")
+    end
+  end
+  OUT(string.format("    %d specs", n))
+end)
+
+T.Test("MB M5: GetWeights keeps one table per context and step", function()
+  MOCK.Reset()
+  local ns2 = LoadAddon()
+  MOCK.Fire("ADDON_LOADED", "EquipThisNext"); MOCK.Fire("PLAYER_LOGIN"); MOCK.Fire("PLAYER_ENTERING_WORLD"); MOCK.RunTimers()
+  local M = ns2.ModelInspector
+  local a = M.GetWeights(10)
+  T.Ok(a, "weights")
+  local n = M.weightBuilds
+  T.Eq(M.GetWeights(10), a, "the same table"); T.Eq(M.weightBuilds, n, "not worked out again")
+  local b = M.GetWeights(5)
+  T.Ok(b ~= a and b.step == 5); T.Eq(M.weightBuilds, n + 1)
+  ns2.evalContext = nil
+  local c = M.GetWeights(10)
+  T.Ok(c ~= a, "a new context: worked out again"); T.Eq(M.weightBuilds, n + 2)
+end)
+
 T.Test("MB M2: Get keeps one snapshot per evaluation context; a rebuilt context, a new one", function()
   MOCK.Reset()
   local ns2 = LoadAddon()

@@ -259,7 +259,7 @@ local function AbilityRow(ctx, base, p, key, sum)
     r.kind, r.perCast, r.perMin = "auto", c.perHit, c.perMin
     r.source, r.note = SRC.game, "your weapon's speed"
     add(c.kind == "offhand" and "Average off-hand hit (half damage)" or (c.kind == "autoShot" and "Average shot (weapon, ranged attack power, ammo)" or
-      "Average swing (weapon and attack power)"), c.swing, "", SRC.game, "your character sheet" .. (c.kind == "offhand" and "" or ", with gear's procs averaged in"))
+      "Average swing (weapon and attack power)"), c.swing, "", SRC.game, c.kind ~= "offhand" and "with gear's procs averaged in" or nil)
     add(c.kind == "autoShot" and "Weapon speed" or "Weapon speed", c.speed, "s", SRC.game)
     if (c.haste or 0) ~= 0 then add("Attack speed bonus", c.haste, "%", SRC.game) end
     if (c.flurry or 0) > 0 then
@@ -275,7 +275,7 @@ local function AbilityRow(ctx, base, p, key, sum)
     r.kind, r.perCast, r.perMin = "strike", p.perCast, p.perMin
     if c.learned then r.source, r.note = rotSrc, rotNote
     else r.source, r.note = SRC.assumed, string.format("used on cooldown (every %s s)", tostring(p.cooldown)) end
-    add("Average swing", c.swing, "", SRC.game, "your character sheet")
+    add("Average swing", c.swing, "", SRC.game)
     add("Weapon damage", c.weaponPct, "%", SRC.game, "the ability's description")
     if (c.bonusPct or 0) ~= 0 then add("Bonus from your items", c.bonusPct, "%", SRC.game, "item tooltips") end
     TableSteps(add, c.table, ctx, false)
@@ -333,9 +333,9 @@ local function AbilityRow(ctx, base, p, key, sum)
       add(heal and "Heal over time (all ticks)" or "Damage over time (all ticks)", sp.dot.total, "", SRC.game, "Blizzard's spell data")
       add("Its coefficient", sp.dot.coef, "x", SRC.game)
     end
-    add("Your " .. power, b.power, "", SRC.game, "your character sheet")
+    add("Your " .. power, b.power, "", SRC.game)
     if not heal then add("Spell miss", (1 - (b.land or 1)) * 100, "%", SRC.assumed, "Classic's table, less your spell hit") end
-    if sp.direct then add("Spell crit (150% damage)", (b.crit or 0) * 100, "%", SRC.game, "your character sheet") end
+    if sp.direct then add("Spell crit (150% damage)", (b.crit or 0) * 100, "%", SRC.game) end
     add(heal and "Healing a cast" or "Damage a cast", p.perCast, "", SRC.inferred)
     if (sp.cast or 0) > 0 then add("Cast time", sp.cast, "s", SRC.game) end
     if (sp.cooldown or 0) > 0 then add("Cooldown", sp.cooldown, "s", SRC.game) end
@@ -469,6 +469,110 @@ function MI.Survival(ctx, base)
     out.impacts[#out.impacts + 1] = imp
   end
   return out
+end
+
+---------------------------------------------------------------------------
+-- Stat weights (milestone 5): what `step` more of each stat (Evaluator.WEIGHT_STATS) does to the
+-- four numbers, through Evaluator.StatChange (StatEngine.Apply's copy, then Performance: the same
+-- path as Evaluator.Weights and the comparisons). Marginal: each stat alone, on top of your gear.
+---------------------------------------------------------------------------
+-- what a stat turns into: the fields StatEngine.Apply changes, as { what, unit }
+MI.CONVERTS = {
+  { "AP", "attack power", "" }, { "RAP", "ranged attack power", "" }, { "swing", "average swing", "" },
+  { "crit", "melee crit", "%" }, { "rangedCrit", "ranged crit", "%" }, { "spellCrit", "spell crit", "%" },
+  { "hit", "melee hit", "%" }, { "rangedHit", "ranged hit", "%" }, { "spellHit", "spell hit", "%" },
+  { "haste", "attack speed", "%" }, { "expertise", "expertise", "" },
+  { "SP", "spell damage", "" }, { "HEAL", "healing power", "" },
+  { "health", "health", "" }, { "manaMax", "mana", "" }, { "regenCast", "mana a second while casting", "" },
+  { "armor", "armor", "" }, { "defense", "defense", "" }, { "dodge", "dodge", "%" }, { "parry", "parry", "%" },
+  { "block", "block", "%" }, { "blockValue", "block value", "" },
+}
+local METRICS = { "dps", "hps", "tps", "ehp" }
+
+-- the stats a change moved: { { what, before, after, unit } }
+function MI.Converts(before, after)
+  local out = {}
+  for _, c in ipairs(MI.CONVERTS) do
+    local x, y = before[c[1]], after[c[1]]
+    if type(x) == "number" and type(y) == "number" and math.abs(y - x) > 1e-9 then out[#out + 1] = { what = c[2], before = x, after = y, unit = c[3] } end
+  end
+  for _, k in ipairs({ "RES_FIRE", "RES_FROST", "RES_NATURE", "RES_SHADOW", "RES_ARCANE", "RES_HOLY" }) do
+    local x, y = before.res and before.res[k], after.res and after.res[k]
+    if x and y and math.abs(y - x) > 1e-9 then out[#out + 1] = { what = k:sub(5):lower() .. " resistance", before = x, after = y, unit = "" } end
+  end
+  return out
+end
+
+-- Weights(ctx, step): { step, main, rows = { { key, name, metrics = { dps = { state, before, after, diff, pct, perPoint } }, converts, unknown } } }
+function MI.Weights(ctx, step)
+  step = tonumber(step) or 10
+  local base = ctx.base
+  local out = { step = step, main = ns.Evaluator.MainMetric(ctx), rows = {} }
+  local names = ns.StatDefs and ns.StatDefs.NAMES or {}
+  for _, k in ipairs(ns.Evaluator.WEIGHT_STATS) do
+    local row = { key = k, name = names[k] or k, metrics = {} }
+    local s2, p = ns.Evaluator.StatChange(ctx, { [k] = step })
+    -- a rating whose conversion wasn't read: not known (it would read as worth nothing)
+    for _, cr in ipairs(ns.StatDefs.RATINGS and ns.StatDefs.RATINGS[k] or {}) do
+      if not (ctx.state.rating and ctx.state.rating[cr]) then row.unknown = "Blizzard's conversion of it to % wasn't read" end
+    end
+    row.converts = MI.Converts(ctx.state, s2)
+    for _, m in ipairs(METRICS) do
+      local b, a = base[m], p[m]
+      local x = { before = b, after = a }
+      if row.unknown then x.state = "unknown"
+      elseif type(b) ~= "number" or type(a) ~= "number" then x.state = "na"
+      else
+        x.state, x.diff = "ok", a - b
+        x.pct = b ~= 0 and (a - b) / b * 100 or nil
+        x.perPoint = (a - b) / step
+      end
+      row.metrics[m] = x
+    end
+    out.rows[#out.rows + 1] = row
+  end
+  out.connections = MI.Connections(ctx)
+  -- largest effect on the number that decides your verdicts first; no effect last
+  local main = out.main
+  local function key(r) local x = r.metrics[main]; return x and x.state == "ok" and (x.pct or 0) or -math.huge end
+  table.sort(out.rows, function(a, b)
+    local ka, kb = key(a), key(b)
+    if ka ~= kb then return ka > kb end
+    return a.key < b.key
+  end)
+  return out
+end
+
+-- How your stats connect: what 1 point of each becomes (StatEngine.Apply alone; no Performance)
+MI.CONNECT = { "STR", "AGI", "STA", "INT", "SPI", "CRIT_RATING", "HIT_RATING", "HASTE_RATING", "DEFENSE_RATING", "DODGE_RATING" }
+function MI.Connections(ctx)
+  local out = {}
+  local names = ns.StatDefs and ns.StatDefs.NAMES or {}
+  for _, k in ipairs(MI.CONNECT) do
+    local c = { key = k, name = names[k] or k }
+    for _, cr in ipairs(ns.StatDefs.RATINGS and ns.StatDefs.RATINGS[k] or {}) do
+      if not (ctx.state.rating and ctx.state.rating[cr]) then c.unknown = "Blizzard's conversion of it to % wasn't read" end
+    end
+    if not c.unknown then c.converts = MI.Converts(ctx.state, ns.StatEngine.Apply(ctx.state, { [k] = 1 }, ctx.talents)) end
+    out[#out + 1] = c
+  end
+  return out
+end
+
+-- kept per evaluation context and step (a context is rebuilt when anything about you changes)
+function MI.GetWeights(step)
+  local ctx = ns.Context and ns.Context()
+  if not ctx then return nil end
+  step = tonumber(step) or 10
+  local c = MI.weightCache
+  if not (c and c.ctx == ctx) then c = { ctx = ctx, byStep = {} }; MI.weightCache = c end
+  if not c.byStep[step] then
+    local ok, w = pcall(MI.Weights, ctx, step)
+    if not ok then return nil, tostring(w) end
+    c.byStep[step] = w
+    MI.weightBuilds = (MI.weightBuilds or 0) + 1
+  end
+  return c.byStep[step]
 end
 
 ---------------------------------------------------------------------------

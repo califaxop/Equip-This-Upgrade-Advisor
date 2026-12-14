@@ -66,6 +66,7 @@ BY_KEY.overview.build = function(page) MB.BuildOverview(page) end
 BY_KEY.dps.build = function(page) MB.BuildDPS(page) end
 BY_KEY.healing.build = function(page) MB.BuildHealing(page) end
 BY_KEY.survival.build = function(page) MB.BuildSurvival(page) end
+BY_KEY.weights.build = function(page) MB.BuildWeights(page) end
 
 -- Where a number comes from (Methodology, and a tag next to each number in later builds)
 MB.SOURCES = {
@@ -198,7 +199,7 @@ function B.Table(col, columns, id)
     fs:SetJustifyH(c[3] or "LEFT")
     heads[i] = fs
   end
-  local b = { frame = f, rows = {}, data = {} }
+  local b = { frame = f, rows = {}, data = {}, heads = heads }
   local function Row(i)
     local r = b.rows[i]
     if r then return r end
@@ -268,6 +269,60 @@ function B.Table(col, columns, id)
     for i = #b.data + 1, #b.rows do b.rows[i]:Hide() end
     return y
   end
+  return col.Add(b)
+end
+
+-- a row of choices (labels), one selected, and optionally a box for a number of your own.
+-- onPick(value) is called with the choice's value or the number typed (Enter).
+function B.Choices(col, label, choices, onPick, custom)
+  local f = CreateFrame("Frame", nil, col.frame)
+  local b = { frame = f, buttons = {}, selected = nil }
+  local title = Font(f, "GameFontNormalSmall", label)
+  title:SetPoint("LEFT", 0, 0)
+  local x = math.ceil((title:GetStringWidth() or 60) + 8)
+  for i, c in ipairs(choices) do
+    local btn = CreateFrame("Button", nil, f)
+    btn:SetHeight(20)
+    btn.text = Font(btn, "GameFontHighlightSmall", c.label); btn.text:SetPoint("CENTER")
+    btn:SetWidth(math.ceil((btn.text:GetStringWidth() or 20) + 14))
+    local bg = btn:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.35)
+    local hl = btn:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.12)
+    btn.sel = btn:CreateTexture(nil, "ARTWORK")
+    btn.sel:SetPoint("BOTTOMLEFT", 3, 0); btn.sel:SetPoint("BOTTOMRIGHT", -3, 0); btn.sel:SetHeight(2)
+    btn.sel:SetColorTexture(1, 0.82, 0, 0.9)
+    btn.value = c.value
+    btn:SetPoint("LEFT", f, "LEFT", x, 0)
+    x = x + (btn:GetWidth() or 30) + 4
+    btn:SetScript("OnClick", function() onPick(c.value) end)
+    b.buttons[i] = btn
+  end
+  if custom then
+    local ok, box = pcall(CreateFrame, "EditBox", nil, f, "InputBoxTemplate")
+    if not ok or not box then box = CreateFrame("EditBox", nil, f) end
+    box:SetSize(40, 20); box:SetAutoFocus(false); box:SetNumeric(true); box:SetMaxLetters(4)
+    box:SetPoint("LEFT", f, "LEFT", x + 6, 0)
+    box:SetScript("OnEnterPressed", function(self)
+      local n = tonumber(self:GetText())
+      self:ClearFocus()
+      if n and n >= 1 and n <= 1000 then onPick(math.floor(n)) end
+    end)
+    box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    b.box = box
+    local hint = Font(f, "GameFontDisableSmall", "your own (Enter)")
+    hint:SetPoint("LEFT", box, "RIGHT", 6, 0)
+  end
+  function b.Select(value)
+    b.selected = value
+    local preset = false
+    for _, btn in ipairs(b.buttons) do
+      local on = btn.value == value
+      preset = preset or on
+      btn.sel:SetShown(on)
+      if on then btn.text:SetTextColor(1, 0.82, 0) else btn.text:SetTextColor(1, 1, 1) end
+    end
+    if b.box and not b.box:HasFocus() then b.box:SetText(preset and "" or tostring(value)) end
+  end
+  function b.Layout() return 22 end
   return col.Add(b)
 end
 
@@ -873,7 +928,7 @@ function MB.ImpactText(sv, imp)
   if changed(b.health, a.health, 0.01) then
     local per = imp.key == "STA" and sv.hpPerSTA
     lines[#lines + 1] = string.format("Health: %s -> %s%s", Num(b.health), Num(a.health),
-      per and (DIM .. string.format(" (%.1f a point of Stamina: your character sheet)", per) .. "|r") or "")
+      per and (DIM .. string.format(" (%g a point of Stamina)", math.floor(per * 10 + 0.5) / 10) .. "|r") or "")
   end
   for _, r in ipairs(TABLE_ROWS) do
     local x, y = b.table[r[1]] or 0, a.table[r[1]] or 0
@@ -893,8 +948,14 @@ function MB.ImpactText(sv, imp)
     end
   end
   if #lines == 0 then lines[#lines + 1] = DIM .. "Nothing in the model moves: it's worth nothing here.|r" end
-  lines[#lines + 1] = string.format("You take %s -> %s of all damage. Effective health = health / that share: %s -> %s.",
-    P1(b.taken), P1(a.taken), Num(b.value), Num(a.value))
+  -- (the share you take unchanged, e.g. Stamina: said so, not "53.9% -> 53.9%")
+  if math.abs(a.taken - b.taken) < 0.00005 then
+    lines[#lines + 1] = string.format("You still take %s of all damage, so effective health grows with your health: %s / %s = %s.",
+      P1(b.taken), Num(a.health), string.format("%.3f", a.taken), Num(a.value))
+  else
+    lines[#lines + 1] = string.format("You take %s -> %s of all damage. Effective health = health / that share: %s / %s = %s.",
+      P1(b.taken), P1(a.taken), Num(a.health), string.format("%.3f", a.taken), Num(a.value))
+  end
   return table.concat(lines, "\n")
 end
 
@@ -998,6 +1059,130 @@ function MB.BuildSurvival(page)
     page.defense.SetText(DefenseText(sv))
     page.resTable.SetRows(MB.ResRows(sv))
     page.impacts.SetRows(MB.ImpactRows(sv))
+  end
+end
+
+---------------------------------------------------------------------------
+-- Stat Weights (milestone 5): what a few more points of each stat do, and how your stats connect
+---------------------------------------------------------------------------
+MB.weightStep = 10
+MB.STEPS = { { label = "+1", value = 1 }, { label = "+5", value = 5 }, { label = "+10", value = 10 }, { label = "+20", value = 20 } }
+local METRIC_KEYS = { "dps", "hps", "tps", "ehp" }
+local METRIC_NAMES = { dps = "Damage per second", hps = "Healing per second", tps = "Threat per second", ehp = "Effective health" }
+
+local function Signed(v, dec) return (v >= 0 and "+" or "") .. Num(v, dec) end
+
+-- a weights cell: the change, and under it the change in %
+function MB.WeightCell(x, key)
+  if not x then return "" end
+  if x.state == "unknown" then return WARN .. "?|r" end
+  if x.state ~= "ok" then return DIM .. "-|r" end
+  if math.abs(x.diff) < 0.00005 then return DIM .. "0|r" end
+  local dec = key == "ehp" and 0 or 1
+  if math.abs(x.diff) < (key == "ehp" and 0.5 or 0.05) then dec = 2 end
+  return Signed(x.diff, dec) .. (x.pct and ("\n" .. DIM .. string.format("%+.2f%%", x.pct) .. "|r") or "")
+end
+
+-- a converted stat as text: "attack power 120 -> 140 (+20)"
+local function ConvertText(c)
+  local d = c.after - c.before
+  if c.unit == "%" then return string.format("%s %.2f%% -> %.2f%% (%+.2f%%)", c.what, c.before, c.after, d) end
+  local dec = math.abs(d) < 1 and 2 or (math.abs(d) < 10 and 1 or 0)
+  return string.format("%s %s -> %s (%s)", c.what, Num(c.before, dec), Num(c.after, dec), Signed(d, dec))
+end
+
+function MB.WeightText(w, row)
+  local lines = {}
+  if row.unknown then return WARN .. "Unknown: " .. row.unknown .. ". Without it, it would read as worth nothing.|r" end
+  if #row.converts > 0 then
+    lines[#lines + 1] = GOLD .. string.format("+%d %s becomes:|r", w.step, row.name)
+    for _, c in ipairs(row.converts) do lines[#lines + 1] = "  " .. ConvertText(c) end
+  else
+    lines[#lines + 1] = DIM .. "It changes nothing the model counts for you.|r"
+  end
+  for _, m in ipairs(METRIC_KEYS) do
+    local x = row.metrics[m]
+    if x.state == "ok" and math.abs(x.diff) < 0.00005 then
+      lines[#lines + 1] = string.format("%s: %s (no change)", METRIC_NAMES[m], Num(x.before, m == "ehp" and 0 or 1))
+    elseif x.state == "ok" then
+      local dec = m == "ehp" and 0 or 1
+      lines[#lines + 1] = string.format("%s: %s -> %s (%s, %s; %s a point)", METRIC_NAMES[m], Num(x.before, dec), Num(x.after, dec),
+        Signed(x.diff, math.abs(x.diff) < 1 and 2 or dec), x.pct and string.format("%+.2f%%", x.pct) or "-", Signed(x.perPoint, m == "ehp" and 1 or 3))
+    end
+  end
+  return table.concat(lines, "\n")
+end
+
+function MB.WeightRows(w)
+  local out = {}
+  for _, row in ipairs(w.rows or {}) do
+    local any = false
+    for _, m in ipairs(METRIC_KEYS) do local x = row.metrics[m]; if x.state == "ok" and math.abs(x.diff) >= 0.00005 then any = true end end
+    out[#out + 1] = { (any or row.unknown) and row.name or (DIM .. row.name .. "|r"), MB.WeightCell(row.metrics.dps, "dps"),
+      MB.WeightCell(row.metrics.hps, "hps"), MB.WeightCell(row.metrics.tps, "tps"), MB.WeightCell(row.metrics.ehp, "ehp"),
+      key = row.key, detail = MB.WeightText(w, row) }
+  end
+  return out
+end
+
+-- How your stats connect: one line a stat, from 1 point of it
+function MB.ConnectText(w)
+  local lines = {}
+  for _, c in ipairs(w.connections or {}) do
+    if c.unknown then
+      lines[#lines + 1] = GOLD .. "1 " .. c.name .. "|r: " .. DIM .. "not known (" .. c.unknown .. ")|r"
+    elseif #c.converts > 0 then
+      local parts = {}
+      for _, x in ipairs(c.converts) do
+        local d = x.after - x.before
+        parts[#parts + 1] = x.unit == "%" and string.format("%.3g%% %s", d, x.what) or string.format("%.3g %s", d, x.what)
+      end
+      lines[#lines + 1] = GOLD .. "1 " .. c.name .. "|r = " .. table.concat(parts, ", ")
+    else
+      lines[#lines + 1] = GOLD .. "1 " .. c.name .. "|r: " .. DIM .. "nothing the model counts for you|r"
+    end
+  end
+  return table.concat(lines, "\n")
+end
+
+local WEIGHT_NOTE = DIM .. "Each line is that stat alone, added on top of your current gear. Weights are marginal: they're for small changes and don't add up to a whole item's worth (stats work together: crit is worth more with more attack power, armor less the more you have). Click a line to see what the stat turns into.|r"
+local CONNECT_NOTE = DIM .. "Blizzard's conversions for your character, read in game, except armor from Agility (2 a point) and block value from Strength (1 per 20 Strength): Classic's rules (Inferred). Talents that turn one stat into another are counted.|r"
+
+function MB.BuildWeights(page)
+  page.status = B.Text(page.col, ""); page.status.visible = false
+  local p1 = Part(page, 1, "Stat table", true).body
+  page.steps = B.Choices(p1, "Add:", MB.STEPS, function(v) MB.weightStep = v; page.Refresh(); MB.Relayout() end, true)
+  page.head = B.Text(p1, "")
+  page.table = B.Table(p1, { { "Stat", 0 }, { "DPS", 58, "RIGHT" }, { "HPS", 58, "RIGHT" }, { "TPS", 58, "RIGHT" }, { "EHP", 58, "RIGHT" } }, "weights/why")
+  B.Text(p1, WEIGHT_NOTE)
+  local p2 = Part(page, 2, "How your stats connect", true).body
+  page.connect = B.Text(p2, "")
+  B.Text(p2, CONNECT_NOTE)
+  function page.Refresh()
+    local snap = MB.Snapshot()
+    MB.UpdateGlance(snap)
+    page.steps.Select(MB.weightStep)
+    local MI = ns.Engine and ns.Engine.ModelInspector
+    local w, why
+    if snap.ok and MI then w, why = MI.GetWeights(MB.weightStep) end
+    if not w then
+      page.status.visible = true
+      page.status.SetText(WARN .. (snap.ok and ("Unknown: " .. tostring(why or "couldn't work them out")) or
+        ((snap.state == "incomplete" and "Incomplete: " or "Unknown: ") .. (snap.why or ""))) .. ".|r")
+      page.table.SetRows({}); page.head.SetText(""); page.connect.SetText("")
+      return
+    end
+    page.status.visible = snap.incomplete ~= nil
+    page.status.SetText(snap.incomplete and (WARN .. "Incomplete: " .. snap.incomplete .. ".|r") or "")
+    local main = w.main
+    for i, m in ipairs(METRIC_KEYS) do
+      local h = page.table.heads[i + 1]
+      if m == main then h:SetTextColor(1, 1, 1) else h:SetTextColor(1, 0.82, 0) end
+    end
+    page.head.SetText(string.format("What +%d of each stat changes. Sorted by %s, which decides your verdicts (in white).", w.step,
+      (METRIC_NAMES[main] or main):lower()))
+    page.table.SetRows(MB.WeightRows(w))
+    page.connect.SetText(MB.ConnectText(w))
   end
 end
 

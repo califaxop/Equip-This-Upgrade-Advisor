@@ -404,7 +404,8 @@ function Ev.AverageStats(state, landed, burst)
       up = burst and 1 or math.min(1, e.duration / e.cooldown)   -- (a burst opens with it)
     end
     if up and up > 0 then
-      e.uptime = up
+      -- (5.5.0: the uptime isn't written onto the effect any more: a copy of your stats shares its
+      -- effects with yours, and nothing read it)
       for k, v in pairs(e.stats or {}) do avg[k] = (avg[k] or 0) + v * up end
     end
   end
@@ -662,12 +663,18 @@ end
 -- One point (or `step`) of each stat: % change of each metric per point.
 Ev.WEIGHT_STATS = { "STR", "AGI", "STA", "INT", "SPI", "AP", "CRIT_RATING", "HIT_RATING", "HASTE_RATING", "WEAPON_DMG",
   "ARMOR", "DEFENSE_RATING", "DODGE_RATING", "SP", "HEAL", "MP5", "RES_NATURE" }
+-- your numbers with a change to your stats (delta: { STAT = amount }): the changed stats (a copy)
+-- and their Performance
+function Ev.StatChange(ctx, delta)
+  local s = ns.StatEngine.Apply(ctx.state, delta, ctx.talents)
+  return s, Ev.Performance(s, ctx)
+end
+
 function Ev.Weights(ctx, step)
   step = step or 10
   local out = {}
   for _, k in ipairs(Ev.WEIGHT_STATS) do
-    local s = ns.StatEngine.Apply(ctx.state, { [k] = step }, ctx.talents)
-    local p = Ev.Performance(s, ctx)
+    local _, p = Ev.StatChange(ctx, { [k] = step })
     local function per(m) local x = pct(p[m], ctx.base[m]); return x and x / step end
     out[k] = { dps = per("dps"), ehp = per("ehp"), hps = per("hps"), tps = per("tps") }
   end

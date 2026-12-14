@@ -148,3 +148,28 @@ client UI source (Blizzard_UIPanels_Game/Camelot). It records what the later mil
     - N/A without a shield or parry; a shield case for block and block value; copies; and Unknown with no EHP.
   - `InspectorTests`, wider: all 27 specs unchanged and never lower, and the raid at 60 (its magic share, its schools only, the boss swing, nature resistance worth 0 against a fire and shadow raid).
   - `MBTests`: the page text, table bars, defenses, resistances, inputs, impact rows matching the inspector, why-text for Stamina and Defense, no frames made, and nothing shown without a character.
+
+## Milestone 5: Stat Weights
+- **Engine changes (results unchanged; they keep a hypothetical from touching your numbers):**
+  - `Evaluator.StatChange(ctx, delta)` returns Apply's copy and its `Performance`. `Evaluator.Weights` now uses it, so the verdicts' weights and this page share one path.
+  - `AverageStats` no longer writes an unused `uptime` field (it went into a table copies shared with yours).
+  - `StatEngine.Apply` gives the copy its own `missingRating` list, so working out a copy can't add to yours.
+- **Inspector:**
+  - `Weights(ctx, step)`: for each of `Evaluator.WEIGHT_STATS`, before, after, change, % and per point for DPS, HPS, TPS and EHP, plus what the stat turned into (`Converts`: attack power, crit, health, armor, resistances...).
+    - Unknown (never 0) when a rating's conversion to % wasn't read; N/A where a number doesn't apply (no heals).
+    - Sorted by the % change of the number that decides your verdicts.
+  - `Connections(ctx)`: what 1 point of each main stat becomes, from `StatEngine.Apply` alone.
+  - `GetWeights(step)`: kept per evaluation context and step; a rebuilt context works them out again.
+- **UI:**
+  - **Stat table:** a step to choose (+1, +5, +10, +20, or your own number, 1 to 1000), then one line a stat with the change and % for DPS, HPS, TPS and EHP; the number that decides your verdicts is in white.
+    - A line opens on what the stat becomes and each number before and after, with per point.
+    - A note: weights are marginal (each stat alone, on top of your gear) and don't add up to a whole item.
+  - **How your stats connect:** 1 point of each main stat as its conversions. Blizzard's for your character, except armor from Agility and block value from Strength (Classic's rules, Inferred).
+- **Tests:**
+  - `InspectorTests`, on the level 42 Shaman:
+    - each value equals `Performance` on Apply's copy and `Evaluator.Weights`; per point = change / step;
+    - unknown exactly when a rating conversion is missing; sorted;
+    - Stamina's health = 10 × health a point;
+    - nothing in the context, profile or saved data changes.
+  - `InspectorTests`, wider: all 27 specs with no errors and no changes; connections (Stamina, Strength, crit rating, unread hit rating); the cache per context and step.
+  - `MBTests`: rows match the inspector, cell text, a line's detail with no frames made, the step buttons and your own number (0 and 5000 refused), and nothing shown without a character.
