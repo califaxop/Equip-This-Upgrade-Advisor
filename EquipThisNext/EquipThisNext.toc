@@ -39,6 +39,7 @@ Engine\Models\Ranged.lua
 Engine\Models\Threat.lua
 Engine\Models\Survival.lua
 Engine\Evaluator.lua
+Engine\ModelInspector.lua
 
 # Scanners: game data -> the normalized CharacterProfile
 Scanner\StatScanner.lua

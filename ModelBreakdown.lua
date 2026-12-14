@@ -61,6 +61,7 @@ MB.SECTIONS = {
 }
 local BY_KEY = {}
 for i, s in ipairs(MB.SECTIONS) do s.index = i; BY_KEY[s.key] = s end
+BY_KEY.overview.build = function(page) MB.BuildOverview(page) end
 
 -- Where a number comes from (Methodology, and a tag next to each number in later builds)
 MB.SOURCES = {
@@ -241,6 +242,213 @@ function B.Table(col, columns)
 end
 
 ---------------------------------------------------------------------------
+-- The numbers: the engine's read-only inspector (Engine/Engine/ModelInspector.lua). Each number has
+-- a state: ok (0 included), na, unknown, incomplete; a page never shows 0 for something not known.
+---------------------------------------------------------------------------
+local SOURCE_COLOR = {}
+for _, s in ipairs(MB.SOURCES) do SOURCE_COLOR[s[1]] = s[2] end
+MB.SOURCE_COLOR = SOURCE_COLOR
+
+local function Hex(c) return string.format("|cff%02x%02x%02x", c[1] * 255, c[2] * 255, c[3] * 255) end
+local GOLD, WHITE, DIM, WARN = "|cffffd100", "|cffffffff", "|cff9d9d9d", "|cffff9933"
+
+-- 1234567.8 -> "1,234,567.8" (dec decimals)
+local function Num(v, dec)
+  local s = string.format("%." .. (dec or 0) .. "f", v)
+  local int, frac = s:match("^(-?%d+)(.*)$")
+  int = int:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^(-?),", "%1")
+  return int .. frac
+end
+MB.Num = Num
+
+local DECIMALS = { dps = 1, hps = 1, tps = 1, ehp = 0 }
+-- a metric's value as shown: the number, or N/A / Unknown (never a made-up 0); color code too
+function MB.Value(m)
+  if not m then return "Unknown", WARN end
+  if m.state == "ok" then return Num(m.value, DECIMALS[m.key] or 1), WHITE end
+  if m.state == "na" then return "N/A", DIM end
+  if m.state == "incomplete" then return "Incomplete", WARN end
+  return "Unknown", WARN
+end
+
+function MB.SourceTag(name) return Hex(SOURCE_COLOR[name] or GREY) .. name .. "|r" end
+
+-- the current character's snapshot, or { ok = false, why }
+function MB.Snapshot()
+  local MI = ns.Engine and ns.Engine.ModelInspector
+  if not MI then return { ok = false, state = "unknown", why = "Equip This!'s engine isn't loaded" } end
+  local ok, snap = pcall(MI.Get)
+  if not ok then return { ok = false, state = "unknown", why = tostring(snap) } end
+  return snap
+end
+
+-- the right pane's four numbers
+local GLANCE = { "dps", "hps", "tps", "ehp" }
+function MB.UpdateGlance(snap)
+  local o = MB.overlay
+  if not (o and o.glance) then return end
+  for i, key in ipairs(GLANCE) do
+    local m = snap.ok and snap.metrics[key] or nil
+    local text, color = MB.Value(m)
+    if not snap.ok then text, color = snap.state == "incomplete" and "Incomplete" or "Unknown", WARN end
+    if m and m.incomplete and m.state == "ok" then text = text .. "*" end
+    o.glance[i].value:SetText(color .. text .. "|r")
+  end
+end
+
+---------------------------------------------------------------------------
+-- Overview
+---------------------------------------------------------------------------
+local ROLE = { tank = "tank (verdicts by threat)", healer = "healer (verdicts by healing)", melee = "melee (verdicts by damage)",
+  ranged = "ranged (verdicts by damage)", caster = "caster (verdicts by damage)" }
+
+local function MetricText(snap, m)
+  local value, color = MB.Value(m)
+  local lines = {}
+  local tags = {}
+  for _, src in ipairs(m.sources or {}) do tags[#tags + 1] = MB.SourceTag(src) end
+  lines[1] = GOLD .. m.label .. "|r:  " .. color .. value .. "|r"
+  lines[2] = DIM .. m.explain .. "|r"
+  if m.state == "ok" then
+    local main = snap.main == m.key
+    local note = "Calculated"
+    if main then
+      note = note .. ". " .. GOLD .. "This decides your verdicts|r"
+      if (snap.mix or 0) > 0 and m.key ~= "ehp" then note = note .. string.format(", mixed with effective health (%d%% survival)", snap.mix * 100 + 0.5) end
+    elseif m.key == "ehp" and (snap.mix or 0) > 0 then
+      note = note .. string.format(". Counts %d%% in your verdicts (your build's survival share)", snap.mix * 100 + 0.5)
+    end
+    lines[3] = note .. "."
+  elseif m.state == "na" then lines[3] = DIM .. "Not applicable: " .. (m.why or "") .. ".|r"
+  else lines[3] = WARN .. "Unknown: " .. (m.why or "not worked out") .. ".|r" end
+  if m.incomplete then lines[#lines + 1] = WARN .. "Incomplete: " .. m.incomplete .. ".|r" end
+  if #tags > 0 and m.state ~= "na" then lines[#lines + 1] = "From: " .. table.concat(tags, ", ") end
+  return table.concat(lines, "\n")
+end
+
+local function CharacterText(snap)
+  local c = snap.character
+  local lines = {}
+  lines[1] = WHITE .. (c.name or "?") .. (c.realm and c.realm ~= "" and (" - " .. c.realm) or "") .. "|r"
+  lines[2] = string.format("Level %s %s %s", tostring(c.level or "?"), c.race or "", c.className or c.class or "")
+  local trees = {}
+  for _, t in ipairs(c.trees or {}) do trees[#trees + 1] = string.format("%s %d", t.name or "?", t.points or 0) end
+  lines[3] = "Spec: " .. (c.spec and (WHITE .. c.spec .. "|r") or (DIM .. "none yet|r")) .. (#trees > 0 and (DIM .. "  (" .. table.concat(trees, ", ") .. ")|r") or "")
+  lines[4] = "In the model: " .. (ROLE[c.role] or c.role or "?")
+  local gear = string.format("Gear: %d item(s) worn", c.worn or 0)
+  if (c.loading or 0) > 0 then gear = gear .. WARN .. string.format(", %d still loading", c.loading) .. "|r" end
+  lines[5] = gear
+  if c.mainHand then lines[#lines + 1] = "Main hand: " .. c.mainHand .. (c.offHand and ("; off hand: " .. c.offHand) or "") end
+  for _, set in ipairs(c.sets or {}) do lines[#lines + 1] = string.format("Set: %s (%d worn)", tostring(set.name or "?"), set.count or 0) end
+  lines[#lines + 1] = string.format("Enemies modelled at level %d (yours +%d).", snap.attacker.level, snap.attacker.offset)
+  if snap.skillNote then lines[#lines + 1] = WARN .. "Weapon skill: " .. snap.skillNote .. ".|r" end
+  if snap.resSick then lines[#lines + 1] = WARN .. "Resurrection Sickness is on you: your numbers are lowered until it wears off.|r" end
+  return table.concat(lines, "\n")
+end
+
+local function SourceRows(snap)
+  local rows = {}
+  for _, key in ipairs(snap.order) do
+    local m = snap.metrics[key]
+    if m.state ~= "na" then
+      rows[#rows + 1] = { GOLD .. m.label .. "|r", "" }
+      for _, i in ipairs(m.inputs or {}) do
+        rows[#rows + 1] = { "  " .. i.what .. (i.note and ("\n  " .. DIM .. i.note .. "|r") or ""), i.source, colors = { [2] = SOURCE_COLOR[i.source] } }
+      end
+    end
+  end
+  return rows
+end
+
+local function LearningText(snap)
+  local l, r = snap.learning or {}, snap.rotation or {}
+  local lines = { l.text or "" }
+  lines[#lines + 1] = "How often you use your abilities: " .. MB.SourceTag(r.class or "Unavailable") .. (r.note and (DIM .. " - " .. r.note .. "|r") or "")
+  if l.skipped and (l.skipped.targets > 0 or l.skipped.uptime > 0) then
+    lines[#lines + 1] = DIM .. string.format("Fights left out: %d with more than one enemy, %d with too little auto-attacking.", l.skipped.targets, l.skipped.uptime) .. "|r"
+  end
+  if r.class == "Learned" and r.uptime then lines[#lines + 1] = DIM .. string.format("Auto-attacking %d%% of the time in those fights.", r.uptime * 100 + 0.5) .. "|r" end
+  return table.concat(lines, "\n")
+end
+
+local function TopText(snap)
+  local lines = {}
+  local function top(m, what)
+    if not (m and m.state == "ok" and m.parts and #m.parts > 0) then return end
+    local list, other = {}, 0
+    for i, p in ipairs(m.parts) do
+      if i <= 3 then list[#list + 1] = string.format("%s %d%%", p.name, (p.share or 0) * 100 + 0.5)
+      else other = other + (p.share or 0) end
+    end
+    if other > 0.005 then list[#list + 1] = string.format("others %d%%", other * 100 + 0.5) end
+    lines[#lines + 1] = GOLD .. what .. ":|r " .. table.concat(list, ", ")
+  end
+  top(snap.metrics.dps, "Damage")
+  top(snap.metrics.hps, "Healing")
+  local t = snap.metrics.tps
+  if t and t.state == "ok" then lines[#lines + 1] = GOLD .. "Threat:|r your damage parts, times your threat modifiers." end
+  local e = snap.metrics.ehp
+  if e and e.state == "ok" and e.info and e.health then
+    lines[#lines + 1] = GOLD .. "Effective health:|r " .. string.format("%s health; you take %.1f%% of the damage that comes at you.", Num(e.health), (e.info.taken or 0) * 100)
+  end
+  if #lines == 0 then lines[1] = DIM .. "Nothing worked out yet.|r" end
+  lines[#lines + 1] = DIM .. "Which stats matter most to you: Stat Weights, in a later test build.|r"
+  return table.concat(lines, "\n")
+end
+
+function MB.BuildOverview(page)
+  page.status = B.Text(page.col, "", "GameFontHighlightSmall")
+  page.status.visible = false
+  local function part(i, title, open)
+    local e = B.Expandable(page.col, "overview/" .. i, title, open)
+    page.parts[#page.parts + 1] = e
+    return e
+  end
+  local nums = part(1, "Your numbers", true)
+  page.metricText = {}
+  for _, k in ipairs(GLANCE) do page.metricText[k] = B.Text(nums.body, "") end
+  page.charText = B.Text(part(2, "Your character").body, "")
+  page.srcTable = B.Table(part(3, "Where the numbers come from").body, { { "Input", 0 }, { "Source", 72 } })
+  page.learnText = B.Text(part(4, "Learning from your fights").body, "")
+  page.topText = B.Text(part(5, "Biggest contributors").body, "")
+  function page.Refresh()
+    local snap = MB.Snapshot()
+    MB.UpdateGlance(snap)
+    if not snap.ok then
+      page.status.visible = true
+      page.status.SetText(WARN .. (snap.state == "incomplete" and "Incomplete: " or "Unknown: ") .. (snap.why or "") .. ".|r")
+      for _, k in ipairs(GLANCE) do page.metricText[k].SetText(DIM .. "Not available until your character is read.|r") end
+      page.charText.SetText(""); page.srcTable.SetRows({}); page.learnText.SetText(""); page.topText.SetText("")
+      return
+    end
+    page.status.visible = snap.incomplete ~= nil
+    page.status.SetText(snap.incomplete and (WARN .. "Incomplete: " .. snap.incomplete .. ". The numbers update once it's read.|r") or "")
+    for _, k in ipairs(GLANCE) do page.metricText[k].SetText(MetricText(snap, snap.metrics[k])) end
+    page.charText.SetText(CharacterText(snap))
+    page.srcTable.SetRows(SourceRows(snap))
+    page.learnText.SetText(LearningText(snap))
+    page.topText.SetText(TopText(snap))
+  end
+end
+
+-- the open page again (character rescanned, a fight learned from, settings changed), at most every
+-- half second; nothing while it's closed (it's read again when opened)
+function MB.Refresh()
+  if not MB.IsOpen() then return end
+  local page = MB.pages[MB.current]
+  if page and page.Refresh then page.Refresh() end
+  if MB.current ~= "overview" then MB.UpdateGlance(MB.Snapshot()) end
+  MB.Relayout()
+end
+function MB.RefreshSoon()
+  if not MB.IsOpen() or MB.refreshPending then return end
+  MB.refreshPending = true
+  local after = C_Timer and C_Timer.After
+  if not after then MB.refreshPending = nil; return MB.Refresh() end
+  after(0.5, function() MB.refreshPending = nil; MB.Refresh() end)
+end
+
+---------------------------------------------------------------------------
 -- The sections' pages (each made the first time it's shown)
 ---------------------------------------------------------------------------
 local function MakePage(section)
@@ -248,6 +456,11 @@ local function MakePage(section)
   f:Hide()
   local page = { key = section.key, section = section, frame = f, col = B.Column(f), parts = {} }
   B.Text(page.col, section.intro, "GameFontHighlight")
+  if section.build then
+    section.build(page)
+    MB.pages[section.key] = page
+    return page
+  end
   if section.sources then
     local e = B.Expandable(page.col, "method/sources", "Where the numbers come from", true)
     local t = B.Table(e.body, { { "Source", 76 }, { "Meaning", 0 } })
@@ -365,7 +578,7 @@ local function MakeOverlay(cf)
     o.nav[i] = b
     y = y - 30
   end
-  -- at a glance (the numbers come with the inspector, in a later build)
+  -- at a glance: the four numbers (MB.UpdateGlance)
   local glance = Font(right, "GameFontNormal", "At a glance")
   glance:SetPoint("TOPLEFT", 16, y - 10)
   o.glance = {}
@@ -547,7 +760,7 @@ function MB.Select(key)
   for i, b in ipairs(o.navCompact.buttons) do b.SetSelected(MB.SECTIONS[i].key == section.key) end
   MB.scroll:SetScrollChild(page.frame)
   page.frame:Show()
-  if page.Refresh then page.Refresh() end
+  if page.Refresh then page.Refresh() else MB.UpdateGlance(MB.Snapshot()) end
   MB.Relayout()
   MB.scroll:SetVerticalScroll(0)
 end
@@ -614,7 +827,22 @@ function MB.TryAttach()
   cf:HookScript("OnShow", function() MB.PlaceTab() end)
   MB.attached = true
   MB.PlaceTab()
+  MB.HookEngine()
   return true
+end
+
+-- the engine's own moments the numbers change (post-hooks on Equip This!'s own tables): the
+-- character read again (gear, talents, stats, buffs), a fight recorded or learned from, a Retrain,
+-- the settings synced into the engine
+function MB.HookEngine()
+  local E = ns.Engine
+  if MB.engineHooked or not E then return end
+  MB.engineHooked = true
+  local function hook(t, name) if t and type(t[name]) == "function" then hooksecurefunc(t, name, function() MB.RefreshSoon() end) end end
+  hook(E.CharacterScanner, "Refresh")
+  hook(E.FightRecorder, "Add")
+  hook(E.FightRecorder, "Forget")
+  hook(ns.Bridge, "Sync")
 end
 
 local events = CreateFrame("Frame")
@@ -656,6 +884,15 @@ function MB.Probe()
   if MB.overlay then
     add(format("  page: %s, strata %s, level %s, %dx%d, %s", MB.IsOpen() and "showing" or "hidden", MB.overlay:GetFrameStrata(),
       tostring(MB.overlay:GetFrameLevel()), MB.overlay:GetWidth() or 0, MB.overlay:GetHeight() or 0, MB.current))
+  end
+  local snap = MB.Snapshot()
+  if snap.ok then
+    local v = {}
+    for _, k in ipairs(GLANCE) do v[#v + 1] = k .. " " .. (MB.Value(snap.metrics[k])) end
+    add(format("  numbers: %s; verdicts by %s; rotation %s; learning %s%s", table.concat(v, ", "), tostring(snap.main),
+      tostring(snap.rotation.class), tostring(snap.learning and snap.learning.status), snap.incomplete and ("; incomplete: " .. snap.incomplete) or ""))
+  else
+    add("  numbers: " .. tostring(snap.state) .. " - " .. tostring(snap.why))
   end
   local lv = MB.levels or {}
   add(format("  layers: border/portrait %s, gear/model/stats under %s, hidden while open: %d", tostring(lv.ceiling), tostring(lv.floor), (function() local n = 0 for _ in pairs(covered) do n = n + 1 end return n end)()))

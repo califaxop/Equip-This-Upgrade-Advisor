@@ -68,6 +68,7 @@ function Widget:Click(button) local s = self.scripts.OnClick; if s then s(self, 
 
 local baseCreateFrame
 local TEMPLATES = {}
+NO_TEMPLATE = {}   -- templates the client "lacks" in a test
 local function NewFrame(kind, name, parent, template)
   local f = baseCreateFrame()      -- (events: MOCK.Fire reaches it)
   f.kind, f.parent, f.shown, f.points, f.name = kind, parent, true, {}, name
@@ -79,8 +80,8 @@ local function NewFrame(kind, name, parent, template)
   if parent then parent.children = parent.children or {}; parent.children[#parent.children + 1] = f end
   if template then
     local apply = TEMPLATES[template]
-    if not apply then error("Couldn't find inherited node \"" .. template .. "\"") end
-    apply(f)
+    if not apply and NO_TEMPLATE[template] then error("Couldn't find inherited node \"" .. template .. "\"") end
+    if apply then apply(f) end   -- (other templates: Equip This!'s own windows, accepted as they are)
   end
   if name then _G[name] = f end
   return f
@@ -185,7 +186,7 @@ local function loadEQT(opts)
   issecurevariable = nil
   local cf = not opts.late and MakeCharacterFrame() or nil
   local saved = TEMPLATES.LargeSideTabButtonTemplate
-  if opts.noTemplate then TEMPLATES.LargeSideTabButtonTemplate = nil end
+  if opts.noTemplate then TEMPLATES.LargeSideTabButtonTemplate = nil; NO_TEMPLATE.LargeSideTabButtonTemplate = true end
   EquipThisDB, EquipThisEngineDB = nil, nil
   local ns = {}
   local fh = assert(io.open(EQT .. "EquipThis.toc"))
@@ -196,7 +197,7 @@ local function loadEQT(opts)
     end
   end)
   fh:close()
-  TEMPLATES.LargeSideTabButtonTemplate = saved
+  TEMPLATES.LargeSideTabButtonTemplate = saved; NO_TEMPLATE.LargeSideTabButtonTemplate = nil
   assert(ok, err)
   for id in pairs(MOCK.ITEMS) do MOCK.cached[id] = true end
   MOCK.Fire("ADDON_LOADED", "EquipThis"); MOCK.Fire("PLAYER_LOGIN"); MOCK.Fire("PLAYER_ENTERING_WORLD"); MOCK.RunTimers()
@@ -435,6 +436,66 @@ T.Test("5.5.0: /eqt breakdown: opens a section when the panel's open; says how o
   T.Ok(table.concat(PRINTS, "\n"):find("art missing: common%-button%-list%-collapseExpand"), "named")
   MISSING_ART = nil
   T.Eq(ns.Engine.errors.count, 0, "no engine errors")
+end)
+
+T.Test("5.5.0 M2: Overview and At a glance show the inspector's numbers; N/A, Unknown and Incomplete, never a made-up 0", function()
+  local ns, cf = loadEQT()
+  local MB, MI = ns.ModelBreakdown, ns.Engine.ModelInspector
+  OpenPanel(); ClickTab(MB.tab)
+  local snap = MI.Get()
+  T.Ok(snap.ok, tostring(snap.why))
+  local page = MB.pages.overview
+  for i, key in ipairs({ "dps", "hps", "tps", "ehp" }) do
+    local m = snap.metrics[key]
+    local shown = MB.overlay.glance[i].value:GetText()
+    local want = m.state == "ok" and MB.Num(m.value, key == "ehp" and 0 or 1) or (m.state == "na" and "N/A" or "Unknown")
+    T.Ok(shown:find(want, 1, true), key .. ": " .. shown .. " (want " .. want .. ")")
+    T.Ok(page.metricText[key].fs:GetText():find(want, 1, true), key .. " on the page")
+    if m.state == "ok" then T.Eq(m.value, ns.Engine.Context().base[key] or 0, key .. " = the evaluator's") end
+    OUT("    " .. key .. ": " .. shown:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. " (" .. m.state .. ")")
+  end
+  T.Ok(page.charText.fs:GetText():find("Thrall"), "the character")
+  T.Ok(#page.srcTable.data > 4, "where the numbers come from")
+  T.Ok(page.learnText.fs:GetText():find("rotation"), page.learnText.fs:GetText())
+  -- below 60: no raid's numbers for effective health
+  local all = {}
+  for _, r in ipairs(page.srcTable.data) do all[#all + 1] = r[1] end
+  local text = table.concat(all, " ")
+  T.Ok(text:find("default while leveling") and not text:find("raid"), "leveling: " .. text)
+  -- refreshing makes no frames
+  local n = made
+  for _ = 1, 3 do MB.Refresh() end
+  T.Eq(made, n, "no frames on refresh")
+  -- no character read: Incomplete, not 0
+  local saved = ns.Engine.profile
+  ns.Engine.profile, ns.Engine.evalContext = nil, nil
+  MI.Forget(); MB.Refresh()
+  T.Ok(MB.overlay.glance[1].value:GetText():find("Incomplete"), MB.overlay.glance[1].value:GetText())
+  T.Ok(page.status.fs:GetText():find("Incomplete"), "said on the page")
+  ns.Engine.profile = saved; MB.Refresh()
+  T.Ok(not MB.overlay.glance[1].value:GetText():find("Incomplete"), "back")
+  T.Eq(ns.Engine.errors.count, 0, "no engine errors")
+end)
+
+T.Test("5.5.0 M2: the page reads the numbers again when they change, only while it's open", function()
+  local ns, cf = loadEQT()
+  local MB, MI = ns.ModelBreakdown, ns.Engine.ModelInspector
+  OpenPanel(); ClickTab(MB.tab)
+  local b = MI.builds
+  ns.Engine.CharacterScanner.Refresh(true)            -- (gear, talents or stats read again)
+  T.Ok(MB.refreshPending, "a refresh on its way")
+  MOCK.RunTimers()
+  T.Eq(MI.builds, b + 1, "the new context's snapshot")
+  MB.Refresh(); T.Eq(MI.builds, b + 1, "and kept: the same context, no new snapshot")
+  -- closed: nothing
+  cf:Hide()
+  ns.Engine.CharacterScanner.Refresh(true); MOCK.RunTimers()
+  T.Eq(MI.builds, b + 1, "nothing worked out while closed")
+  OpenPanel(); ClickTab(MB.tab)
+  T.Eq(MI.builds, b + 2, "read again when opened")
+  -- the settings synced (build, raid, spec): the context starts over, the page follows
+  ns.Bridge.Sync(); MOCK.RunTimers()
+  T.Eq(MI.builds, b + 3)
 end)
 
 -- (put the plain mock back for the files after this)

@@ -45,6 +45,7 @@ Engine\Engine\Models\Ranged.lua
 Engine\Engine\Models\Threat.lua
 Engine\Engine\Models\Survival.lua
 Engine\Engine\Evaluator.lua
+Engine\Engine\ModelInspector.lua
 Engine\Scanner\StatScanner.lua
 Engine\Scanner\EquipmentScanner.lua
 Engine\Scanner\TalentScanner.lua
