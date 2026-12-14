@@ -246,3 +246,26 @@ client UI source (Blizzard_UIPanels_Game/Camelot). It records what the later mil
 - **Tests:**
   - `WhatIfTests`: placement = the tooltip's slot, second ring to the free slot, loading waits and asks, swap/remove, the two-hander's off-hand back. A scenario's % and score = the tooltip option's; `SlotVerdict`; extra stats = `Evaluate` with `extra`; each alone. Loading isn't cached; a two-hander with an off-hand is refused; saved items checked; bag gear = tooltip verdicts; nothing of yours changed.
   - `MBTests`: drop (the cursor emptied), shift-click (only with focus), bag row click, loading then added, refused with the reason, x removes, compare with another scenario; the Overview slider sets and syncs the build; Recommended's save.
+
+## Milestone 8: Methodology
+- **Inspector:** `ModelInspector.Verdict(ctx, res)` reads out an item's verdict from the tooltips' own comparison (`Tooltip.Evaluate`, kept per item; `Evaluator.Compare`).
+  - It gives what goes in and out, the other setups tried with their scores, the stats that change (the comparison's own delta, gear and set bonuses), set bonuses gained, lost or not counted, enchants left on the slot, effects of removed items not counted, assumed proc rates, and notes.
+  - Each number before, with the item, and the %; the score (`Evaluator.Score`); the reasons and confidence.
+  - The factors: each part the comparison already has (each stat alone, the weapon itself, item effects), scored at your weighing with `Evaluator.Score`, largest first.
+  - Nothing else is worked out; pure (reads ctx and res, returns copies).
+- **UI** (Methodology, five parts):
+  - **Where the numbers come from:** the six source classes and their colours.
+  - **Your calculations:** damage, healing, threat (tanks), effective health, mana (mana users), stat weights and the verdict, each with your number and what it rests on. A click opens:
+    - the stages, in the order `Evaluator.Performance` and the models take them (melee table and swing, off-hand, strikes, procs, stat procs by uptime; Auto Shot; spells per cast, mana limit; threat multipliers; the EHP table, armor K, melee and magic taken), only those that apply to you;
+    - your own inputs with their sources (the inspector's), the output, and the limits;
+    - for effective health and mana, your numbers in the formula (`health / taken = EHP`).
+  - **How an item is judged:** the pipeline in ten steps: baseline, setups, stat changes and set bonuses, weapons and trained skill, enchants and effects, numbers again, the main number (yours), the score with your weighing, the best setup, the verdict and its 1% band. Also the difference between each number's change and the one verdict.
+  - **An item, step by step:** drop or shift-click an item (the What-If box, now `MB.ItemBox`, shared). It shows the tooltip's own lines (`Display.Lines`), then the breakdown, the score worked out (`75% x -0.55% + 25% x +2.95% = +0.32%`) and the verdict. **Try it in What-If** makes a scenario named after the item, with it placed, and opens What-If.
+  - **Assumptions and limits:** the settings that stand in for what isn't known (the enemy's level, fight length, magic share, the enemy's swing, the rotation's source, your weighing), `Evaluator.Assumptions` for your character (the list Shift shows on a tooltip), and what always holds.
+- **Also:** Recommended Stats' "Your build's" and "Save to build" use Blizzard's dropdown-button box (Hereabouts' Zone / All look). They sit under the weighing line, beside the slider.
+- **Tests:**
+  - `WhatIfTests`: `Verdict` = the comparison (score, %, before and after, stats = delta, factors = `Score` of each part, the other slot, in and out), nothing changed, not comparable said.
+  - `MBTests`: the calculation rows (your numbers, sources, stages, inputs, limits; EHP's formula gives the number shown); the pipeline with your weighing.
+    - An item shift-clicked (only when its part is open): the tooltip's own lines; the score equal to the tooltip's verdict; "What decided it"; into What-If with the same score there.
+    - An equipped item said; a loading item shown once its data came.
+    - The assumptions list; nothing without a character.

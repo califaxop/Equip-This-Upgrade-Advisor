@@ -282,3 +282,43 @@ T.Test("MB M7: the saved equipment is checked; nothing of yours changes; gear in
   WI.Get(ctx, { STA = 10 }, nil, { [11] = RING, [12] = RING2 })
   T.Eq(Dump(ctx.profile) .. Dump(ctx.state) .. Dump(ctx.base), before, "your character, state and numbers untouched")
 end)
+
+-- milestone 8: an item's verdict, step by step (Methodology)
+T.Test("MB M8: an item's verdict read out from the tooltip's own comparison; nothing worked out anew", function()
+  items()
+  local ctx = Ev.Context(fixture(), { targetOffset = 0, mix = 0.25 })
+  local item = WI.Item(RING)
+  local res = Ev.Compare(ctx, item)
+  local before = Dump(ctx.profile) .. Dump(ctx.state) .. Dump(ctx.base) .. Dump(res)
+  local v = MI.Verdict(ctx, res)
+  T.Eq(v.status, "ok"); T.Eq(v.slot, res.best.slot)
+  T.Near(v.score, Ev.Score(ctx, res.best), 1e-12, "the verdict's score")
+  T.Eq(v.main, Ev.MainMetric(ctx)); T.Eq(v.mix, 0.25)
+  for _, m in ipairs(v.metrics) do
+    T.Eq(m.pct, res.best[m.key], m.key .. " %"); T.Eq(m.before, ctx.base[m.key]); T.Eq(m.after, res.best.perf[m.key])
+  end
+  T.Ok(#v.metrics >= 2, "damage and effective health at least")
+  -- the stats that change: the comparison's own delta
+  local n = 0
+  for _, d in pairs(res.best.delta) do if d ~= 0 then n = n + 1 end end
+  T.Eq(#v.stats, n)
+  for _, s in ipairs(v.stats) do T.Eq(s.amount, res.best.delta[s.key]) end
+  T.Eq(v.stats[1].key, "STR", "the weights' order: Strength before Stamina")
+  -- each factor: Evaluator.Score of the comparison's own part, largest first
+  T.Eq(#v.factors, #res.best.parts)
+  for i, f in ipairs(v.factors) do
+    if i > 1 then T.Ok(math.abs(f.score) <= math.abs(v.factors[i - 1].score) + 1e-12, "largest first") end
+    local found
+    for _, p in ipairs(res.best.parts) do if p.stat == f.stat then found = Ev.Score(ctx, p) end end
+    T.Near(f.score, found, 1e-12, f.stat)
+  end
+  T.Eq(#v.others, #res.options - 1, "the other ring slot")
+  T.Eq(#v.removed, 1); T.Eq(v.added[1].link, RING)
+  T.Eq(Dump(ctx.profile) .. Dump(ctx.state) .. Dump(ctx.base) .. Dump(res), before, "nothing changed")
+  -- not comparable: said as the comparison says it
+  local worn = Ev.Compare(ctx, ctx.profile.equipment.slots[11])
+  local w = MI.Verdict(ctx, worn)
+  T.Eq(w.status, "equipped")
+  T.Eq(MI.Verdict(ctx, nil).status, "unknown")
+  T.Eq(MI.Verdict(nil, res).status, "unknown")
+end)

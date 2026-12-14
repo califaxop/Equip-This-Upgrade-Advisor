@@ -333,7 +333,7 @@ T.Test("5.5.0: eight sections; each page is made once and kept", function()
     T.Eq(y, -MB.PAGE_TOP, s.key .. ": a gap at the top")
   end
   T.Eq(MB.current, "method", "reopens on the section you left")
-  -- every section's parts start with the first open (Methodology: the sources and its first part;
+  -- every section's parts start with the first open (Methodology: the sources and your calculations;
   -- DPS: the total and the abilities; Healing and Survivability: all three; Stat Weights and Recommended Stats: both; What-If: all four)
   local OPEN = { method = 2, dps = 2, healing = 3, survival = 3, weights = 2, recommend = 2, whatif = 5 }
   for _, s in ipairs(MB.SECTIONS) do
@@ -1062,6 +1062,87 @@ T.Test("5.5.0 M7: your build's weighing on the Overview; Recommended Stats can s
   T.Eq(MB.recommendMix, nil); T.Eq(Br.Mix(), 1); T.Eq(E.Context().mix, 1, "saved and synced at once")
   T.Eq(rp.save:IsShown(), false)
   T.Eq(E.errors.count, 0)
+end)
+
+T.Test("5.5.0 M8: Methodology: each calculation, how an item is judged, an item taken apart, assumptions", function()
+  ChatFrameUtil = { InsertLink = function() return false end }
+  local ns = loadEQT()
+  local MB, E = ns.ModelBreakdown, ns.Engine
+  local WI, Ev, MI = E.WhatIf, E.Evaluator, E.ModelInspector
+  local ctx = E.Context()
+  OpenPanel(); ClickTab(MB.tab)
+  MB.Select("method")
+  local page = MB.pages.method
+  local snap = MB.Snapshot()
+  -- each calculation, with what it rests on
+  local keys = {}
+  for _, r in ipairs(page.calc.data) do keys[r.key] = r end
+  T.Ok(keys.dps and keys.ehp and keys.weights and keys.verdict, "the calculations")
+  T.Eq(keys.dps[2], MB.Num(snap.metrics.dps.value, 1), "DPS: yours")
+  for _, src in ipairs(snap.metrics.dps.sources) do T.Ok(plain(keys.dps[3]):find(src, 1, true), src) end
+  local d = plain(keys.dps.detail)
+  T.Ok(d:find("How it's worked out:", 1, true) and d:find("Inputs:", 1, true) and d:find("Limits:", 1, true), d)
+  local e = plain(keys.ehp.detail)
+  T.Ok(e:find("= " .. MB.Num(snap.metrics.ehp.value), 1, true), "EHP: health / taken = the number shown: " .. e)
+  for line in e:gmatch("[^\n]+") do OUT("      " .. line) end
+  T.Ok(plain(keys.verdict.detail):find(MB.WeighText(snap.main, snap.mix), 1, true), "your weighing")
+  -- how an item is judged
+  local pipe = plain(page.pipeline.fs:GetText())
+  T.Ok(pipe:find("Score = (1 - weighing)", 1, true) and pipe:find(MB.WeighText(snap.main, snap.mix), 1, true), pipe)
+  -- an item, step by step: shift-clicked into the box
+  MOCK.ITEMS[9301] = { "Ring of Method", "INVTYPE_FINGER", 4, 0, 3, 45, nil, { ITEM_MOD_AGILITY_SHORT = 12, ITEM_MOD_STAMINA_SHORT = 6 } }
+  MOCK.cached[9301] = true
+  local RING = "|cff1eff00|Hitem:9301::::::::42|h[Ring of Method]|h|r"
+  page.itemBox.HasFocus = function() return true end
+  ChatFrameUtil.InsertLink(RING)
+  T.Eq(page.link, nil, "part closed: its box isn't showing")
+  page.parts[4].SetOpen(true)
+  ChatFrameUtil.InsertLink(RING)
+  T.Eq(page.link, RING)
+  T.Ok(page.verdict.visible and page.tooltip.visible and page.toWhatIf.visible)
+  local lines = ns.Display.Lines(RING)
+  T.Eq(plain(page.tooltip.fs:GetText()), plain("The tooltip says:\n" .. table.concat(lines, "\n")), "the tooltip's own lines")
+  local c = ns.Bridge.Compare(RING)
+  local v = plain(page.verdict.fs:GetText())
+  T.Ok(v:find(string.format("= %+.2f%%", c.pct), 1, true), "the score: the tooltip verdict's " .. string.format("%+.2f", c.pct) .. "\n" .. v)
+  T.Ok(v:find("Verdict: " .. (c.kind == "downgrade" and "Downgrade" or (c.kind == "same" and "About the same" or "Upgrade")), 1, true))
+  T.Ok(v:find("What decided it", 1, true) and v:find("Stats that change:", 1, true), v)
+  for line in v:gmatch("[^\n]+") do OUT("      " .. line) end
+  -- into What-If: a new scenario named after it, with it in, and the page switched
+  local st = MB.WhatIfStore()
+  local n0 = #st.list
+  page.toWhatIfBtn:Click()
+  T.Eq(#st.list, n0 + 1); T.Eq(WI.Current(st).name, "Ring of Method")
+  local has = false
+  for _, l in pairs(WI.Current(st).items) do if l == RING then has = true end end
+  T.Ok(has, "the item in it"); T.Eq(MB.current, "whatif")
+  MOCK.RunTimers()
+  local r = WI.Get(ctx, {}, nil, WI.Current(st).items)
+  T.Near(r.score, c.pct, 1e-6, "What-If's score: the same")
+  -- something that can't be compared: said
+  MB.Select("method")
+  page.Show(GetInventoryItemLink("player", 1))
+  T.Ok(not page.verdict.visible); T.Ok(plain(page.itemHead.fs:GetText()):find("equipped", 1, true) or plain(page.tooltip.fs:GetText()):find("Equipped", 1, true))
+  -- an item not loaded yet: waits
+  MOCK.ITEMS[9302] = { "Ring of Later", "INVTYPE_FINGER", 4, 0, 3, 45, nil, { ITEM_MOD_STAMINA_SHORT = 3 } }
+  MOCK.cached[9302] = nil
+  page.Show("|cff1eff00|Hitem:9302::::::::42|h[Ring of Later]|h|r")
+  T.Ok(plain(page.itemHead.fs:GetText()):find("waiting", 1, true))
+  MOCK.cached[9302] = true; E.Cache.Invalidate("item"); MOCK.RunTimers()
+  T.Ok(page.verdict.visible, "shown once its data came")
+  -- assumptions
+  local a = plain(page.assume.fs:GetText())
+  T.Ok(a:find(string.format("The enemy: level %d", snap.attacker.level), 1, true) and a:find("Expected values", 1, true), a)
+  for _, x in ipairs(snap.assumptions) do T.Ok(a:find(x, 1, true), x) end
+  -- no character read: nothing made up
+  local saved = E.profile
+  E.profile, E.evalContext = nil, nil
+  MB.Refresh()
+  T.Eq(#page.calc.data, 0); T.Ok(not page.verdict.visible)
+  E.profile = saved; MB.Refresh()
+  T.Ok(#page.calc.data > 0, "back")
+  T.Eq(E.errors.count, 0, "no engine errors")
+  ChatFrameUtil = nil
 end)
 
 -- (put the plain mock back for the files after this)

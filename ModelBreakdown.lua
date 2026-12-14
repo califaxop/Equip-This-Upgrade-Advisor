@@ -59,9 +59,9 @@ MB.SECTIONS = {
   { key = "whatif", label = "What-If",
     intro = "Try stats and gear you don't have and see what they'd do. Nothing here changes your real character, gear, talents or what Equip This! has learned.",
     parts = { "Scenarios", "Changes", "Equipment", "Your character vs What-If", "Why it changed" } },
-  { key = "method", label = "Methodology", sources = true,
+  { key = "method", label = "Methodology",
     intro = "How Equip This! reaches its numbers and its verdicts: where each input comes from, the formulas it uses, and what it assumes.",
-    parts = { "How an item is judged", "Assumptions and limits" } },
+    parts = { "Where the numbers come from", "Your calculations", "How an item is judged", "An item, step by step", "Assumptions and limits" } },
 }
 local BY_KEY = {}
 for i, s in ipairs(MB.SECTIONS) do s.index = i; BY_KEY[s.key] = s end
@@ -72,6 +72,7 @@ BY_KEY.survival.build = function(page) MB.BuildSurvival(page) end
 BY_KEY.weights.build = function(page) MB.BuildWeights(page) end
 BY_KEY.recommend.build = function(page) MB.BuildRecommend(page) end
 BY_KEY.whatif.build = function(page) MB.BuildWhatIf(page) end
+BY_KEY.method.build = function(page) MB.BuildMethod(page) end
 
 -- Where a number comes from (Methodology, and a tag next to each number in later builds)
 MB.SOURCES = {
@@ -1225,6 +1226,41 @@ local function Flat(parent, text, onClick)
   return btn
 end
 
+-- a button in Blizzard's dropdown-button box (the damage meter's session box; Hereabouts' Zone / All):
+-- dark, bronze-rimmed, lighter on hover, pressed while held, the word in gold. The art reaches about 5
+-- past its visible box, so it's laid 7 out of the button each way (as WowStyle2DropdownTemplate lays
+-- it). Flat's look where the client lacks the art.
+local BOX_ART = { "common-dropdown-c-button", "common-dropdown-c-button-hover-1", "common-dropdown-c-button-pressed-1", "common-dropdown-c-button-pressedhover-1" }
+local function BoxButton(parent, text, onClick)
+  local b = CreateFrame("Button", nil, parent)
+  b:SetHeight(16)
+  b.text = Font(b, "GameFontNormalSmall", text); b.text:SetPoint("CENTER", 0, 0)
+  b.box = b:CreateTexture(nil, "BACKGROUND")
+  local function Art(a) return pcall(b.box.SetAtlas, b.box, a, false) and b.box.GetAtlas and b.box:GetAtlas() ~= nil end
+  b.hasArt = Art(BOX_ART[1]) and true or false
+  if b.hasArt then
+    b.box:SetPoint("TOPLEFT", -7, 7); b.box:SetPoint("BOTTOMRIGHT", 7, -7)
+  else
+    b.box:SetAllPoints(); b.box:SetColorTexture(0, 0, 0, 0.35)
+    local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.12)
+  end
+  local function Paint()
+    if not b.hasArt then return end
+    Art((b.down and b.hover and BOX_ART[4]) or (b.down and BOX_ART[3]) or (b.hover and BOX_ART[2]) or BOX_ART[1])
+  end
+  b:SetScript("OnEnter", function() b.hover = true; Paint() end)
+  b:SetScript("OnLeave", function() b.hover, b.down = false, false; Paint() end)
+  b:SetScript("OnMouseDown", function() b.down = true; Paint() end)
+  b:SetScript("OnMouseUp", function() b.down = false; Paint() end)
+  b:SetScript("OnClick", function(self) onClick(self) end)
+  function b.SetLabel(t)
+    b.text:SetText(t)
+    b:SetWidth(math.max(28, math.ceil((b.text:GetStringWidth() or 20) + 16)))
+  end
+  b.SetLabel(text)
+  return b
+end
+
 -- an edit box: InputBoxTemplate where the client has it, a plain one otherwise. onCommit(text) on
 -- Enter or leaving it; Escape puts the old text back.
 local function Box(parent, width, onCommit)
@@ -1239,6 +1275,49 @@ local function Box(parent, width, onCommit)
     if undo then undo = false; if self.Refresh then self.Refresh() end; return end
     onCommit(self:GetText() or "")
   end)
+  return e
+end
+
+-- A box for an item: drop one on it, or click in it and shift-click one (bags, chat, quest rewards,
+-- the auction house). Shift-click: the client's own link insert (ChatFrameUtil.InsertLink, which
+-- Forever's HandleModifiedItemClick calls; ChatEdit_InsertLink on clients that have it), followed with
+-- hooksecurefunc while one of these boxes has focus. onItem(link).
+MB.itemBoxes = {}
+local function Linked(link)
+  if type(link) ~= "string" or not link:find("|Hitem:") then return end
+  for _, box in ipairs(MB.itemBoxes) do
+    if box:IsVisible() and box:HasFocus() then box.onItem(link); return end
+  end
+end
+function MB.ItemBox(col, onItem)
+  local holder
+  holder = B.Custom(col, function(f, w)
+    local e = holder.box
+    e:ClearAllPoints(); e:SetPoint("TOPLEFT", f, "TOPLEFT", 6, 0); e:SetWidth(w - 12)
+    return 24
+  end)
+  local e = Box(holder.frame, 200, function(text)
+    -- (typed text: a link pasted in, or nothing)
+    if text and text:find("|Hitem:") then onItem(text:match("(|c%x+|Hitem:.-|h.-|h|r)") or text) end
+    holder.box:SetText("")
+  end)
+  holder.box, e.onItem = e, onItem
+  e.Refresh = function() e:SetText("") end
+  local function Dropped()
+    if not GetCursorInfo then return end
+    local kind, _, link = GetCursorInfo()   -- ("item", itemID, link)
+    if kind == "item" and link then if ClearCursor then ClearCursor() end; onItem(link) end
+  end
+  e:SetScript("OnReceiveDrag", Dropped)
+  e:SetScript("OnMouseUp", Dropped)
+  MB.itemBoxes[#MB.itemBoxes + 1] = e
+  if hooksecurefunc and not MB.linkHooked then
+    MB.linkHooked = true
+    if type(_G.ChatFrameUtil) == "table" and type(_G.ChatFrameUtil.InsertLink) == "function" then
+      pcall(hooksecurefunc, _G.ChatFrameUtil, "InsertLink", Linked)
+    end
+    if type(_G.ChatEdit_InsertLink) == "function" then pcall(hooksecurefunc, "ChatEdit_InsertLink", Linked) end
+  end
   return e
 end
 
@@ -1593,38 +1672,7 @@ function MB.BuildWhatIf(page)
   ---- Equipment
   local p3 = Part(page, 3, "Equipment", true).body
   page.dropHint = B.Text(p3, "Drop an item on the box, or click in it and shift-click an item (your bags, chat, quest rewards, the auction house). It goes where its tooltip verdict would put it.")
-  page.drop = B.Custom(p3, function(f, w)
-    page.dropBox:ClearAllPoints(); page.dropBox:SetPoint("TOPLEFT", f, "TOPLEFT", 6, 0); page.dropBox:SetWidth(w - 12)
-    return 24
-  end)
-  page.dropBox = Box(page.drop.frame, 200, function(text)
-    -- (typed text: a link pasted in, or nothing)
-    if text and text:find("|Hitem:") then page.AddItem(text:match("(|c%x+|Hitem:.-|h.-|h|r)") or text) end
-    page.dropBox:SetText("")
-  end)
-  page.dropBox.Refresh = function() page.dropBox:SetText("") end
-  local function Dropped()
-    if not GetCursorInfo then return end
-    local kind, _, link = GetCursorInfo()   -- ("item", itemID, link)
-    if kind == "item" and link then if ClearCursor then ClearCursor() end; page.AddItem(link) end
-  end
-  page.dropBox:SetScript("OnReceiveDrag", Dropped)
-  page.dropBox:SetScript("OnMouseUp", Dropped)
-  -- shift-click: the client's own link insert, followed (hooksecurefunc) while this box has focus
-  MB.whatIfPage = page
-  local function Linked(link)
-    local pg = MB.whatIfPage
-    if type(link) == "string" and link:find("|Hitem:") and pg and pg.dropBox:IsVisible() and pg.dropBox:HasFocus() then
-      pg.AddItem(link)
-    end
-  end
-  if hooksecurefunc and not MB.linkHooked then
-    MB.linkHooked = true
-    if type(_G.ChatFrameUtil) == "table" and type(_G.ChatFrameUtil.InsertLink) == "function" then
-      pcall(hooksecurefunc, _G.ChatFrameUtil, "InsertLink", Linked)
-    end
-    if type(_G.ChatEdit_InsertLink) == "function" then pcall(hooksecurefunc, "ChatEdit_InsertLink", Linked) end
-  end
+  page.dropBox = MB.ItemBox(p3, function(link) page.AddItem(link) end)
   page.eqMsg = B.Text(p3, ""); page.eqMsg.visible = false
   page.eqRows = {}
   page.eqList = B.Custom(p3, function(f, w)
@@ -1914,14 +1962,15 @@ function MB.BuildRecommend(page)
   page.head = B.Text(p1, "")
   page.weigh = B.Custom(p1, function(f, w)
     local s = page.slider
-    local saving = page.save:IsShown()
-    page.weighLabel:ClearAllPoints(); page.weighLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -4); page.weighLabel:SetWidth(w - (saving and 186 or 96))
-    page.mine:ClearAllPoints(); page.mine:SetPoint("TOPLEFT", f, "TOPLEFT", w - 88, 0)
-    page.save:ClearAllPoints(); page.save:SetPoint("TOPLEFT", f, "TOPLEFT", w - 178, 0)
-    if not s then return 22 end
-    s:ClearAllPoints(); s:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -26)
-    s:SetWidth(math.max(120, w - 8))
-    return 52
+    page.weighLabel:ClearAllPoints(); page.weighLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -2); page.weighLabel:SetWidth(w)
+    -- the buttons on the right, the slider in what's left of the line under the label
+    local x = w - 8
+    page.mine:ClearAllPoints(); page.mine:SetPoint("TOPRIGHT", f, "TOPLEFT", x, -26); x = x - page.mine:GetWidth() - 14
+    if page.save:IsShown() then page.save:ClearAllPoints(); page.save:SetPoint("TOPRIGHT", f, "TOPLEFT", x, -26); x = x - page.save:GetWidth() - 14 end
+    if not s then return 46 end
+    s:ClearAllPoints(); s:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -22)
+    s:SetWidth(math.max(100, x - 4))
+    return 50
   end)
   local wf = page.weigh.frame
   page.weighLabel = Font(wf, "GameFontNormalSmall", "Weighing")
@@ -1933,16 +1982,15 @@ function MB.BuildRecommend(page)
       function() page.Refresh(); MB.Relayout() end)
     if ok then page.slider = s end
   end
-  page.mine = Flat(wf, "Your build's", function() MB.recommendMix = nil; page.Refresh(); MB.Relayout() end)
-  page.mine:SetWidth(84)
+  page.mine = BoxButton(wf, "Your build's", function() MB.recommendMix = nil; page.Refresh(); MB.Relayout() end)
   -- the weighing tried here, made your build's (the Overview's slider, and Settings')
-  page.save = Flat(wf, "Save to build", function()
+  page.save = BoxButton(wf, "Save to build", function()
     local v = MB.recommendMix
     if v == nil then return end
     MB.recommendMix = nil
     MB.SetBuildMix(v, true)
   end)
-  page.save:SetWidth(84); page.save:Hide()
+  page.save:Hide()
   page.line = B.Text(p1, "")
   page.bars = B.Bars(p1, 104, 52)
   page.rest = B.Text(p1, "")
@@ -1999,6 +2047,362 @@ function MB.RefreshSoon()
   local after = C_Timer and C_Timer.After
   if not after then MB.refreshPending = nil; return MB.Refresh() end
   after(0.5, function() MB.refreshPending = nil; MB.Refresh() end)
+end
+
+---------------------------------------------------------------------------
+-- Methodology (milestone 8): where each number comes from, how it's worked out (the stages the code
+-- takes, with your own numbers in them), how an item is judged, an item taken apart, and what's
+-- assumed. Nothing here works anything out that the engine doesn't: the item breakdown is the
+-- tooltip's own comparison (Tooltip.Evaluate, kept per item) read by ModelInspector.Verdict.
+---------------------------------------------------------------------------
+local function Tags(list)
+  local t = {}
+  for _, s in ipairs(list or {}) do t[#t + 1] = MB.SourceTag(s) end
+  return table.concat(t, ", ")
+end
+local function Lines(t) return table.concat(t, "\n") end
+local function Step(i, text) return string.format("%s%d.|r %s", GOLD, i, text) end
+local function InputLines(m)
+  local L = {}
+  for _, i in ipairs(m and m.inputs or {}) do
+    L[#L + 1] = "  " .. i.what .. ": " .. MB.SourceTag(i.source) .. (i.note and (DIM .. " (" .. i.note .. ")|r") or "")
+  end
+  return L
+end
+local function Value(m, dec)
+  if not m then return DIM .. "-|r" end
+  if m.state == "ok" then return Num(m.value, dec or 1) end
+  if m.state == "na" then return DIM .. "N/A|r" end
+  return WARN .. "Unknown|r"
+end
+
+-- the stages of each calculation (as Evaluator.Performance and the models do them)
+function MB.DpsStages(snap, ctx)
+  local L, i = {}, 0
+  local function add(t) i = i + 1; L[#L + 1] = Step(i, t) end
+  add("Your stats: the character sheet as read (with the buffs on you then). A change of gear is added through the sheet's own conversions (attack power per Strength, % per rating point...) and your talents'.")
+  if snap.melee then
+    add(string.format("The attack table against a target %d level(s) above you, filled in order, each row taking what's left: miss (5.0 / 5.2 / 5.4 / 9.0%% for 0-3 levels, +19%% while dual wielding, less your hit), dodge, parry (only from the front: tanks), glancing blows, crit (less 0.04%% a point of the target's defense over your skill), then hits.", snap.attacker.offset))
+    add("Auto attack: your average swing / weapon speed x (hit + glancing x (1 - its penalty) + crit x 2) / 100 x (1 + haste), and Flurry's haste by how often one of your last swings crit.")
+    add("Off-hand: (its damage per second + attack power / 14) x its speed x 0.5 a swing, with its own table.")
+    add("Weapon strikes (Stormstrike...): casts a second x your swing x the strike's weapon % x (hit + crit x 2) / 100. Other abilities learned from your fights or the logs: their damage then, scaled by your weapon and attack power now.")
+    add("Windfury and item procs: procs a second (the item's chance per landed hit, or procs a minute, with its internal cooldown) x the damage of one.")
+    add("Stat procs and use effects: averaged into your stats by their uptime (a proc: 1 - e^(-procs a second x duration); a use effect: duration / cooldown), then all of the above again.")
+  end
+  if snap.ranged then
+    add(string.format("Auto Shot: your average shot / ranged speed x (hit + crit x 2) / 100 x (1 + ranged haste), on a table of miss (less your ranged hit) and dodge for a target %d level(s) above you; no glancing blows.", snap.attacker.offset))
+  end
+  local spells = ctx and next(ctx.spells or {}) ~= nil
+  if spells then add("Spells: one cast = (direct + coefficient x spell power) x (1 - miss) x (1 + crit x 0.5) + (over-time + coefficient x spell power) x (1 - miss); x casts a second. Spell miss: 4 / 5 / 6 / 17% for 0-3 levels above, at least 1%, less your spell hit.") end
+  if spells then add("Mana: if the rotation costs more mana than you have over the fight, every spell is cast that much less (not for a rotation measured in your own fights).") end
+  add("Total: the sum of every part (the DPS section lists them).")
+  return L
+end
+function MB.HpsStages()
+  return {
+    Step(1, "One cast = (direct + coefficient x healing power) x (1 + spell crit x 0.5) + (over-time + coefficient x healing power)."),
+    Step(2, "x casts a second (your rotation), each heal its own part."),
+    Step(3, "Mana: a rotation that costs more than you have over the fight is cast that much less."),
+    Step(4, "Total: the sum of the heals. All healing counts: overhealing isn't known."),
+  }
+end
+function MB.TpsStages()
+  return {
+    Step(1, "Each damage part (auto attack, each ability, each spell) from the DPS calculation."),
+    Step(2, "x the threat multiplier for its school: (1 + %) of each of your talents, stances and forms that cover that school, multiplied together."),
+    Step(3, "Total: the sum. Abilities' own extra threat (Sunder Armor, Heroic Strike...) and threat from healing aren't counted."),
+  }
+end
+function MB.EhpStages(info)
+  info = info or {}
+  local L = {
+    Step(1, "The enemy's table against you, filled in order, each taking what's left: miss, dodge, parry, block (with a shield), crit (x 2), crushing blows (x 1.5, 15+ points of its skill over your defense, capped at 5 x your level), then hits. Miss and crit move 0.04% a point of its skill (5 x its level) against your defense."),
+    Step(2, "Armor cuts melee by armor / (armor + K), at most 75%. " .. (info.assumedK and "K from Classic's formula (Blizzard's armor effectiveness wasn't read)." or "K from Blizzard's own armor effectiveness, read in game.")),
+    Step(3, "Melee taken = (hit + crit x 2 + crushing x 1.5 + block x what a block lets through) / 100 x (1 - armor's cut). A block takes your block value off the swing."),
+    Step(4, "Magic taken = for each school, 1 - min(75%, 0.75 x resistance / (5 x the enemy's level)); weighted by your raid's schools at the level cap, else the five schools evenly."),
+    Step(5, "Taken = (1 - magic share) x melee + magic share x magic."),
+    Step(6, "Effective health = health / taken."),
+  }
+  if info.taken then
+    L[#L + 1] = DIM .. string.format("Yours: health %s / taken %.1f%% (melee %.1f%%, magic %.1f%%, %d%% of it magic; armor cuts %.1f%%, K %s) = %s.",
+      Num(info.health or 0), info.taken * 100, (info.melee or 0) * 100, (info.spell or 0) * 100, (info.magicShare or 0) * 100 + 0.5,
+      (info.armorReduction or 0) * 100, Num(info.armorK or 0), Num((info.health or 0) / info.taken)) .. "|r"
+  end
+  return L
+end
+function MB.ManaStages(plan)
+  local L = {
+    Step(1, "Mana you can spend a second = your mana pool / the fight's length + what you regain while casting."),
+    Step(2, "If the rotation costs more a second, every spell is cast that much less: x available / cost."),
+    Step(3, "Time to run dry casting nonstop = pool / (cost - regen)."),
+  }
+  if plan and plan.cost and plan.available then
+    L[#L + 1] = DIM .. string.format("Yours: %.1f mana a second spent, %.1f available%s.", plan.cost, plan.available,
+      plan.oom and string.format("; dry after %.0f s of nonstop casting", plan.oom) or "") .. "|r"
+  end
+  return L
+end
+
+-- the rows of "Your calculations": each with what it rests on, and the stages, inputs and limits
+function MB.CalcRows(snap, ctx)
+  local rows = {}
+  local mt = snap.metrics
+  local function add(key, name, value, sources, stages, inputs, out, limits)
+    local d = { GOLD .. "How it's worked out:|r" }
+    for _, l in ipairs(stages) do d[#d + 1] = l end
+    if inputs and #inputs > 0 then d[#d + 1] = GOLD .. "Inputs:|r"; for _, l in ipairs(inputs) do d[#d + 1] = l end end
+    if out then d[#d + 1] = GOLD .. "Output:|r " .. out end
+    if limits then d[#d + 1] = GOLD .. "Limits:|r " .. limits end
+    rows[#rows + 1] = { name, value, sources, key = key, detail = Lines(d) }
+  end
+  local m = mt.dps
+  if m.state ~= "na" then
+    add("dps", "Damage per second", Value(m), Tags(m.sources), MB.DpsStages(snap, ctx), InputLines(m),
+      m.state == "ok" and (Num(m.value, 1) .. " damage a second on one enemy") or (m.why or "not worked out"),
+      "one enemy; expected values (averages), not a simulation of single fights.")
+  end
+  m = mt.hps
+  if m.state ~= "na" then
+    add("hps", "Healing per second", Value(m), Tags(m.sources), MB.HpsStages(), InputLines(m),
+      m.state == "ok" and (Num(m.value, 1) .. " healing a second") or (m.why or "not worked out"), "theoretical: overhealing isn't known.")
+  end
+  m = mt.tps
+  if snap.tank and m.state ~= "na" then
+    add("tps", "Threat per second", Value(m), Tags(m.sources), MB.TpsStages(), InputLines(m),
+      m.state == "ok" and (Num(m.value, 1) .. " threat a second") or (m.why or "not worked out"), "abilities' own threat and healing threat aren't counted.")
+  end
+  m = mt.ehp
+  local info
+  if m.info then info = {}; for k, v in pairs(m.info) do info[k] = v end; info.health = m.health end
+  add("ehp", "Effective health", Value(m, 0), Tags(m.sources), MB.EhpStages(info), InputLines(m),
+    m.state == "ok" and (Num(m.value) .. " raw damage before you die") or (m.why or "not worked out"),
+    "an average of the hits you take, not a fight: no heals, no burst, no spikes.")
+  local plan = snap.manaPlan
+  if plan and plan.status and plan.status ~= "na" then
+    add("mana", "Mana", (plan.label and (WHITE .. plan.label .. "|r")) or "", MB.SourceTag("Game data") .. ", " .. MB.SourceTag(snap.rotation.class or "Assumed"),
+      MB.ManaStages(plan), nil, plan.why or (plan.limit and string.format("spells cast at %d%% of the rotation's rate", math.floor(plan.limit * 100 + 0.5))),
+      "the fight's length is a setting (/eqn fight); drinking between fights isn't counted.")
+  end
+  add("weights", "Stat weights", DIM .. "per point|r", DIM .. "as the numbers they move|r", {
+    Step(1, "Your stats with +N of one stat (the same conversions as a gear change)."),
+    Step(2, "Every number worked out again, all of the above."),
+    Step(3, "Weight = (the number with it / the number now - 1) x 100 / N: % a point."),
+  }, nil, "the Stat Weights section", "for small changes: each is one stat on its own, so added together they don't make an item's worth.")
+  add("verdict", "Upgrade / Downgrade", DIM .. "per item|r", DIM .. "as the numbers they move|r", {
+    Step(1, "The item in each slot it can go in, as a whole setup (see How an item is judged)."),
+    Step(2, string.format("Score = (1 - weighing) x %s %% + weighing x effective health %%. Your weighing: %s.", MAIN_SHORT[snap.main] or "DPS", MB.WeighText(snap.main, snap.mix or 0))),
+    Step(3, string.format("Under %d%% either way: About the same.", ns.Bridge and ns.Bridge.SAME or 1)),
+  }, nil, "the verdict on the item's tooltip", "only what the evaluator counts: an effect it can't read is named, not guessed.")
+  return rows
+end
+
+-- How an item is judged: the pipeline, with your numbers in it
+function MB.PipelineText(snap)
+  local main = snap.main
+  local word = MAIN_SHORT[main] or "DPS"
+  local same = ns.Bridge and ns.Bridge.SAME or 1
+  local L = {
+    Step(1, "The baseline: your character as read, gear and all, worked out once (every number in this tab)."),
+    Step(2, "The setups: the item in each slot it can go in (both rings, both trinkets, main or off hand). A two-hander empties your off-hand; an off-hand under your two-hander comes with your best one-hander from your bags. An item you wear, or a unique one you wear already, isn't compared."),
+    Step(3, "For each setup, the stats that change: what goes out comes off, what comes in goes on, through your sheet's own conversions. Set bonuses gained or lost count when they're plain stats; one that isn't is named."),
+    Step(4, "Weapons: a new weapon's damage and speed replace yours. A weapon type you haven't trained up is valued at your trained skill, and today's number is noted."),
+    Step(5, "Enchants and effects: your enchant stays on the slot (it isn't on the new item). Procs and use effects the engine reads are counted (procs a minute, or a chance per hit; an unknown rate is once a minute and said). One it can't read is named."),
+    Step(6, "Every number worked out again for the setup: " .. (snap.tank and "damage, threat" or (snap.healer and "healing, damage" or "damage")) .. " and effective health, each as a % of yours."),
+    Step(7, string.format("The main number: yours is %s (%s). Tanks: threat; healers: healing; everyone else: damage; with none of them, effective health.", word, (snap.tank and "you tank") or (snap.healer and "you heal") or "your role")),
+    Step(8, string.format("Score = (1 - weighing) x %s %% + weighing x effective health %%. Your weighing: %s (your build's slider).", word, MB.WeighText(main, snap.mix or 0))),
+    Step(9, "The best setup by score is the one shown; the others are left out."),
+    Step(10, string.format("The verdict: Upgrade or Downgrade by the score, About the same under %d%% either way; Upgrade too for an empty slot.", same)),
+    "",
+    DIM .. "Each number moves on its own (damage +3%, effective health -1%); the verdict is one score from them, weighed by your build. An item can raise damage and still be a Downgrade if your build weighs survivability more, and the other way round.|r",
+  }
+  return Lines(L)
+end
+
+-- An item, step by step: the tooltip's comparison read out
+local KIND_WORD = { upgrade = "Upgrade", new = "Upgrade", downgrade = "Downgrade", same = "About the same" }
+function MB.FactorName(f)
+  if f.special then return ns.Engine.ModelInspector.FACTOR_NAME[f.stat] end
+  return string.format("%+d %s", f.amount or 0, WI().StatName(f.stat))
+end
+function MB.BreakdownText(v, link, c)
+  if not v or v.status ~= "ok" then return nil end
+  local L = {}
+  local function names(list)
+    local t = {}
+    for _, it in ipairs(list) do t[#t + 1] = (it.link or it.name or "?") .. (it.slotName and (DIM .. " (" .. it.slotName .. ")|r") or "") end
+    return table.concat(t, ", ")
+  end
+  L[#L + 1] = GOLD .. "In:|r " .. (#v.added > 0 and names(v.added) or link)
+  L[#L + 1] = GOLD .. "Out:|r " .. (#v.removed > 0 and names(v.removed) or (DIM .. "nothing: an empty slot|r"))
+  if #v.others > 0 then
+    local t = {}
+    for _, o in ipairs(v.others) do t[#t + 1] = (o.slotName or "?") .. " " .. (o.score and string.format("%+.2f%%", o.score) or (DIM .. (o.status or "") .. "|r")) end
+    L[#L + 1] = DIM .. "Also tried: " .. table.concat(t, ", ") .. " (the best is shown)|r"
+  end
+  if #v.stats > 0 then
+    local t = {}
+    for _, s in ipairs(v.stats) do t[#t + 1] = string.format("%+g %s", s.amount, WI().StatName(s.key)) end
+    L[#L + 1] = GOLD .. "Stats that change:|r " .. table.concat(t, ", ")
+  end
+  for _, s in ipairs(v.setGained) do L[#L + 1] = GOLD .. "Set bonus gained:|r " .. s end
+  for _, s in ipairs(v.setLost) do L[#L + 1] = GOLD .. "Set bonus lost:|r " .. s end
+  for _, s in ipairs(v.setUnknown) do L[#L + 1] = WARN .. "Not counted (not a plain stat): " .. s .. "|r" end
+  for _, s in ipairs(v.carry) do L[#L + 1] = DIM .. "Your enchant stays on the slot: " .. s .. "|r" end
+  for _, s in ipairs(v.lost) do L[#L + 1] = WARN .. "Effect of what comes out, not counted: " .. s .. "|r" end
+  if #v.assumedRates > 0 then L[#L + 1] = DIM .. "Proc rate assumed (once a minute): " .. table.concat(v.assumedRates, ", ") .. "|r" end
+  for _, n in ipairs(v.notes) do L[#L + 1] = DIM .. n .. "|r" end
+  L[#L + 1] = GOLD .. "Your numbers with it:|r"
+  for _, m in ipairs(v.metrics) do
+    L[#L + 1] = string.format("  %s%s %s -> %s (%s)%s", m.main and WHITE or "", METRIC_NAMES[m.key], m.before and Num(m.before, m.key == "ehp" and 0 or 1) or "-",
+      m.after and Num(m.after, m.key == "ehp" and 0 or 1) or "-", SignedPct(m.pct), m.main and "|r" or "")
+  end
+  if #v.factors > 0 then
+    L[#L + 1] = GOLD .. "What decided it|r " .. DIM .. "(each on its own, scored at your weighing; together they don't add up exactly: stats work together)|r"
+    for i, f in ipairs(v.factors) do
+      if i > 8 then L[#L + 1] = DIM .. string.format("  %d more", #v.factors - 8) .. "|r"; break end
+      local col = (f.score or 0) > 0.005 and "|cff33dd55" or ((f.score or 0) < -0.005 and "|cffff5544" or DIM)
+      L[#L + 1] = string.format("  %s%s|r %s", col, f.score and string.format("%+.2f%%", f.score) or "-", MB.FactorName(f))
+    end
+  end
+  local mainPct, ehpPct
+  for _, m in ipairs(v.metrics) do if m.key == v.main then mainPct = m.pct end; if m.key == "ehp" then ehpPct = m.pct end end
+  if v.main ~= "ehp" and mainPct and ehpPct then
+    L[#L + 1] = GOLD .. "Score:|r " .. string.format("%d%% x %s + %d%% x %s = %s", math.floor((1 - v.mix) * 100 + 0.5), SignedPct(mainPct),
+      math.floor(v.mix * 100 + 0.5), SignedPct(ehpPct), SignedPct(v.score))
+  else
+    L[#L + 1] = GOLD .. "Score:|r " .. SignedPct(v.score)
+  end
+  if c and KIND_WORD[c.kind] then
+    local same = ns.Bridge and ns.Bridge.SAME or 1
+    L[#L + 1] = GOLD .. "Verdict:|r " .. WHITE .. KIND_WORD[c.kind] .. "|r" .. DIM ..
+      (c.kind == "new" and " (into an empty slot)" or (c.kind == "same" and string.format(" (under %d%% either way)", same) or "")) .. "|r"
+  end
+  if #v.reasons > 0 then L[#L + 1] = DIM .. "Confidence " .. tostring(v.confidence) .. ": " .. table.concat(v.reasons, "; ") .. ".|r" end
+  return Lines(L)
+end
+
+function MB.BuildMethod(page)
+  page.status = B.Text(page.col, ""); page.status.visible = false
+  ---- 1. sources
+  local p1 = Part(page, 1, "Where the numbers come from", true).body
+  page.sources = B.Table(p1, { { "Source", 76 }, { "Meaning", 0 } })
+  local rows = {}
+  for i, s in ipairs(MB.SOURCES) do rows[i] = { s[1], s[3], colors = { [1] = s[2] } } end
+  page.sources.SetRows(rows)
+  B.Text(p1, DIM .. "Each number in this tab says what it rests on with these words, in these colours.|r")
+  ---- 2. each calculation
+  local p2 = Part(page, 2, "Your calculations", true).body
+  page.calc = B.Table(p2, { { "Calculation", 0 }, { "Yours", 62, "RIGHT" }, { "Rests on", 120 } }, "method/calc")
+  B.Text(p2, DIM .. "Click one for how it's worked out (the stages the code takes, in order), its inputs and where each comes from, what it gives, and its limits.|r")
+  ---- 3. the pipeline
+  local p3 = Part(page, 3, "How an item is judged", false).body
+  page.pipeline = B.Text(p3, "")
+  ---- 4. an item, step by step
+  local p4 = Part(page, 4, "An item, step by step", false).body
+  B.Text(p4, "Drop an item on the box, or click in it and shift-click an item, to see how its tooltip verdict was reached.")
+  page.itemBox = MB.ItemBox(p4, function(link) page.Show(link) end)
+  page.itemHead = B.Text(p4, DIM .. "No item yet.|r")
+  page.tooltip = B.Text(p4, ""); page.tooltip.visible = false
+  page.verdict = B.Text(p4, ""); page.verdict.visible = false
+  page.toWhatIf = B.Custom(p4, function(f, w)
+    page.toWhatIfBtn:ClearAllPoints(); page.toWhatIfBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -4)
+    return 26
+  end)
+  page.toWhatIfBtn = BoxButton(page.toWhatIf.frame, "Try it in What-If", function() page.SendToWhatIf() end)
+  page.toWhatIf.visible = false
+  ---- 5. assumptions
+  local p5 = Part(page, 5, "Assumptions and limits", false).body
+  page.assume = B.Text(p5, "")
+
+  function page.Show(link)
+    page.link, page.tries = link, (page.link == link and page.tries or 0)
+    page.Refresh(); MB.Relayout()
+  end
+  function page.SendToWhatIf()
+    local st, ctx = MB.WhatIfStore(), Ctx()
+    if not (st and ctx and page.link) then return end
+    local W = WI()
+    local name = (page.link:match("|h%[(.-)%]|h") or "Item"):sub(1, W.NAME_LEN)
+    local sc, why = W.Create(st, name)
+    if not sc then page.itemHead.SetText(WARN .. tostring(why) .. ": delete one under What-If first.|r"); MB.Relayout(); return end
+    local ok, err = W.Place(ctx, st, sc.id, page.link)
+    if not ok then W.Delete(st, sc.id); page.itemHead.SetText(WARN .. tostring(err) .. ".|r"); MB.Relayout(); return end
+    MB.Select("whatif")
+  end
+
+  function page.ItemRefresh(ctx)
+    local link = page.link
+    page.tooltip.visible, page.verdict.visible, page.toWhatIf.visible = false, false, false
+    if not link then page.itemHead.SetText(DIM .. "No item yet.|r"); return end
+    local Eng = ns.Engine
+    local ok, res = pcall(Eng.Tooltip.Evaluate, link)
+    if not ok or type(res) ~= "table" then page.itemHead.SetText(WARN .. "Couldn't be compared: " .. tostring(res) .. ".|r"); return end
+    if res.status == "loading" then
+      page.itemHead.SetText(link .. DIM .. ": waiting for its data from the server...|r")
+      page.tries = (page.tries or 0) + 1
+      if page.tries <= 20 and C_Timer and C_Timer.After then
+        C_Timer.After(0.5, function() if page.link == link and MB.current == "method" and MB.IsOpen() then page.Refresh(); MB.Relayout() end end)
+      end
+      return
+    end
+    page.tries = 0
+    local v = Eng.ModelInspector.Verdict(ctx, res)
+    -- the tooltip's own lines (the same function draws them)
+    local lines = ns.Display and ns.Display.Lines and select(1, ns.Display.Lines(link))
+    local c = ns.Bridge and ns.Bridge.Compare(link)
+    if v.status ~= "ok" then
+      page.itemHead.SetText(link .. ": " .. DIM .. tostring(v.why or v.status) .. ".|r")
+      if lines then page.tooltip.visible = true; page.tooltip.SetText(GOLD .. "The tooltip says:|r\n" .. Lines(lines)) end
+      return
+    end
+    page.itemHead.SetText(link .. DIM .. string.format(": in your %s", v.slotName or "slot") .. "|r")
+    if lines then page.tooltip.visible = true; page.tooltip.SetText(GOLD .. "The tooltip says:|r\n" .. Lines(lines)) end
+    page.verdict.visible = true
+    page.verdict.SetText(MB.BreakdownText(v, link, c))
+    page.toWhatIf.visible = true
+  end
+
+  function page.Refresh()
+    local snap = MB.Snapshot()
+    MB.UpdateGlance(snap)
+    local ctx = Ctx()
+    if not (snap.ok and ctx) then
+      NotRead(page, snap.ok and { state = "unknown", why = "the engine isn't loaded" } or snap)
+      page.calc.SetRows({}); page.pipeline.SetText(""); page.assume.SetText(""); page.itemHead.SetText(DIM .. "Not available until your character is read.|r")
+      page.tooltip.visible, page.verdict.visible, page.toWhatIf.visible = false, false, false
+      return
+    end
+    page.status.visible = snap.incomplete ~= nil
+    page.status.SetText(snap.incomplete and (WARN .. "Incomplete: " .. snap.incomplete .. ".|r") or "")
+    page.calc.SetRows(MB.CalcRows(snap, ctx))
+    page.pipeline.SetText(MB.PipelineText(snap))
+    page.assume.SetText(MB.AssumeText(snap, ctx))
+    page.ItemRefresh(ctx)
+  end
+end
+
+-- Assumptions and limits: the settings that stand for what isn't known, and the model's own
+-- assumptions for this character (Evaluator.Assumptions, the same list Shift shows on a tooltip)
+function MB.AssumeText(snap, ctx)
+  local L = { GOLD .. "Settings that stand in for what isn't known|r " .. DIM .. "(Settings: Your build and the engine's settings)|r" }
+  local info = snap.metrics.ehp and snap.metrics.ehp.info or {}
+  L[#L + 1] = string.format("  The enemy: level %d (yours +%d).", snap.attacker.level, snap.attacker.offset)
+  local fight = (snap.mana and snap.mana.fight) or ctx.fightLength or (ns.Engine.Evaluator.FIGHT_LENGTH)
+  L[#L + 1] = string.format("  A fight: %d seconds (for mana).", fight)
+  if info.magicShare then L[#L + 1] = string.format("  Magic: %d%% of the damage you take.", math.floor(info.magicShare * 100 + 0.5)) end
+  if info.swingRaw then L[#L + 1] = string.format("  The enemy's swing: %s before armor.", Num(info.swingRaw)) end
+  L[#L + 1] = "  How often you use each ability: " .. MB.SourceTag(snap.rotation.class or "Assumed") .. (snap.rotation.note and (DIM .. " (" .. snap.rotation.note .. ")|r") or "")
+  L[#L + 1] = "  Your weighing: " .. MB.WeighText(snap.main, snap.mix or 0) .. "."
+  L[#L + 1] = GOLD .. "Assumed for you|r " .. DIM .. "(Classic's rules where Forever's aren't known; Shift on a tooltip lists these too)|r"
+  if #(snap.assumptions or {}) == 0 then L[#L + 1] = DIM .. "  None for your character.|r" end
+  for _, a in ipairs(snap.assumptions or {}) do L[#L + 1] = "  - " .. a end
+  L[#L + 1] = GOLD .. "Always|r"
+  L[#L + 1] = "  - Expected values: averages over many hits, not a simulation of single fights."
+  L[#L + 1] = "  - One enemy at a time; no movement, no downtime."
+  L[#L + 1] = "  - Your stats are the character sheet's as read, with whatever buffs are on you then."
+  L[#L + 1] = "  - An item effect the engine can't read isn't counted: it's named, not guessed."
+  if snap.skillNote then L[#L + 1] = "  - " .. snap.skillNote .. ": weapons are valued at your trained skill." end
+  return Lines(L)
 end
 
 ---------------------------------------------------------------------------

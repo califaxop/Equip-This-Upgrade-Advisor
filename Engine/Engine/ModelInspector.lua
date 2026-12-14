@@ -702,4 +702,59 @@ function MI.Get()
   return snap
 end
 
+-- An item's verdict, step by step (Methodology): read from the tooltips' own comparison (res:
+-- Evaluator.Compare, or the tooltip's kept copy of it). Nothing is worked out again but each factor's
+-- score: Evaluator.Score of a part the comparison already has (each stat on its own, the weapon, the
+-- item effects). Pure: reads ctx and res, returns copies.
+MI.FACTOR_NAME = { WEAPON = "the weapon itself (damage and speed)", EFFECTS = "item effects (procs, use effects)" }
+function MI.Verdict(ctx, res)
+  local Ev = ns.Evaluator
+  if not (ctx and ctx.base) then return { status = "unknown", why = "your character isn't read yet" } end
+  if not res then return { status = "unknown", why = "no comparison" } end
+  local b = res.best
+  if res.status ~= "ok" or not b then return { status = res.status or "unknown", why = res.why, code = res.code } end
+  local main = Ev.MainMetric(ctx)
+  local function names(list)
+    local t = {}
+    for _, it in ipairs(list or {}) do t[#t + 1] = { name = it.name, link = it.link, slot = it.slot, slotName = it.slotName } end
+    return t
+  end
+  local out = { status = "ok", main = main, mix = math.max(0, math.min(1, ctx.mix or 0)), slot = b.slot, slotName = b.slotName,
+    score = Ev.Score(ctx, b), removed = names(b.removed), added = names(b.added), metrics = {}, stats = {}, factors = {},
+    setGained = Copy(b.setGained or {}), setLost = Copy(b.setLost or {}), setUnknown = Copy(b.setUnknown or {}),
+    carry = Copy(b.carry or {}), lost = {}, assumedRates = Copy(b.assumedRates or {}), notes = Copy(b.notes or {}),
+    reasons = Copy(res.reasons or {}), confidence = res.confidence, others = {} }
+  for _, e in ipairs(b.lost or {}) do if type(e) == "string" then out.lost[#out.lost + 1] = e end end
+  -- each number: before, with the item, and the % (only those the comparison has)
+  for _, m in ipairs({ "dps", "hps", "tps", "ehp" }) do
+    if b[m] ~= nil then
+      out.metrics[#out.metrics + 1] = { key = m, pct = b[m], before = ctx.base[m], after = b.perf and b.perf[m], main = m == main }
+    end
+  end
+  -- the stats that change (gear, set bonuses), in the weights' order, then the rest by name
+  local order = {}
+  for i, k in ipairs(Ev.WEIGHT_STATS) do order[k] = i end
+  for k, d in pairs(b.delta or {}) do
+    if type(d) == "number" and d ~= 0 then out.stats[#out.stats + 1] = { key = k, amount = d } end
+  end
+  table.sort(out.stats, function(x, y)
+    local a, c = order[x.key] or 999, order[y.key] or 999
+    if a ~= c then return a < c end
+    return tostring(x.key) < tostring(y.key)
+  end)
+  -- the factors: each part's own score at your weighing, largest first
+  for _, p in ipairs(b.parts or {}) do
+    out.factors[#out.factors + 1] = { stat = p.stat, amount = p.amount, special = MI.FACTOR_NAME[p.stat] ~= nil,
+      score = Ev.Score(ctx, p), main = p[main], ehp = p.ehp }
+  end
+  table.sort(out.factors, function(x, y) return math.abs(x.score or 0) > math.abs(y.score or 0) end)
+  -- the other setups tried (the other ring slot...), with their scores
+  for _, o in ipairs(res.options or {}) do
+    if o ~= b then
+      out.others[#out.others + 1] = { slotName = o.slotName, status = o.status, score = o.status == "ok" and Ev.Score(ctx, o) or nil }
+    end
+  end
+  return out
+end
+
 function MI.Forget() MI.cache = nil end
