@@ -1368,10 +1368,13 @@ end
 function MB.BuildMixRow(page, col)
   page.mixRow = B.Custom(col, function(f, w)
     page.mixLabel:ClearAllPoints(); page.mixLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -4); page.mixLabel:SetWidth(w)
-    if not page.mixSlider then return 34 end
-    page.mixSlider:ClearAllPoints(); page.mixSlider:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -38)
+    local top = 4 + math.ceil(page.mixLabel:GetStringHeight() or 24)
+    if not page.mixSlider then return top + 4 end
+    -- the slider's middle as far below the label as it is above the note (the next block, 8 below this one)
+    local c = top + 18
+    page.mixSlider:ClearAllPoints(); page.mixSlider:SetPoint("LEFT", f, "TOPLEFT", 0, -c)
     page.mixSlider:SetWidth(math.max(120, w - 8))
-    return 64
+    return c + 10
   end)
   page.mixLabel = Font(page.mixRow.frame, "GameFontNormalSmall", "Weighing")
   page.mixLabel:SetJustifyH("LEFT")
@@ -1967,7 +1970,8 @@ function MB.BuildRecommend(page)
     page.mine:ClearAllPoints(); page.mine:SetPoint("TOPRIGHT", f, "TOPLEFT", x, -26); x = x - page.mine:GetWidth() - 14
     if page.save:IsShown() then page.save:ClearAllPoints(); page.save:SetPoint("TOPRIGHT", f, "TOPLEFT", x, -26); x = x - page.save:GetWidth() - 14 end
     if not s then return 46 end
-    s:ClearAllPoints(); s:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -22)
+    -- level with the buttons: the slider's middle on theirs
+    s:ClearAllPoints(); s:SetPoint("LEFT", f, "TOPLEFT", 0, -26 - page.mine:GetHeight() / 2)
     s:SetWidth(math.max(100, x - 4))
     return 50
   end)
