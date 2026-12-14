@@ -1265,7 +1265,7 @@ T.Test("5.5.0 M9: the whole tab used end to end changes nothing of yours but Wha
   MOCK.BAGS, ChatFrameUtil = {}, nil
 end)
 
-T.Test("5.5.0: build presets linked to Equipment Manager sets: the set's menu, applied when the set goes on", function()
+T.Test("5.6.0: build presets: the set's menu opens the Build Presets window; create, edit, delete, choose; applied when the set goes on", function()
   -- Blizzard's Equipment Manager and menu, as Forever has them (C_EquipmentSet, Menu.ModifyMenu)
   local sets = { [1] = { name = "Tank", worn = false, n = 17 }, [2] = { name = "DPS", worn = true, n = 17 } }
   C_EquipmentSet = {
@@ -1277,64 +1277,76 @@ T.Test("5.5.0: build presets linked to Equipment Manager sets: the set's menu, a
   local focus
   GetMouseFoci = function() return { focus } end
   local ns = loadEQT()
-  local P, B = ns.Presets, ns.Bridge
+  local P, PU, B = ns.Presets, ns.PresetsUI, ns.Bridge
   T.Ok(modify.MENU_PAPERDOLL_FRAME, "the set menu is added to")
   local said = {}
   local print0 = ns.Print
   ns.Print = function(m) said[#said + 1] = m end
-  -- a menu recorder: the entries the menu would show
-  local function Open(setID)
+  -- the set's menu: one entry, naming the set's preset, opening the window for that set
+  local function Menu(setID)
     local root = { items = {} }
-    local function item(kind, text, a, b)
-      local it = { kind = kind, text = text, a = a, b = b }
+    local function item(kind, text, a)
+      local it = { kind = kind, text = text, a = a }
       function it.SetTooltip(_, f) it.tip = f end
       root.items[#root.items + 1] = it
       return it
     end
     function root.CreateDivider() return item("divider") end
     function root.CreateTitle(_, t) return item("title", t) end
-    function root.CreateRadio(_, t, is, set) return item("radio", t, is, set) end
+    function root.CreateRadio(_, t, a) return item("radio", t, a) end
     function root.CreateButton(_, t, f) return item("button", t, f) end
     local btn = { setID = setID }
     focus = { GetParent = function() return btn end }   -- (the gear icon, on the set's button)
     modify.MENU_PAPERDOLL_FRAME(nil, root)
-    local by = {}
-    for _, it in ipairs(root.items) do if it.text then by[it.text] = it end end
-    return root, by
+    return root
   end
-  -- the "New Set" button (no set): nothing added
-  local r0 = Open(nil); T.Eq(#r0.items, 0, "no set under the mouse: nothing added")
-  -- a fresh character: only None and Use my current build
-  local _, m = Open(1)
-  T.Ok(m["Equip This! build"] and m["None (don't change)"] and m["Use my current build"])
-  T.Ok(m["None (don't change)"].a(), "None to start with")
-  -- tanking build saved for the Tank set from its menu
+  T.Eq(#Menu(nil).items, 0, "the New Set button (no set): nothing added")
+  local m = Menu(1)
+  T.Eq(m.items[2].text, "Equip This! build: none")
+  m.items[2].a()
+  local w = PU.Window()
+  T.Ok(w and w:IsShown(), "the window opens")
+  T.Eq(PU.Selected(), "", "for a set with none: None selected")
+  -- + New preset: the editor, starting from your build as it is; nothing added until Apply
   B.SetBuild("survival"); B.SetTank(true)
-  m["Use my current build"].a()
-  T.Ok(P.Find("Tank"), "a preset named after the set")
-  T.Eq(P.Store().sets[1], "Tank")
-  T.Ok(P.Describe(P.Find("Tank")):find("Tanking", 1, true), P.Describe(P.Find("Tank")))
-  -- a damage preset saved in Settings' way, linked to the DPS set (worn): applied at once
+  local ed = PU.Edit(true)
+  T.Ok(ed:IsShown()); T.Eq(#P.Store().list, 0, "not added before Apply")
+  -- your own name, typed and Apply clicked (the box keeps its focus: read from it)
+  ed.nameBox:SetText("Tank Shaman")
+  T.Ok(PU.ApplyEdit()); T.Ok(not ed:IsShown())
+  local tank = P.Find("Tank Shaman")
+  T.Ok(tank, "saved under the name typed"); T.Ok(tank.tank and tank.build == "survival")
+  T.Eq(PU.Selected(), "Tank Shaman")
+  -- refused: a clash, nothing, too long (said in the editor, which stays open)
+  PU.Edit(true); ed.nameBox:SetText("Tank Shaman"); T.Ok(not PU.ApplyEdit()); T.Ok(ed.err:GetText():find("already", 1, true))
+  ed.nameBox:SetText("   "); T.Ok(not PU.ApplyEdit())
+  ed.nameBox:SetText(string.rep("x", P.NAME_LEN + 1)); T.Ok(not PU.ApplyEdit()); T.Ok(ed:IsShown())
+  -- a damage preset
   B.SetTank(false); B.SetBuild("damage")
-  T.Eq(P.RoleName(), "Damage")
-  local dps = P.Save(P.FreeName(P.RoleName()))
-  T.Eq(dps.name, "Damage")
+  PU.Edit(true); ed.nameBox:SetText("Damage"); T.Ok(PU.ApplyEdit())
+  T.Ok(not P.Find("Damage").tank)
+  -- choose for the Tank set (not worn): linked, build unchanged until it's put on
+  PU.Select("Tank Shaman"); PU.Choose()
+  T.Eq(P.Store().sets[1], "Tank Shaman"); T.Eq(B.Build(), "damage")
+  T.Eq(Menu(1).items[2].text, "Equip This! build: Tank Shaman", "the menu names it")
+  -- the DPS set (worn): linked to Damage, used at once
   B.SetBuild("balanced")
-  local _, m2 = Open(2)
-  T.Ok(m2[dps.name] and m2.Tank, "the presets are listed")
-  m2[dps.name].b()
+  Menu(2).items[2].a()
+  PU.Select("Damage"); PU.Choose()
   T.Eq(B.Build(), "damage", "linked to the set you're wearing: used now")
-  T.Ok(m2[dps.name].a() and not m2.Tank.a(), "its radio is the one ticked")
-  -- your own name: the set's link follows it; a clash, nothing, or too long is refused
-  T.Ok(P.Rename("Tank", "  Bear tank  ")); T.Eq(P.Store().sets[1], "Bear tank"); T.Eq(P.Find("Tank"), nil)
-  T.Eq(select(2, P.Rename("Bear tank", dps.name)), "there's already a preset called \"Damage\"")
-  T.Ok(not P.Rename("Bear tank", "   ")); T.Ok(not P.Rename("Bear tank", string.rep("x", P.NAME_LEN + 1)))
-  T.Ok(P.Find("Bear tank"), "still there after a refused rename")
   -- the Tank set put on (Equipment Manager's swap): tanking
   sets[1].worn, sets[2].worn = true, false
   MOCK.Fire("EQUIPMENT_SWAP_FINISHED", true, 1); MOCK.Fire("PLAYER_EQUIPMENT_CHANGED"); MOCK.RunTimers()
   T.Eq(B.Build(), "survival"); T.Ok(B.IsTank(), "tanking")
-  T.Ok(said[#said]:find("wearing \"Tank\"", 1, true) and said[#said]:find("Bear tank", 1, true), said[#said])
+  T.Ok(said[#said]:find("wearing \"Tank\"", 1, true) and said[#said]:find("Tank Shaman", 1, true), said[#said])
+  -- edit the preset in use (rename, Balanced): its set follows the name, and it's used again at once
+  Menu(1).items[2].a()
+  PU.Select("Tank Shaman")
+  PU.Edit(false); ed.nameBox:SetText("Bear")
+  local d = P.Find("Tank Shaman")
+  T.Ok(d, "unchanged until Apply")
+  T.Ok(PU.ApplyEdit())
+  T.Eq(P.Find("Tank Shaman"), nil); T.Ok(P.Find("Bear")); T.Eq(P.Store().sets[1], "Bear", "the set follows the new name")
   -- a change made afterwards stays (not put back at every equipment change)
   B.SetBuild("balanced")
   MOCK.Fire("PLAYER_EQUIPMENT_CHANGED"); MOCK.RunTimers()
@@ -1346,30 +1358,34 @@ T.Test("5.5.0: build presets linked to Equipment Manager sets: the set's menu, a
   sets[2].worn = true
   MOCK.Fire("PLAYER_EQUIPMENT_CHANGED"); MOCK.RunTimers()
   T.Eq(B.Build(), "damage"); T.Ok(not B.IsTank())
-  -- None unlinks; a set with no preset changes nothing
-  local _, m3 = Open(2)
-  m3["None (don't change)"].b()
+  -- None for the DPS set: unlinked; putting it on changes nothing
+  Menu(2).items[2].a()
+  PU.Select(""); PU.Choose()
   T.Eq(P.Store().sets[2], nil)
   B.SetBuild("leveling")
-  sets[1].worn, sets[2].worn = false, true
   MOCK.Fire("EQUIPMENT_SWAP_FINISHED", true, 2); MOCK.RunTimers()
   T.Eq(B.Build(), "leveling", "an unlinked set: your build as it was")
-  -- a deleted set: its link dropped; a deleted preset: unlinked
+  -- on its own (Settings' Manage presets): Use now
+  PU.Open(nil)
+  PU.Select("Bear"); PU.Choose()
+  T.Ok(B.IsTank(), "used now")
+  -- Delete: gone, unlinked
+  PU.Select("Bear"); PU.Window()  -- (selected)
+  P.Delete("Bear")
+  T.Eq(P.Find("Bear"), nil); T.Eq(P.Store().sets[1], nil)
+  -- a deleted set: its link dropped
+  P.Store().sets[1] = "Damage"
   sets[1] = nil
   MOCK.Fire("EQUIPMENT_SETS_CHANGED")
   T.Eq(P.Store().sets[1], nil, "the set's gone: so is its link")
-  P.Store().sets[2] = dps.name
-  P.Delete(dps.name)
-  T.Eq(P.Store().sets[2], nil); T.Eq(P.Find(dps.name), nil)
-  -- Settings, Your Build: the Presets part builds with presets in it, and has a Name box
-  local okW, w = pcall(ns.OpenOptions)
-  T.Ok(okW and w, "the settings window: " .. tostring(w))
+  -- Settings, Your Build: the Presets part (Manage presets...)
+  local okW, win = pcall(ns.OpenOptions)
+  T.Ok(okW and win, "the settings window: " .. tostring(win))
   local labels = {}
-  for _, e in ipairs(okW and w.index or {}) do labels[e.label] = true end
-  T.Ok(labels.Preset and labels.Name and labels["Save current build"] and labels["Delete this preset"], "the Presets part's rows")
+  for _, e in ipairs(okW and win.index or {}) do labels[e.label] = true end
+  T.Ok(labels.Presets and labels["Your presets"], "the Presets part's rows")
   -- kept per character
-  local key = ns.CharKey()
-  T.Ok(ns.db.presets[key] and ns.db.presets[key].list, "under this character")
+  T.Ok(ns.db.presets[ns.CharKey()] and ns.db.presets[ns.CharKey()].list, "under this character")
   -- no Equipment Manager or menu: nothing breaks
   C_EquipmentSet, Menu, GetMouseFoci = nil, nil, nil
   T.Eq(P.WornSet(), nil); P.Check(); P.Prune()

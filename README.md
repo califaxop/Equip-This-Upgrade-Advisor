@@ -9,7 +9,7 @@ Equip This! isn't a list of stat weights. It tries every item on your own charac
 ## Build the character you want
 - **You decide what "better" means.** One slider, from More Damage (or More Healing; More Threat for tanks) to More Survivability, with presets: Damage, Leveling (the default while you level), Balanced, Survival / Tanking. Every tooltip says what its verdict is for: "Upgrade +4.2% for your build (75% damage / 25% survival)".
 - **Tank, heal or fight players.** Tick "I tank" with any class for threat and a tank's survivability (your stance, form or aura's threat, from Forever's own data). Healers get healing and mana. Optional PvP numbers (burst, sustained damage and survival against players) use PvP's own assumptions, not PvE's.
-- **A build for each set.** Save your build as a preset and link it to a set in Blizzard's Equipment Manager (the gear icon on the set, "Equip This! build"). Put the set on and Equip This! switches to it: your tank set judged for tanking, your healing set for healing.
+- **A build for each set.** Save your build as a preset and link it to a set in Blizzard's Equipment Manager (the gear icon on the set, "Equip This! build"). Create, edit and delete presets in the small Build Presets window, also under Settings, Your Build, "Manage presets...". Put the set on and Equip This! switches to it: your tank set judged for tanking, your healing set for healing.
 - **Gear for where you're going.** Pick a spec other than the one your talents say, and the raid you're gearing for at 60 (how much of what hits you is magic). Set how long your fights last, and Intellect, Spirit and mana regen are worth what they're worth over that fight.
 
 ## Numbers from how you play
@@ -62,7 +62,7 @@ New versions come out every **Wednesday at 12:00 UTC** (8 PM Philippine time, 8 
 Found a bug, have feedback or want a feature? Click **Bugs & Feedback** at the top right of the settings window (or type `/eqt bug`): it gives you the form's link and, for a bug, a line to paste into it with everything we need. Or [open an issue](https://github.com/califaxop/Equip-This-Upgrade-Advisor/issues/new/choose) directly: there's a short form for each.
 
 ## Recent changes
-- **5.6.0:** We've added build presets you can link to Equipment Manager sets (the gear icon on a set): putting the set on switches Equip This! to its preset, so a tank set is judged for tanking and a healing set for healing. A spec picked in the settings no longer carries over to other classes.
+- **5.6.0:** We've added build presets you can link to Equipment Manager sets (the gear icon on a set opens a small Build Presets window to create, edit, delete and pick them): putting the set on switches Equip This! to its preset, so a tank set is judged for tanking and a healing set for healing. A spec picked in the settings no longer carries over to other classes.
 - **5.5.0:** We've added Model Breakdown to your character panel: Overview, DPS, Healing, Survivability, Stat Weights, Recommended Stats, What-If (stats and gear you don't wear, in scenarios) and Methodology, with where every number comes from. Your build's weighing slider is on its Overview.
 - **5.4.4:** We've fixed the addon's description at the top of the settings window running under the search box when several of our addons are installed: it now stops short of it, in a smaller font on two lines when it's long.
 - **5.4.3:** We've called Blizzard's damage meter, tables and character sheet Blizzard's in the settings and chat, rather than "the game's".

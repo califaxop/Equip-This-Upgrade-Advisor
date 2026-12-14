@@ -47,31 +47,6 @@ function P.RoleName()
   return "Damage"
 end
 
--- give a preset a new name (its sets follow it). Returns true, or nil and why.
-function P.Rename(old, new)
-  new = tostring(new or ""):gsub("^%s+", ""):gsub("%s+$", "")
-  local p = P.Find(old)
-  if not p then return nil, "no such preset" end
-  if new == "" then return nil, "a preset needs a name" end
-  if #new > P.NAME_LEN then return nil, string.format("names can be %d letters at most", P.NAME_LEN) end
-  if new == old then return true end
-  if P.Find(new) then return nil, string.format("there's already a preset called \"%s\"", new) end
-  p.name = new
-  for id, n in pairs(P.Store().sets) do if n == old then P.Store().sets[id] = new end end
-  return true
-end
-
--- save (or replace) a preset under a name; returns it
-function P.Save(name)
-  name = tostring(name or ""):sub(1, P.NAME_LEN)
-  local p = P.Snapshot(name)
-  local old, i = P.Find(name)
-  local list = P.Store().list
-  if old then list[i] = p else list[#list + 1] = p end
-  return p
-end
-
--- a free name: "Protection, Tanking", "Protection, Tanking 2"...
 function P.FreeName(base)
   if not P.Find(base) then return base end
   local n = 2
@@ -220,29 +195,15 @@ end
 function P.AddMenuEntries(_, root)
   local setID = P.MenuSetID()
   if not (setID and root) then return end
-  local st = P.Store()
+  local now = P.Store().sets[setID]
   root:CreateDivider()
-  root:CreateTitle("Equip This! build")
-  root:CreateRadio("None (don't change)", function() return st.sets[setID] == nil end, function() P.Link(setID, nil) end)
-  for _, p in ipairs(st.list) do
-    local name = p.name
-    local r = root:CreateRadio(name, function() return st.sets[setID] == name end, function() P.Link(setID, name) end)
-    if r and r.SetTooltip then
-      r:SetTooltip(function(tip) tip:SetText(name, 1, 1, 1); tip:AddLine(P.Describe(p), nil, nil, nil, true) end)
-    end
-  end
-  local save = root:CreateButton("Use my current build", function()
-    local name = P.SetName(setID) or "Set"
-    P.Save(name)
-    P.Store().sets[setID] = name
-    if P.WornSet() == setID then P.Store().last = setID end
-    ns.Print(string.format("\"%s\" now uses %s.", name, P.Describe(P.Find(name))))
-    if ns.RefreshOptions then pcall(ns.RefreshOptions) end
+  local b = root:CreateButton("Equip This! build: " .. (now or "none"), function()
+    if ns.PresetsUI then ns.PresetsUI.Open(setID) end
   end)
-  if save and save.SetTooltip then
-    save:SetTooltip(function(tip)
-      tip:SetText("Use my current build", 1, 1, 1)
-      tip:AddLine("Saves your build as it is now (" .. P.Describe(P.Snapshot()) .. ") as a preset named after this set, and links it: putting this set on switches Equip This! to it.", nil, nil, nil, true)
+  if b and b.SetTooltip then
+    b:SetTooltip(function(tip)
+      tip:SetText("Equip This! build", 1, 1, 1)
+      tip:AddLine("Choose the build preset Equip This! switches to when you put this set on (tanking, healing, damage...). Create, edit and delete presets there too.", nil, nil, nil, true)
     end)
   end
 end
