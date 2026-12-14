@@ -19,6 +19,12 @@ client UI source (Blizzard_UIPanels_Game/Camelot). It records what the later mil
   - Other MEDIUM-strata windows dragged over the panel draw under our page.
   - Gamepad navigation doesn't include our tab.
 - **In-game check:** `/eqt breakdown probe`. It reports how the page joined, any missing art, and whether `issecurevariable` says Blizzard's panel state stayed secure.
+- **Seen in game (test 3, Califax, level 56 Shaman):**
+  - The panel is 631x484 at level 1, with 6 side tabs. Our tab uses Blizzard's template with its own mouse-up handler.
+  - All 6 Blizzard tabs have a `SelectedTexture`, and no art is missing.
+  - The border and portrait sit at level 400. Gear, model and stats are at 102 or below. The page goes at level 397 (MEDIUM).
+  - `activeSubframe`, `selectedTab`, `CHARACTERFRAME_SUBFRAMES` and `ToggleCharacter` are all secure.
+  - Tests 1 and 2 found two problems. HIGH strata covered the border and portrait, and the right pane's art is shorter than the pane. Test 2 fixed both, and test 3 moved the title clear of the portrait.
 
 ## 2. Context, profile, baseline and rotation
 - **Profile:** `ns.Engine.profile`. `profile.meta.fingerprint` comes from `CharacterProfile.Fingerprint`.
