@@ -326,6 +326,12 @@ T.Test("5.5.0: seven sections; each page is made once and kept", function()
   for _ = 1, 3 do for _, s in ipairs(MB.SECTIONS) do MB.Select(s.key) end end
   cf:Hide(); OpenPanel(); ClickTab(MB.tab)
   T.Eq(made, n, "no frames made on switching, refreshing or reopening")
+  -- each page starts a little under the scroll area's top divider
+  for _, s in ipairs(MB.SECTIONS) do
+    local first = MB.pages[s.key].col.blocks[1].frame
+    local y = first.points[1][5]
+    T.Eq(y, -MB.PAGE_TOP, s.key .. ": a gap at the top")
+  end
   T.Eq(MB.current, "method", "reopens on the section you left")
   -- every section's parts start with the first open (Methodology: the sources and its first part;
   -- DPS: the total and the abilities; Healing and Survivability: all three)

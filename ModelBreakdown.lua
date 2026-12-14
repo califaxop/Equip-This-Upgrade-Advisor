@@ -26,6 +26,7 @@ local MB = { attached = false, expanded = {}, pages = {}, current = "overview" }
 ns.ModelBreakdown = MB
 
 MB.TITLE = "Model Breakdown"
+MB.PAGE_TOP = 10                       -- pixels between the scroll area's top divider and a page
 local LEFT_W = 398                     -- the panel's left pane (CharacterFrame.xml: LeftPaneHost)
 local ICON = "Interface\\AddOns\\EquipThis\\media\\Logo"
 local GREY = { 0.62, 0.62, 0.62 }
@@ -108,7 +109,7 @@ function B.Column(frame)
   local c = { frame = frame, blocks = {} }
   function c.Add(block) c.blocks[#c.blocks + 1] = block; return block end
   function c.Layout(width)
-    local y = 0
+    local y = c.pad or 0
     for _, b in ipairs(c.blocks) do
       if b.visible == false then
         b.frame:Hide()
@@ -1024,6 +1025,7 @@ local function MakePage(section)
   local f = CreateFrame("Frame", nil, MB.scroll)
   f:Hide()
   local page = { key = section.key, section = section, frame = f, col = B.Column(f), parts = {} }
+  page.col.pad = MB.PAGE_TOP   -- (a gap under the divider at the top of the scroll area)
   B.Text(page.col, section.intro, "GameFontHighlight")
   if section.build then
     section.build(page)
