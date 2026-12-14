@@ -620,6 +620,7 @@ function MB.BuildOverview(page)
   page.topEhpHead = B.Text(top, ""); page.topEhp = B.Bars(top); page.topEhpNote = B.Text(top, "")
   page.topNone = B.Text(top, DIM .. "Nothing worked out yet.|r")
   B.Text(top, DIM .. "Each bar: that part's share of the total. For which stats help you most, see Stat Weights and Recommended Stats.|r")
+  page.buildText = B.Text(part(6, "Your build next to other raiders'").body, "")
   function page.Refresh()
     local snap = MB.Snapshot()
     MB.UpdateGlance(snap)
@@ -640,7 +641,32 @@ function MB.BuildOverview(page)
     page.srcTable.SetRows(SourceRows(snap))
     page.learnText.SetText(LearningText(snap))
     TopCharts(page, snap)
+    page.buildText.SetText(MB.BuildText(snap.build))
   end
+end
+
+-- (5.7.0) your talents and enchants next to what most raiders of your spec use (Warcraft Logs)
+function MB.BuildText(b)
+  if not b then return DIM .. "No raid builds in this version.|r" end
+  if b.none then return DIM .. "No logged raiders of your spec yet: nothing to compare with.|r" end
+  local L = {}
+  L[#L + 1] = string.format("From %d raiders of your spec%s in WoW Forever raids (Warcraft Logs).", b.players, b.tank and " who tank" or "")
+  L[#L + 1] = string.format("Talents: you have %d of the %d that at least half of them take.", b.have, b.common)
+  for _, t in ipairs(b.missing) do
+    L[#L + 1] = string.format("  %sNot taken:|r %s %d/%d %s(%d%% take it)|r", WARN, t.name, t.rank, t.maxRank, DIM, t.share * 100 + 0.5)
+  end
+  for _, t in ipairs(b.lower) do
+    L[#L + 1] = string.format("  %sFewer ranks:|r %s %d/%d, most take %d %s(%d%%)|r", WARN, t.name, t.mine, t.maxRank, t.rank, DIM, t.share * 100 + 0.5)
+  end
+  if #b.enchants > 0 then
+    L[#L + 1] = "Enchants most of them use:"
+    for _, e in ipairs(b.enchants) do
+      local yours = e.same and ("|cff40d040yours too|r") or e.none and (WARN .. "you have none|r") or (DIM .. "yours: " .. (e.mineText or "another") .. "|r")
+      L[#L + 1] = string.format("  %s: %s %s(%d%%)|r - %s", e.slotName, e.name, DIM, e.share * 100 + 0.5, yours)
+    end
+  end
+  L[#L + 1] = DIM .. "For you to judge: this changes no number, and a build that differs can be the right one for you.|r"
+  return table.concat(L, "\n")
 end
 
 ---------------------------------------------------------------------------

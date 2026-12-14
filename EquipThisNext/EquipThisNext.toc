@@ -29,6 +29,7 @@ Data\ItemText.lua
 Data\Generated.lua
 Data\MeasuredProcs.lua
 Data\Rotations.lua
+Data\Builds.lua
 Engine\CharacterProfile.lua
 Engine\TalentInterpreter.lua
 Engine\AbilityInterpreter.lua

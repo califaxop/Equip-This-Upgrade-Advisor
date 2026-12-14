@@ -166,11 +166,12 @@ local function PageBuild(_, R)
   local raidOpts = { { "none", "Not picked yet" } }
   for _, k in ipairs(B.RAID_ORDER) do raidOpts[#raidOpts + 1] = { k, B.RAIDS[k].name } end
   local raid, raidRow = R:Selector("Raid at 60", 260, raidOpts, { function() return B.RaidChosen() or "none" end, function(v) B.SetRaid(v) end }, changed,
-    "At the level cap, survivability counts how much of what hits you in the raid you're gearing for is magic, which schools it is (so the right resistance counts: fire in Molten Core, nature in Ahn'Qiraj), and how hard its bosses swing (what your block value is worth). Magic measured on Warcraft Logs from WoW Classic (Era) raids; boss swings from a public Classic server database. Not Forever's own: its versions of these raids may hit differently. Kept per character.\n\nNot picked yet: Naxxramas' numbers, with every resistance counted the same. While leveling, a fifth of what hits you is magic (assumed).")
+    "At the level cap, survivability counts how much of what hits you in the raid you're gearing for is magic, which schools it is (so the right resistance counts), and how hard its bosses swing (what your block value is worth). Measured on Warcraft Logs from WoW Forever's own raid kills: tanks and everyone else apart. Kept per character.\n\nNot picked yet: the first raid's numbers, with every resistance counted the same. While leveling, a fifth of what hits you is magic (assumed).")
   local raidNote = UI.Note(raidRow, "")
   raidNote:SetPoint("LEFT", raid, "RIGHT", 10, 0)
   R:Track({ Refresh = function()
-    local r = B.RAIDS[B.Raid()]
+    local r = B.RAIDS[B.Raid() or ""]
+    if not r then raidNote:SetText(""); return end
     raidNote:SetText(format("%d%% of what hits %s is magic%s", (B.IsTank() and r.tank or r.other) * 100 + 0.5, B.IsTank() and "a tank" or "you",
       B.RaidChosen() and "" or ", any school"))
   end })

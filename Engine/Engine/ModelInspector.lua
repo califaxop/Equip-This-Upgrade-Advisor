@@ -647,6 +647,48 @@ local function Character(ctx)
 end
 
 ---------------------------------------------------------------------------
+-- Your build next to the common one (5.7.0): Data/Builds.lua, the talents at least half of your
+-- spec's raiders take and the enchant most of them use per slot (Warcraft Logs, WoW Forever raids).
+-- Tanks are compared with the spec's players logged as tanks. Nothing here changes a number: it's
+-- shown for you to judge (a build that differs can be right for you).
+---------------------------------------------------------------------------
+MI.SLOT_NAMES = { [1] = "Head", [2] = "Neck", [3] = "Shoulder", [5] = "Chest", [6] = "Waist", [7] = "Legs", [8] = "Feet",
+  [9] = "Wrist", [10] = "Hands", [11] = "Finger", [12] = "Finger", [13] = "Trinket", [14] = "Trinket", [15] = "Back",
+  [16] = "Main Hand", [17] = "Off Hand", [18] = "Ranged" }
+function MI.Build(ctx)
+  local B = ns.BUILDS
+  local p = ctx.profile or {}
+  if not B then return nil end
+  local key = ns.Evaluator.RotationKey(p)
+  local b = (ctx.tank and B[key .. ":tank"]) or B[key]
+  if not b then return { none = true, key = key } end
+  local mine = {}
+  for _, n in ipairs(p.talents and p.talents.nodes or {}) do
+    if n.nodeID and (n.rank or 0) > 0 then mine[n.nodeID] = n.rank end
+  end
+  local out = { key = key, players = b.players, tank = b == B[key .. ":tank"], common = #b.talents, have = 0,
+    missing = {}, lower = {}, enchants = {} }
+  for _, t in ipairs(b.talents) do
+    local node, name, rank, maxRank, share = t[1], t[2], t[3], t[4], t[5]
+    local r = mine[node]
+    if not r then out.missing[#out.missing + 1] = { name = name, rank = rank, maxRank = maxRank, share = share }
+    elseif r < rank then out.lower[#out.lower + 1] = { name = name, rank = rank, mine = r, maxRank = maxRank, share = share }
+    else out.have = out.have + 1 end
+  end
+  local slots = p.equipment and p.equipment.slots or {}
+  for slot, e in pairs(b.enchants) do
+    local it = slots[slot]
+    if it and not it.empty then
+      local same = it.enchantID == e[1]
+      out.enchants[#out.enchants + 1] = { slot = slot, slotName = MI.SLOT_NAMES[slot] or tostring(slot), name = e[2], share = e[3],
+        same = same, none = not it.enchantID or it.enchantID == 0, mineText = it.enchantText }
+    end
+  end
+  table.sort(out.enchants, function(a, c) return a.slot < c.slot end)
+  return out
+end
+
+---------------------------------------------------------------------------
 -- The snapshot
 ---------------------------------------------------------------------------
 -- Snapshot(ctx): everything the Overview shows, as copies. ctx: an evaluation context
@@ -679,6 +721,7 @@ function MI.Snapshot(ctx)
   snap.default = MI.Default(ctx)
   snap.manaPlan = MI.Mana(ctx, base)
   snap.survival = MI.Survival(ctx, base)
+  snap.build = MI.Build(ctx)
   for _, k in ipairs(snap.order) do snap.metrics[k] = Metric(ctx, k, base, incomplete) end
   return snap
 end

@@ -158,37 +158,27 @@ function B.LearningText()
 end
 
 ---------------------------------------------------------------------------
--- Raid at 60: how much of what hits you is magic, and of which schools (Warcraft Logs, 40-player
--- Classic raids, recent public kills of each boss; 4.3.0, the schools back in 5.4.0), and how hard
--- its bosses swing (5.4.0: the median boss's raw melee hit, before your armor; inferred from the
--- CMaNGOS Classic database, creature_template's melee damage, attack power and damage multiplier,
--- since Forever's server data isn't public). While leveling the engine's 20% is used, split evenly.
--- No raid picked: Naxxramas' magic share and swing, but the magic split evenly over the schools
--- (resistances count as a whole until you say where you raid).
+-- Raid at 60 (5.7.0): WoW: Forever's own raids (The Barrow Deeps, Hyjal Summit, Onyxia's Lair), measured
+-- on Warcraft Logs' Forever site (RaidData.lua, tools/next/build_forever.py): how much of what hits you
+-- is magic and of which schools (tanks and everyone else), and how hard its bosses swing (the median
+-- boss's raw melee hit on its tank, before armor). Classic's raids (Molten Core to Naxxramas) aren't
+-- open on Forever yet: a character that had one picked counts as not picked. While leveling the
+-- engine's 20% is used, split evenly. Not picked: the first raid's magic share and swing, the magic
+-- split evenly over the schools (resistances count as a whole until you say where you raid).
 ---------------------------------------------------------------------------
-B.RAIDS = {
-  mc = { name = "Molten Core", tank = 0.32, other = 0.76, swing = 2656,
-    tankSchools = { RES_FIRE = 0.78, RES_SHADOW = 0.18, RES_ARCANE = 0.04 },
-    otherSchools = { RES_FIRE = 0.64, RES_SHADOW = 0.23, RES_ARCANE = 0.13 } },
-  bwl = { name = "Blackwing Lair", tank = 0.32, other = 0.85, swing = 4150,
-    tankSchools = { RES_SHADOW = 0.50, RES_FIRE = 0.49, RES_NATURE = 0.01 },
-    otherSchools = { RES_FIRE = 0.75, RES_SHADOW = 0.21, RES_NATURE = 0.04 } },
-  aq40 = { name = "Temple of Ahn'Qiraj", tank = 0.17, other = 0.63, swing = 3560,
-    tankSchools = { RES_NATURE = 0.68, RES_SHADOW = 0.28, RES_FIRE = 0.02, RES_FROST = 0.01 },
-    otherSchools = { RES_NATURE = 0.71, RES_SHADOW = 0.17, RES_ARCANE = 0.10, RES_FIRE = 0.01, RES_FROST = 0.01 } },
-  naxx = { name = "Naxxramas", tank = 0.12, other = 0.69, swing = 6640,
-    tankSchools = { RES_SHADOW = 0.36, RES_FIRE = 0.20, RES_NATURE = 0.19, RES_FROST = 0.16, RES_HOLY = 0.04, RES_ARCANE = 0.03 },
-    otherSchools = { RES_NATURE = 0.44, RES_SHADOW = 0.28, RES_FROST = 0.16, RES_FIRE = 0.09, RES_ARCANE = 0.03 } },
-}
-B.RAID_ORDER = { "mc", "bwl", "aq40", "naxx" }
-B.DEFAULT_RAID = "naxx"
+local RD = ns.RAID_DATA or { order = {} }
+B.RAIDS, B.RAID_ORDER = {}, {}
+for _, k in ipairs(RD.order or {}) do
+  if RD[k] and RD[k].tank and RD[k].other then B.RAIDS[k] = RD[k]; B.RAID_ORDER[#B.RAID_ORDER + 1] = k end
+end
+B.DEFAULT_RAID = B.RAID_ORDER[1]
 -- the raid you picked for this character, or nil (none picked yet)
 function B.RaidChosen()
   local r = ns.db and ns.db.raids and ns.db.raids[ns.CharKey()]
   if r and B.RAIDS[r] then return r end
   return nil
 end
--- the raid the numbers use: yours, else Naxxramas
+-- the raid the numbers use: yours, else the first one (nil: no raid data)
 function B.Raid() return B.RaidChosen() or B.DEFAULT_RAID end
 function B.SetRaid(r)
   ns.db.raids = ns.db.raids or {}
@@ -196,7 +186,8 @@ function B.SetRaid(r)
 end
 function B.MagicShare()
   if level() < B.MaxLevel() then return nil end
-  local r = B.RAIDS[B.Raid()]
+  local r = B.RAIDS[B.Raid() or ""]
+  if not r then return nil end
   return B.IsTank() and r.tank or r.other
 end
 -- the schools of that magic, once you've picked a raid (nil: split evenly)
@@ -209,7 +200,8 @@ end
 -- a boss's raw melee swing in that raid (block value takes its share of it); nil while leveling
 function B.BossSwing()
   if level() < B.MaxLevel() then return nil end
-  return B.RAIDS[B.Raid()].swing
+  local r = B.RAIDS[B.Raid() or ""]
+  return r and r.swing
 end
 
 -- Equip This!'s settings into the engine's, and start over (call after any change)
