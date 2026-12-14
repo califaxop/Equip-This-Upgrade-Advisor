@@ -430,9 +430,8 @@ local function LearningText(snap)
   return table.concat(lines, "\n")
 end
 
--- Biggest contributors, as charts: each part's share of the total, largest first (MAX_BARS, then the
--- rest as "others"); effective health as one bar split into what you take and what's prevented
-local MAX_BARS = 6
+-- Biggest contributors, as charts: each part's share of the total, largest first, every part shown;
+-- effective health as one bar split into what you take and what's prevented
 local DAMAGE_COLOR, HEAL_COLOR = { 0.85, 0.35, 0.2 }, { 0.3, 0.8, 0.35 }
 local TAKEN_COLOR, SAVED_COLOR = { 0.75, 0.2, 0.2 }, { 0.35, 0.55, 0.85 }
 
@@ -442,17 +441,40 @@ local function Pct(frac)
 end
 MB.Pct = Pct
 
--- bars for a metric's parts (or nil when it has none)
+-- a part's name as shown: the engine's own lowercase names ("auto attack", "off-hand") in title case;
+-- spell names (Blizzard's, already capitalized) as they are
+function MB.PartName(name)
+  name = tostring(name or "?")
+  if not name:find("^%l") then return name end
+  return (name:gsub("(%a)([%w']*)", function(a, b) return a:upper() .. b end))
+end
+
+-- bars for a metric's parts, all of them (or nil when it has none)
 function MB.PartBars(m, color)
   if not (m and m.state == "ok" and m.parts and #m.parts > 0) then return nil end
-  local list, other, n = {}, 0, 0
-  for i, p in ipairs(m.parts) do
+  local list = {}
+  for _, p in ipairs(m.parts) do
     local frac = p.share or 0
-    if i <= MAX_BARS then list[#list + 1] = { label = p.name, frac = frac, text = Pct(frac), color = color }
-    else other = other + frac; n = n + 1 end
+    list[#list + 1] = { label = MB.PartName(p.name), frac = frac, text = Pct(frac), color = color }
   end
-  if n > 0 then list[#list + 1] = { label = string.format("%d others", n), frac = other, text = Pct(other), color = GREY } end
   return list
+end
+
+-- what "Prevented" is, with your numbers (info: Survival.EHP's)
+function MB.PreventedText(e)
+  local i = e.info
+  local lines = {
+    WHITE .. "Prevented|r" .. DIM .. ": the part of enemies' damage that never reaches your health: their misses, " ..
+    "your dodges, parries and blocks, and what armor (against melee) and resistances (against spells) cut off. " ..
+    "Enemy critical hits count against you.|r",
+  }
+  local melee, spell = i.melee and Pct(math.max(0, i.melee)), i.spell and Pct(math.max(0, i.spell))
+  local line = string.format("Of every 100 damage, you take %s", Num(i.taken * 100, 0))
+  if melee and spell then line = line .. string.format(" (%s of melee damage, %s of spell damage)", melee, spell) end
+  lines[#lines + 1] = DIM .. line .. ".|r"
+  lines[#lines + 1] = DIM .. string.format("Effective health = your health / the share you take: %s / %s = %s.",
+    Num(e.health), string.format("%.3f", i.taken), Num(e.value)) .. "|r"
+  return table.concat(lines, "\n")
 end
 
 local function TopCharts(page, snap)
@@ -479,7 +501,9 @@ local function TopCharts(page, snap)
       { label = "Damage you take", segments = { { taken, TAKEN_COLOR }, { 1 - taken, SAVED_COLOR } }, text = Pct(taken) },
       { label = "Prevented", frac = 1 - taken, text = Pct(1 - taken), color = SAVED_COLOR },
     })
+    page.topEhpNote.SetText(MB.PreventedText(e))
   end
+  page.topEhpNote.visible = ehpOk and true or false
   page.topNone.visible = not (dBars or hBars or ehpOk)
 end
 
@@ -501,7 +525,7 @@ function MB.BuildOverview(page)
   page.topDmgHead = B.Text(top, ""); page.topDmg = B.Bars(top)
   page.topHealHead = B.Text(top, ""); page.topHeal = B.Bars(top)
   page.topThreat = B.Text(top, "")
-  page.topEhpHead = B.Text(top, ""); page.topEhp = B.Bars(top)
+  page.topEhpHead = B.Text(top, ""); page.topEhp = B.Bars(top); page.topEhpNote = B.Text(top, "")
   page.topNone = B.Text(top, DIM .. "Nothing worked out yet.|r")
   B.Text(top, DIM .. "Each bar: that part's share of the total. Which stats matter most to you: Stat Weights, in a later test build.|r")
   function page.Refresh()
@@ -512,7 +536,7 @@ function MB.BuildOverview(page)
       page.status.SetText(WARN .. (snap.state == "incomplete" and "Incomplete: " or "Unknown: ") .. (snap.why or "") .. ".|r")
       for _, k in ipairs(GLANCE) do page.metricText[k].SetText(DIM .. "Not available until your character is read.|r") end
       page.charText.SetText(""); page.srcTable.SetRows({}); page.learnText.SetText("")
-      for _, k in ipairs({ "topDmgHead", "topDmg", "topHealHead", "topHeal", "topThreat", "topEhpHead", "topEhp" }) do page[k].visible = false end
+      for _, k in ipairs({ "topDmgHead", "topDmg", "topHealHead", "topHeal", "topThreat", "topEhpHead", "topEhp", "topEhpNote" }) do page[k].visible = false end
       page.topNone.visible = true
       return
     end

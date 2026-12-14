@@ -462,7 +462,7 @@ T.Test("5.5.0 M2: Overview and At a glance show the inspector's numbers; N/A, Un
   for _, r in ipairs(page.srcTable.data) do all[#all + 1] = r[1] end
   local text = table.concat(all, " ")
   T.Ok(text:find("default while leveling") and not text:find("raid"), "leveling: " .. text)
-  -- Biggest contributors as bars: each part's share, largest first; the rest as "others"
+  -- Biggest contributors as bars: every part's share, largest first
   page.parts[5].SetOpen(true)
   local d = snap.metrics.dps
   local bars = page.topDmg.data
@@ -470,8 +470,11 @@ T.Test("5.5.0 M2: Overview and At a glance show the inspector's numbers; N/A, Un
   local total = 0
   for i, bar in ipairs(bars) do
     total = total + bar.frac
-    if i <= #d.parts and not bar.label:find("others") then T.Eq(bar.frac, d.parts[i].share, bar.label .. "'s bar = its share") end
+    T.Eq(bar.frac, d.parts[i].share, bar.label .. "'s bar = its share")
+    T.Eq(bar.label, MB.PartName(d.parts[i].name), "its name")
+    T.Ok(not bar.label:find("^%l"), "capitalized: " .. bar.label)
   end
+  T.Eq(#bars, #d.parts, "every part, none lumped together")
   T.Near(total, 1, 1e-9, "the bars add up to the whole")
   T.Eq(#page.topDmg.rows, #bars, "one row a bar")
   for i = 1, #bars do T.Ok(page.topDmg.rows[i]:IsShown(), "shown") end
@@ -479,12 +482,18 @@ T.Test("5.5.0 M2: Overview and At a glance show the inspector's numbers; N/A, Un
   local e = page.topEhp.data
   T.Eq(#e, 2); T.Near(e[1].segments[1][1] + e[1].segments[2][1], 1, 1e-9, "taken + prevented = all")
   T.Near(e[1].segments[1][1], snap.metrics.ehp.info.taken, 1e-12, "taken: Survival's")
+  local note = page.topEhpNote.fs:GetText()
+  OUT("    " .. note:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("\n", "\n    "))
+  T.Ok(page.topEhpNote.visible ~= false and note:find("Prevented") and note:find("dodges") and note:find("Effective health = "), note)
+  T.Ok(note:find(MB.Num(snap.metrics.ehp.value), 1, true) and note:find(MB.Num(snap.metrics.ehp.health), 1, true), "with your numbers")
+  T.Eq(MB.PartName("auto attack"), "Auto Attack"); T.Eq(MB.PartName("off-hand"), "Off-Hand"); T.Eq(MB.PartName("auto shot"), "Auto Shot")
+  T.Eq(MB.PartName("Windfury 3"), "Windfury 3"); T.Eq(MB.PartName("Lesser Healing Wave"), "Lesser Healing Wave")
   T.Eq(MB.Pct(0.001), "<1%", "a sliver isn't 0%"); T.Eq(MB.Pct(0), "0%")
-  -- more parts than bars: the rest as one
+  -- many parts: a bar each
   local many = { state = "ok", value = 10, parts = {} }
-  for i = 1, 9 do many.parts[i] = { name = "p" .. i, share = 0.1 + (i == 1 and 0.1 or 0) - (i == 9 and 0.1 or 0) } end
+  for i = 1, 12 do many.parts[i] = { name = "p" .. i, share = 1 / 12 } end
   local mb = MB.PartBars(many, { 1, 0, 0 })
-  T.Eq(#mb, 7, "six bars and others"); T.Eq(mb[7].label, "3 others"); T.Near(mb[7].frac, 0.2, 1e-9)
+  T.Eq(#mb, 12, "a bar for each of 12 parts"); T.Eq(mb[12].label, "P12")
   T.Eq(MB.PartBars({ state = "na" }), nil, "no bars for N/A")
   -- refreshing makes no frames
   local n = made
