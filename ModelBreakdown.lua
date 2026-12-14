@@ -324,7 +324,7 @@ local function MakeOverlay(cf)
   Atlas(lbg, ART.left, true, function(t) t:SetColorTexture(0.06, 0.05, 0.04, 1); t:SetAllPoints() end)
   o.left = left
   o.title = Font(left, (_G.GameFontNormalMed3 and "GameFontNormalMed3") or "GameFontNormalLarge", MB.TITLE)
-  o.title:SetPoint("TOPLEFT", 14, -14)
+  o.title:SetPoint("TOPLEFT", 72, -14)                  -- (right of the panel's portrait, which hangs over the pane)
   o.navCompact = CreateFrame("Frame", nil, left)       -- the sections, when the right pane is closed
   o.navCompact.buttons = {}
   for i, s in ipairs(MB.SECTIONS) do o.navCompact.buttons[i] = NavButton(o.navCompact, s, true) end
@@ -570,9 +570,9 @@ function MB.Relayout()
       b:ClearAllPoints(); b:SetPoint("TOPLEFT", o.navCompact, "TOPLEFT", x, -y)
       x = x + w + 2
     end
-    o.navCompact:ClearAllPoints(); o.navCompact:SetPoint("TOPLEFT", o.left, "TOPLEFT", 12, -36)
+    o.navCompact:ClearAllPoints(); o.navCompact:SetPoint("TOPLEFT", o.left, "TOPLEFT", 12, -62)   -- (below the portrait)
     o.navCompact:SetSize(maxW, y + 20)
-    top = 36 + y + 20 + 8
+    top = 62 + y + 20 + 8
   end
   o.scroll:ClearAllPoints()
   o.scroll:SetPoint("TOPLEFT", o.left, "TOPLEFT", 10, -top)
