@@ -306,14 +306,14 @@ T.Test("5.5.0: leaving: Blizzard's tabs, the same tab, a keybinding, the panel c
   T.Ok(cf.ModeTabs.Tabs[1].SelectedTexture:IsShown())
 end)
 
-T.Test("5.5.0: seven sections; each page is made once and kept", function()
+T.Test("5.5.0: eight sections; each page is made once and kept", function()
   local ns, cf = loadEQT()
   local MB = ns.ModelBreakdown
   OpenPanel(); ClickTab(MB.tab)
   local labels = {}
   for i, s in ipairs(MB.SECTIONS) do labels[i] = s.label end
-  T.Eq(table.concat(labels, ","), "Overview,DPS,Healing,Survivability,Stat Weights,What-If,Methodology")
-  T.Eq(#MB.overlay.nav, 7); T.Eq(#MB.overlay.navCompact.buttons, 7)
+  T.Eq(table.concat(labels, ","), "Overview,DPS,Healing,Survivability,Stat Weights,Recommended Stats,What-If,Methodology")
+  T.Eq(#MB.overlay.nav, 8); T.Eq(#MB.overlay.navCompact.buttons, 8)
   for _, s in ipairs(MB.SECTIONS) do
     MB.overlay.nav[s.index]:Click()
     T.Eq(MB.current, s.key); T.Eq(MB.overlay.title:GetText(), s.label)
@@ -334,8 +334,8 @@ T.Test("5.5.0: seven sections; each page is made once and kept", function()
   end
   T.Eq(MB.current, "method", "reopens on the section you left")
   -- every section's parts start with the first open (Methodology: the sources and its first part;
-  -- DPS: the total and the abilities; Healing and Survivability: all three; Stat Weights: both; What-If: all five)
-  local OPEN = { method = 2, dps = 2, healing = 3, survival = 3, weights = 2, whatif = 5 }
+  -- DPS: the total and the abilities; Healing and Survivability: all three; Stat Weights and Recommended Stats: both; What-If: all four)
+  local OPEN = { method = 2, dps = 2, healing = 3, survival = 3, weights = 2, recommend = 2, whatif = 4 }
   for _, s in ipairs(MB.SECTIONS) do
     local p = MB.pages[s.key]
     T.Ok(#p.parts >= 2, s.key .. " has parts")
@@ -383,7 +383,7 @@ T.Test("5.5.0: the panel's right pane closed (its arrow): the sections move to t
   T.Ok(not MB.overlay.right:IsShown() and MB.overlay.navCompact:IsShown(), "narrow: across the top")
   local scrollTop = MB.overlay.scroll.points[1][5]
   T.Ok(scrollTop < -40, "the list starts below them: " .. scrollTop)
-  -- two rows for seven sections in 370 pixels
+  -- rows for eight sections in 370 pixels
   local rows = {}
   for _, b in ipairs(MB.overlay.navCompact.buttons) do rows[b.points[1][5]] = true end
   local n = 0; for _ in pairs(rows) do n = n + 1 end
@@ -795,7 +795,7 @@ T.Test("5.5.0 M5: Stat Weights: the inspector's weights, a step to choose, a lin
   T.Eq(E.errors.count, 0, "no engine errors")
 end)
 
-T.Test("5.5.0 M6: What-If: scenarios, changes, the comparison, why, and recommended stats by your build's weighing", function()
+T.Test("5.5.0 M6: What-If: scenarios, changes, the comparison and why", function()
   local ns = loadEQT()
   local MB, E = ns.ModelBreakdown, ns.Engine
   local WI, Ev = E.WhatIf, E.Evaluator
@@ -834,7 +834,7 @@ T.Test("5.5.0 M6: What-If: scenarios, changes, the comparison, why, and recommen
   T.Eq(WI.Current(st).changes.STR, 30, "three steps of 10"); T.Eq(str.box:GetText(), "+30", "the box at once")
   T.Eq(WI.builds, n0, "not worked out yet")
   MOCK.RunTimers()
-  T.Eq(WI.builds, n0 + 2, "worked out once (the scenario and its recommendation)")
+  T.Eq(WI.builds, n0 + 1, "worked out once")
   local res = WI.Get(ctx, WI.Current(st).changes)
   local rows = page.vs.data
   T.Eq(rows[1][3], MB.Num(res.metrics.dps.after, 1), "What-If DPS: the engine's")
@@ -853,30 +853,12 @@ T.Test("5.5.0 M6: What-If: scenarios, changes, the comparison, why, and recommen
   page.steps.buttons[1]:Click(); T.Eq(MB.whatIfStep, 1)
   str.minus:Click(); T.Eq(WI.Current(st).changes.STR, 29)
   page.steps.buttons[3]:Click()
-  -- recommended stats: ranked by your build's weighing; the slider tries another without changing it
   MOCK.RunTimers()
-  local rec = WI.GetRecommend(ctx, WI.Current(st).changes, 10)
-  local ranked = WI.Rank(ctx, rec, ctx.mix)
-  T.Eq(#page.recTable.data, #ranked)
-  for i, r in ipairs(ranked) do T.Eq(page.recTable.data[i].key, r.key, "row " .. i) end
-  T.Ok(plain(page.recHead.fs:GetText()):find("verdict score", 1, true) and plain(page.weighLabel:GetText()):find("Weighing: ", 1, true))
-  T.Ok(plain(page.recLine.fs:GetText()):find("Best now:", 1, true), plain(page.recLine.fs:GetText()))
-  OUT("    " .. plain(page.recHead.fs:GetText())); OUT("    " .. plain(page.recLine.fs:GetText()))
-  for i = 1, 5 do local d = page.recTable.data[i]; OUT(string.format("      %s | %s | %s | %s", plain(d[1]), plain(d[2]), plain(d[3]), plain(d[4]))) end
-  T.Ok(page.slider, "the weighing slider")
-  local mixBefore = ctx.mix
-  MB.whatIfMix = 1; page.RefreshRecommend()
-  local tank = WI.Rank(ctx, rec, 1)
-  T.Eq(page.recTable.data[1].key, tank[1].key, "all survivability: re-ranked")
-  T.Ok(plain(page.recHead.fs:GetText()):find("tried here", 1, true)); T.Ok(plain(page.weighLabel:GetText()):find("0% damage, 100% survivability", 1, true))
-  T.Eq(ctx.mix, mixBefore, "your build's weighing unchanged"); T.Eq(ns.Bridge.Mix(), mixBefore)
-  page.mine:Click(); T.Eq(MB.whatIfMix, nil, "back to your build's")
-  -- a recommended stat clicked: added to the scenario
-  local top = page.recTable.data[1].key
-  local had = WI.Current(st).changes[top] or 0
-  page.recTable.rows[1]:Click()
-  T.Eq(WI.Current(st).changes[top], had + 10, "the recommended stat added")
-  MOCK.RunTimers()
+  -- the score: your build's weighing
+  local r2 = WI.Get(ctx, WI.Current(st).changes)
+  T.Near(r2.score, Ev.Score(ctx, r2.pcts), 1e-12)
+  T.Eq(page.vs.data[#page.vs.data][4], string.format("%+.2f%%", r2.score), "the verdict score row")
+  T.Eq(page.recTable, nil, "no recommended stats here (their own section)")
   -- scenarios: copy, rename, new, switch, reset, delete
   local name = page.nameBox
   name:SetText("Strength test"); name:GetScript("OnEditFocusLost")(name)
@@ -903,9 +885,63 @@ T.Test("5.5.0 M6: What-If: scenarios, changes, the comparison, why, and recommen
   local saved = E.profile
   E.profile, E.evalContext = nil, nil
   MB.Refresh()
-  T.Eq(#page.vs.data, 0); T.Eq(#page.recTable.data, 0); T.Ok(page.status.visible ~= false)
+  T.Eq(#page.vs.data, 0); T.Ok(page.status.visible ~= false)
   E.profile = saved; MB.Refresh()
   T.Ok(#page.vs.data > 0, "back")
+  T.Eq(E.errors.count, 0, "no engine errors")
+end)
+
+T.Test("5.5.0: Recommended Stats: your build's best stats, by its weighing; a weighing tried changes nothing", function()
+  local ns = loadEQT()
+  local MB, E = ns.ModelBreakdown, ns.Engine
+  local MI = E.ModelInspector
+  OpenPanel(); ClickTab(MB.tab)
+  MB.Select("recommend")
+  local page = MB.pages.recommend
+  local ctx = E.Context()
+  local mix0 = ctx.mix
+  local ranked = MI.Rank(ctx, MI.GetWeights(10))
+  T.Eq(#page.table.data, #ranked.rows)
+  for i, r in ipairs(ranked.rows) do T.Eq(page.table.data[i].key, r.key, "row " .. i) end
+  local head = plain(page.head.fs:GetText())
+  T.Ok(head:find(ns.Bridge.ScoringLabel(), 1, true), head)
+  T.Ok(plain(page.weighLabel:GetText()):find(MB.WeighText(ranked.main, mix0), 1, true), "your build's weighing")
+  T.Ok(plain(page.line.fs:GetText()):find("Best now: " .. ranked.rows[1].name, 1, true), plain(page.line.fs:GetText()))
+  -- bars: the stats that help, scaled to the best
+  local bars = page.bars.data
+  T.Ok(#bars > 0); T.Eq(bars[1].label, ranked.rows[1].name); T.Near(bars[1].frac, 1, 1e-12)
+  for _, b in ipairs(bars) do T.Ok(b.frac > 0 and b.frac <= 1) end
+  OUT("    " .. head); OUT("    " .. plain(page.weighLabel:GetText())); OUT("    " .. plain(page.line.fs:GetText()))
+  for _, b in ipairs(bars) do OUT(string.format("      %-16s %s (%.0f%%)", b.label, b.text, b.frac * 100)) end
+  OUT("    " .. plain(page.rest.fs:GetText()))
+  -- a stat opened: what it becomes and the score worked out
+  local n = made
+  page.table.rows[1]:Click()
+  local why = plain(page.table.rows[1].detail:GetText())
+  T.Ok(why:find("becomes:", 1, true) and why:find("Score: ", 1, true), why)
+  for line in why:gmatch("[^\n]+") do OUT("      " .. line) end
+  T.Eq(made, n, "no frames made")
+  -- a weighing tried: re-ranked, said, and your build's unchanged
+  T.Ok(page.slider, "the weighing slider")
+  MB.recommendMix = 1; page.Refresh()
+  local tank = MI.Rank(ctx, MI.GetWeights(10), 1)
+  T.Eq(page.table.data[1].key, tank.rows[1].key, "all survivability: re-ranked")
+  T.Ok(plain(page.head.fs:GetText()):find("tried here", 1, true))
+  T.Eq(ctx.mix, mix0); T.Eq(ns.Bridge.Mix(), mix0, "your build's weighing unchanged")
+  page.mine:Click(); T.Eq(MB.recommendMix, nil, "back to your build's")
+  T.Eq(page.table.data[1].key, ranked.rows[1].key)
+  -- What-If changes don't reach it: your character as it is
+  local st = MB.WhatIfStore()
+  ns.Engine.WhatIf.SetChange(st, nil, "STR", 200)
+  page.Refresh()
+  T.Eq(page.table.data[1].key, ranked.rows[1].key, "a scenario changes nothing here")
+  -- no character read: nothing made up
+  local saved = E.profile
+  E.profile, E.evalContext = nil, nil
+  MB.Refresh()
+  T.Eq(#page.table.data, 0); T.Eq(#page.bars.data, 0); T.Ok(page.status.visible ~= false)
+  E.profile = saved; MB.Refresh()
+  T.Ok(#page.table.data > 0, "back")
   T.Eq(E.errors.count, 0, "no engine errors")
 end)
 

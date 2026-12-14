@@ -36,7 +36,7 @@ local ART = {                          -- the panel's own art (CharacterFrame.xm
   minus = "common-button-list-minus", line = "UI-Character-Info-ScrollLine-Long",
 }
 
--- The seven sections. parts: each one's expandable parts (filled in by the milestones after this one).
+-- The eight sections. parts: each one's expandable parts (filled in by the milestones after this one).
 MB.SECTIONS = {
   { key = "overview", label = "Overview",
     intro = "Your modelled damage, healing, threat and effective health at a glance: where each number comes from, and what Equip This! has learned from your fights.",
@@ -53,9 +53,12 @@ MB.SECTIONS = {
   { key = "weights", label = "Stat Weights",
     intro = "What a few more points of each stat are worth to you right now. Weights are for small changes to your current gear: added together they don't make a whole item's worth.",
     parts = { "Stat table", "How your stats connect" } },
+  { key = "recommend", label = "Recommended Stats",
+    intro = "The stats that would improve your build the most right now, from your character as it is, weighed like your Upgrade / Downgrade verdicts.",
+    parts = { "Best stats for your build", "Every stat, in detail" } },
   { key = "whatif", label = "What-If",
     intro = "Try stats and gear you don't have and see what they'd do. Nothing here changes your real character, gear, talents or what Equip This! has learned.",
-    parts = { "Scenarios", "Changes", "Recommended stats", "Your character vs What-If", "Why it changed" } },
+    parts = { "Scenarios", "Changes", "Your character vs What-If", "Why it changed" } },
   { key = "method", label = "Methodology", sources = true,
     intro = "How Equip This! reaches its numbers and its verdicts: where each input comes from, the formulas it uses, and what it assumes.",
     parts = { "How an item is judged", "Assumptions and limits" } },
@@ -67,6 +70,7 @@ BY_KEY.dps.build = function(page) MB.BuildDPS(page) end
 BY_KEY.healing.build = function(page) MB.BuildHealing(page) end
 BY_KEY.survival.build = function(page) MB.BuildSurvival(page) end
 BY_KEY.weights.build = function(page) MB.BuildWeights(page) end
+BY_KEY.recommend.build = function(page) MB.BuildRecommend(page) end
 BY_KEY.whatif.build = function(page) MB.BuildWhatIf(page) end
 
 -- Where a number comes from (Methodology, and a tag next to each number in later builds)
@@ -1237,7 +1241,6 @@ local function Box(parent, width, onCommit)
 end
 
 MB.whatIfStep = 10
-MB.whatIfMix = nil        -- a weighing tried here (nil: your build's); never saved into your build
 local WI_MAX_BUTTONS = 8
 
 local function WI() return ns.Engine and ns.Engine.WhatIf end
@@ -1262,7 +1265,6 @@ local MAIN_SHORT = { dps = "DPS", hps = "HPS", tps = "TPS", ehp = "EHP" }
 function MB.WeighText(main, t)
   return string.format("%d%% %s, %d%% survivability", math.floor((1 - t) * 100 + 0.5), MAIN_WORD[main] or "damage", math.floor(t * 100 + 0.5))
 end
-function MB.WhatIfMix(ctx) if MB.whatIfMix ~= nil then return MB.whatIfMix end return ctx and ctx.mix or 0 end
 
 local function SignedPct(v, dec) if v == nil then return DIM .. "-|r" end return string.format("%+." .. (dec or 2) .. "f%%", v) end
 
@@ -1386,38 +1388,6 @@ function MB.WhyText(res, mixText)
   return table.concat(lines, "\n")
 end
 
--- the recommended stats, best first: { stat, score, main, ehp } for each step's worth
-function MB.RecommendRows(ranked, main, step, onPick)
-  local rows = {}
-  for i, r in ipairs(ranked) do
-    if r.unknown then
-      rows[#rows + 1] = { DIM .. r.name .. "|r", WARN .. "?|r", "", "", key = r.key, detail = WARN .. "Not known: " .. r.unknown .. ".|r" }
-    else
-      local function v(x) return x and SignedPct(x * step) or (DIM .. "-|r") end
-      local zero = not r.score or math.abs(r.score) < 1e-9
-      rows[#rows + 1] = { (zero and DIM or "") .. string.format("%d. %s", i, r.name) .. (zero and "|r" or ""), zero and (DIM .. "0|r") or v(r.score),
-        main ~= "ehp" and v(r.perPoint[main]) or "", v(r.perPoint.ehp), key = r.key, onClick = function() onPick(r.key) end }
-    end
-  end
-  return rows
-end
-
--- "Strength > Weapon Damage ~ Crit Rating > ..." (~: within 5% of the one before)
-function MB.RecommendLine(ranked, n)
-  local out, prev = {}, nil
-  for _, r in ipairs(ranked) do
-    if #out >= (n or 5) * 2 - 1 then break end
-    if not r.score or r.score <= 1e-9 then break end
-    if prev then out[#out + 1] = (r.score >= prev * 0.95) and "~" or ">" end
-    out[#out + 1] = r.name
-    prev = r.score
-  end
-  if #out == 0 then return nil end
-  return table.concat(out, " ")
-end
-
-local REC_NOTE = DIM .. "Score: what that many points add to the score behind your Upgrade / Downgrade verdicts, weighed like them: the % to your main number times its share, plus the % to effective health times survivability's share. It's per point of each stat: items carry different amounts of each, so an item's own tooltip verdict is what counts. Trying a weighing here doesn't change your build (Equip This!'s settings, Build).|r"
-
 function MB.BuildWhatIf(page)
   page.status = B.Text(page.col, ""); page.status.visible = false
   local function Changed(now)
@@ -1528,86 +1498,19 @@ function MB.BuildWhatIf(page)
       if not r.box:HasFocus() then r.box.Refresh() end
     end
   end
-  B.Text(p2, DIM .. "- and + change a stat by the step; or type a number (Enter). Below 0 takes it away; a stat can't go under 0. The numbers below follow a moment after you stop changing them.|r")
-  ---- Recommended stats
-  local p3 = Part(page, 3, "Recommended stats", true).body
-  page.recHead = B.Text(p3, "")
-  page.weigh = B.Custom(p3, function(f, w)
-    local s = page.slider
-    if not s then return 1 end
-    -- the weighing in words and "Your build's" on one line, the slider under them
-    page.weighLabel:ClearAllPoints(); page.weighLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -4); page.weighLabel:SetWidth(w - 96)
-    page.mine:ClearAllPoints(); page.mine:SetPoint("TOPLEFT", f, "TOPLEFT", w - 88, 0)
-    s:ClearAllPoints(); s:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -26)
-    s:SetWidth(math.max(120, w - 8))
-    return 52
-  end)
-  local wf = page.weigh.frame
-  page.weighLabel = Font(wf, "GameFontNormalSmall", "Weighing")
-  local UI = ns.UI
-  if UI and UI.Slider then
-    local ok, s = pcall(UI.Slider, wf, 220, 0, 1, 0.05, { function() return MB.WhatIfMix(Ctx()) end, function(v) MB.whatIfMix = v end },
-      function() return "" end,   -- (the weighing in words is on the line above)
-      function() page.RefreshRecommend(); MB.Relayout() end)
-    if ok then page.slider = s end
-  end
-  page.mine = Flat(wf, "Your build's", function() MB.whatIfMix = nil; if page.slider then page.slider.Refresh() end; page.RefreshRecommend(); MB.Relayout() end)
-  page.mine:SetWidth(84)
-  page.recLine = B.Text(p3, "")
-  page.recTable = B.Table(p3, { { "Stat", 0 }, { "Score", 56, "RIGHT" }, { "DPS", 56, "RIGHT" }, { "EHP", 56, "RIGHT" } }, "whatif/rec")
-  page.recNote = B.Text(p3, REC_NOTE)
+  B.Text(p2, DIM .. "- and + change a stat by the step; or type a number (Enter). Below 0 takes it away; a stat can't go under 0. The numbers below follow a moment after you stop changing them. For which stats help you most, see Recommended Stats.|r")
   ---- Your character vs What-If
-  local p4 = Part(page, 4, "Your character vs What-If", true).body
+  local p4 = Part(page, 3, "Your character vs What-If", true).body
   page.vsHead = B.Text(p4, "")
   page.vs = B.Table(p4, { { "", 0 }, { "Yours", 62, "RIGHT" }, { "What-If", 62, "RIGHT" }, { "Change", 62, "RIGHT" } })
   page.allHead = B.Text(p4, GOLD .. "All your scenarios|r " .. DIM .. "(click one to switch to it)|r")
   page.all = B.Table(p4, { { "Scenario", 0 }, { "DPS", 56, "RIGHT" }, { "EHP", 56, "RIGHT" }, { "Score", 56, "RIGHT" } }, "whatif/all")
   ---- Why it changed
-  local p5 = Part(page, 5, "Why it changed", true).body
+  local p5 = Part(page, 4, "Why it changed", true).body
   page.why = B.Text(p5, "")
 
   local function Clear()
-    page.recHead.SetText(""); page.recLine.SetText(""); page.recTable.SetRows({}); page.vs.SetRows({}); page.all.SetRows({})
-    page.vsHead.SetText(""); page.why.SetText("")
-  end
-  -- the recommendation only (the slider: the % are kept, only the ranking and score change)
-  function page.RefreshRecommend()
-    local ctx, st = Ctx(), MB.WhatIfStore()
-    if not (ctx and st) then return end
-    local W = WI()
-    local Ev = ns.Engine.Evaluator
-    local main = Ev.MainMetric(ctx)
-    local mix = MB.WhatIfMix(ctx)
-    local mixText = main == "ehp" and "effective health only" or MB.WeighText(main, mix)
-    local sc = W.Current(st)
-    local rec, why = W.GetRecommend(ctx, sc.changes, MB.whatIfStep)
-    page.weigh.visible = main ~= "ehp"
-    if page.slider then page.slider.Refresh() end
-    if MB.whatIfMix ~= nil then page.mine:Enable(); page.mine:SetAlpha(1) else page.mine:Disable(); page.mine:SetAlpha(0.45) end
-    page.weighLabel:SetText("Weighing: " .. WHITE .. MB.WeighText(main, mix) .. "|r")
-    local build = ns.Bridge and ns.Bridge.ScoringLabel and ns.Bridge.ScoringLabel() or "your build"
-    local tried = MB.whatIfMix ~= nil and math.abs(MB.whatIfMix - (ctx.mix or 0)) > 1e-9
-    page.recHead.SetText(string.format("For %s: what +%d of each stat adds to your verdict score, best first, on top of %s.%s", build,
-      MB.whatIfStep, (rec and rec.onScenario) and ("\"" .. sc.name .. "\"") or "your character as it is",
-      tried and ("\n" .. WARN .. "A weighing tried here; your build's: " .. MB.WeighText(main, ctx.mix or 0) .. ".|r") or ""))
-    if not rec then
-      page.recLine.SetText(WARN .. "Unknown: " .. tostring(why) .. ".|r"); page.recTable.SetRows({}); return
-    end
-    local ranked = W.Rank(ctx, rec, mix)
-    page.ranked = ranked
-    local line = MB.RecommendLine(ranked, 5)
-    page.recLine.SetText(line and (GOLD .. "Best now:|r " .. line) or (DIM .. "No stat adds anything the model counts.|r"))
-    page.recTable.heads[3]:SetText(MAIN_SHORT[main] or "DPS"); page.all.heads[2]:SetText(MAIN_SHORT[main] or "DPS")
-    page.recTable.SetRows(MB.RecommendRows(ranked, main, MB.whatIfStep, function(k)
-      W.AddChange(MB.WhatIfStore(), nil, k, MB.whatIfStep); Changed()
-    end))
-    -- (the score in the comparison follows the weighing too)
-    local res = W.Get(ctx, sc.changes, mix)
-    if res then
-      page.vs.SetRows(MB.CompareRows(res, mixText))
-      page.all.SetRows(MB.ScenarioRows(st, ctx, mix, function(id) W.Switch(MB.WhatIfStore(), id); Changed(true) end))
-      page.why.SetText(MB.WhyText(res, mixText))
-    end
+    page.vs.SetRows({}); page.all.SetRows({}); page.vsHead.SetText(""); page.why.SetText("")
   end
   function page.Refresh()
     local snap = MB.Snapshot()
@@ -1624,15 +1527,21 @@ function MB.BuildWhatIf(page)
     page.UpdateEditors()
     local ctx, W = Ctx(), WI()
     local sc = W.Current(st)
-    local res, why = W.Get(ctx, sc.changes, MB.WhatIfMix(ctx))
+    -- (the score: weighed like your verdicts, by your build's slider)
+    local main = ns.Engine.Evaluator.MainMetric(ctx)
+    local mixText = main == "ehp" and "effective health only" or MB.WeighText(main, ctx.mix or 0)
+    local res, why = W.Get(ctx, sc.changes)
+    page.all.heads[2]:SetText(MAIN_SHORT[main] or "DPS")
+    page.all.SetRows(MB.ScenarioRows(st, ctx, nil, function(id) W.Switch(MB.WhatIfStore(), id); Changed(true) end))
     if not res then
       page.vsHead.SetText(WARN .. "Unknown: " .. tostring(why) .. ".|r")
       page.vs.SetRows({}); page.why.SetText("")
-    else
-      page.vsHead.SetText(res.empty and (DIM .. "\"" .. sc.name .. "\" has no changes yet: it's your character as it is.|r")
-        or (GOLD .. "\"" .. sc.name .. "\":|r " .. MB.ChangesText(res.changes)))
+      return
     end
-    page.RefreshRecommend()
+    page.vsHead.SetText(res.empty and (DIM .. "\"" .. sc.name .. "\" has no changes yet: it's your character as it is.|r")
+      or (GOLD .. "\"" .. sc.name .. "\":|r " .. MB.ChangesText(res.changes)))
+    page.vs.SetRows(MB.CompareRows(res, mixText))
+    page.why.SetText(MB.WhyText(res, mixText))
   end
 end
 
@@ -1647,6 +1556,154 @@ function MB.WhatIfSoon()
     if page then page.Refresh(); MB.Relayout() end
   end
   if after then after(0.25, run) else run() end
+end
+
+---------------------------------------------------------------------------
+-- Recommended Stats: the stat weights ranked by the score behind your verdicts, for your build's
+-- weighing (or one tried here, never saved). Your character as it is: nothing from What-If.
+---------------------------------------------------------------------------
+MB.RECOMMEND_STEP = 10
+MB.recommendMix = nil     -- a weighing tried here (nil: your build's)
+local TIER_COLOR = { Best = { 1, 0.82, 0 }, Good = { 0.3, 0.9, 0.4 }, Some = { 0.6, 0.6, 0.6 } }
+
+-- "Strength > Weapon Damage ~ Crit Rating > ..." (~: within 5% of the one before)
+function MB.RecommendLine(ranked, n)
+  local out, prev, count = {}, nil, 0
+  for _, r in ipairs(ranked.rows) do
+    if count >= (n or 5) or not r.score or not r.tier or r.tier == "None" then break end
+    if prev then out[#out + 1] = (r.score >= prev * 0.95) and "~" or ">" end
+    out[#out + 1] = r.name
+    prev, count = r.score, count + 1
+  end
+  return #out > 0 and table.concat(out, " ") or nil
+end
+
+-- a bar a stat that helps, scaled to the best; its tier's color
+function MB.RecommendBars(ranked)
+  local bars = {}
+  for _, r in ipairs(ranked.rows) do
+    if r.tier and r.tier ~= "None" then
+      bars[#bars + 1] = { label = r.name, frac = r.frac, text = string.format("%+.2f%%", r.score), color = TIER_COLOR[r.tier] }
+    end
+  end
+  return bars
+end
+
+-- the stats that do little or nothing for you, and those not known
+function MB.RecommendRest(ranked)
+  local none, unknown = {}, {}
+  for _, r in ipairs(ranked.rows) do
+    if r.unknown then unknown[#unknown + 1] = r.name elseif r.tier == "None" then none[#none + 1] = r.name end
+  end
+  local lines = {}
+  if #none > 0 then lines[#lines + 1] = GOLD .. "Little or nothing for you:|r " .. table.concat(none, ", ") end
+  if #unknown > 0 then lines[#lines + 1] = WARN .. "Not known:|r " .. table.concat(unknown, ", ") .. DIM .. " (Blizzard's conversion to % wasn't read: shown once it is)|r" end
+  return table.concat(lines, "\n")
+end
+
+-- a stat's line opened: what it becomes, each number, and the score worked out
+function MB.RecommendText(ranked, r)
+  if r.unknown then return WARN .. "Not known: " .. r.unknown .. ".|r" end
+  local main, t, step = ranked.main, ranked.mix, ranked.step
+  local lines = {}
+  if r.converts and #r.converts > 0 then
+    lines[#lines + 1] = GOLD .. string.format("+%d %s becomes:|r", step, r.name)
+    for _, c in ipairs(r.converts) do lines[#lines + 1] = "  " .. ConvertText(c) end
+  else
+    lines[#lines + 1] = DIM .. "It changes nothing the model counts for you.|r"
+  end
+  if main == "ehp" then
+    lines[#lines + 1] = string.format("Effective health %s = score %s", SignedPct(r.ehp), SignedPct(r.score))
+  else
+    lines[#lines + 1] = string.format("%s %s, effective health %s", METRIC_NAMES[main], SignedPct(r.main), SignedPct(r.ehp))
+    lines[#lines + 1] = string.format("Score: %d%% x %s + %d%% x %s = %s", math.floor((1 - t) * 100 + 0.5), SignedPct(r.main),
+      math.floor(t * 100 + 0.5), SignedPct(r.ehp), SignedPct(r.score))
+  end
+  return table.concat(lines, "\n")
+end
+
+function MB.RecommendRows(ranked)
+  local rows = {}
+  local n = 0
+  for _, r in ipairs(ranked.rows) do
+    if r.unknown then
+      rows[#rows + 1] = { DIM .. r.name .. "|r", WARN .. "?|r", "", "", key = r.key, detail = MB.RecommendText(ranked, r) }
+    else
+      n = n + 1
+      local none = r.tier == "None"
+      rows[#rows + 1] = { (none and DIM or "") .. n .. ". " .. r.name .. (none and "|r" or ""), none and (DIM .. "0|r") or SignedPct(r.score),
+        ranked.main ~= "ehp" and SignedPct(r.main) or "", SignedPct(r.ehp), key = r.key, detail = MB.RecommendText(ranked, r),
+        colors = (not none and TIER_COLOR[r.tier]) and { [1] = TIER_COLOR[r.tier] } or nil }
+    end
+  end
+  return rows
+end
+
+local REC_NOTE = DIM .. "Score: what +10 of a stat adds to the score behind your Upgrade / Downgrade verdicts: the % to your main number times its share, plus the % to effective health times survivability's share. Gold: the best (two thirds of the top stat's score or more); green: good (a third or more); grey: some. It's per point: items carry different amounts of each stat, so an item's own tooltip verdict is what decides. Stats work together, so these change as your gear does. Trying a weighing here doesn't change your build (Equip This!'s settings, Build).|r"
+
+function MB.BuildRecommend(page)
+  page.status = B.Text(page.col, ""); page.status.visible = false
+  local p1 = Part(page, 1, "Best stats for your build", true).body
+  page.head = B.Text(p1, "")
+  page.weigh = B.Custom(p1, function(f, w)
+    local s = page.slider
+    page.weighLabel:ClearAllPoints(); page.weighLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -4); page.weighLabel:SetWidth(w - 96)
+    page.mine:ClearAllPoints(); page.mine:SetPoint("TOPLEFT", f, "TOPLEFT", w - 88, 0)
+    if not s then return 22 end
+    s:ClearAllPoints(); s:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -26)
+    s:SetWidth(math.max(120, w - 8))
+    return 52
+  end)
+  local wf = page.weigh.frame
+  page.weighLabel = Font(wf, "GameFontNormalSmall", "Weighing")
+  local function Mix() local ctx = Ctx(); if MB.recommendMix ~= nil then return MB.recommendMix end return ctx and ctx.mix or 0 end
+  local UI = ns.UI
+  if UI and UI.Slider then
+    local ok, s = pcall(UI.Slider, wf, 220, 0, 1, 0.05, { Mix, function(v) MB.recommendMix = v end },
+      function() return "" end,   -- (the weighing in words is on the line above)
+      function() page.Refresh(); MB.Relayout() end)
+    if ok then page.slider = s end
+  end
+  page.mine = Flat(wf, "Your build's", function() MB.recommendMix = nil; page.Refresh(); MB.Relayout() end)
+  page.mine:SetWidth(84)
+  page.line = B.Text(p1, "")
+  page.bars = B.Bars(p1, 104, 52)
+  page.rest = B.Text(p1, "")
+  local p2 = Part(page, 2, "Every stat, in detail", true).body
+  page.table = B.Table(p2, { { "Stat", 0 }, { "Score", 56, "RIGHT" }, { "DPS", 56, "RIGHT" }, { "EHP", 56, "RIGHT" } }, "recommend/why")
+  B.Text(p2, DIM .. "Each for +10 points. Click a stat to see what it becomes and how its score is worked out.|r")
+  B.Text(p2, REC_NOTE)
+  local function Clear()
+    page.head.SetText(""); page.line.SetText(""); page.bars.SetBars({}); page.rest.SetText(""); page.table.SetRows({})
+  end
+  function page.Refresh()
+    local snap = MB.Snapshot()
+    MB.UpdateGlance(snap)
+    local ctx = Ctx()
+    local MI = ns.Engine and ns.Engine.ModelInspector
+    if not (snap.ok and ctx and MI) then NotRead(page, snap.ok and { state = "unknown", why = "the engine isn't loaded" } or snap); Clear(); return end
+    local w, why = MI.GetWeights(MB.RECOMMEND_STEP)
+    if not w then NotRead(page, { state = "unknown", why = tostring(why) }); Clear(); return end
+    page.status.visible = snap.incomplete ~= nil
+    page.status.SetText(snap.incomplete and (WARN .. "Incomplete: " .. snap.incomplete .. ".|r") or "")
+    local ranked = MI.Rank(ctx, w, MB.recommendMix)
+    page.ranked = ranked
+    local main = ranked.main
+    local build = ns.Bridge and ns.Bridge.ScoringLabel and ns.Bridge.ScoringLabel() or "your build"
+    local tried = MB.recommendMix ~= nil and math.abs(MB.recommendMix - (ctx.mix or 0)) > 1e-9
+    page.head.SetText(string.format("For %s: the stats that raise the score behind your verdicts the most, best first.%s", build,
+      tried and ("\n" .. WARN .. "A weighing tried here; your build's: " .. MB.WeighText(main, ctx.mix or 0) .. ".|r") or ""))
+    page.weigh.visible = main ~= "ehp"
+    if page.slider then page.slider.Refresh() end
+    page.weighLabel:SetText("Weighing: " .. WHITE .. MB.WeighText(main, ranked.mix) .. "|r")
+    if MB.recommendMix ~= nil then page.mine:Enable(); page.mine:SetAlpha(1) else page.mine:Disable(); page.mine:SetAlpha(0.45) end
+    local line = MB.RecommendLine(ranked, 5)
+    page.line.SetText(line and (GOLD .. "Best now:|r " .. line) or (DIM .. "No stat adds anything the model counts.|r"))
+    page.bars.SetBars(MB.RecommendBars(ranked))
+    page.rest.SetText(MB.RecommendRest(ranked))
+    page.table.heads[3]:SetText(MAIN_SHORT[main] or "DPS")
+    page.table.SetRows(MB.RecommendRows(ranked))
+  end
 end
 
 -- the open page again (character rescanned, a fight learned from, settings changed), at most every

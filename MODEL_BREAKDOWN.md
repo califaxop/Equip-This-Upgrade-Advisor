@@ -186,20 +186,13 @@ client UI source (Blizzard_UIPanels_Game/Camelot). It records what the later mil
     - rating stats whose conversion wasn't read (said, not a silent 0);
     - stats cut at 0;
     - the verdict score (`Evaluator.Score`).
-  - **`Recommend(ctx, changes, step)`:** % a point for each stat, on top of the scenario (or your character when it has none).
-  - **`Rank(ctx, rec, mix)`:** best first by the verdicts' weighing, `(1 − mix) × main % + mix × EHP %`; `mix` nil means your build's.
-  - **Cache:** its own, per evaluation context. Scenarios are keyed by their changes; recommendations by changes and step. The weighing isn't part of the key: the score is worked out again from the kept %.
+  - **Cache:** its own, per evaluation context, keyed by the scenario's changes. The weighing isn't part of the key: the score is worked out again from the kept %.
 - **Integrity:** no writes to the profile, the context, your stats, the engine's saved data (fights, learning) or the evaluation cache.
   - Scenarios are kept in `EquipThisDB.whatif[character]`, apart from everything else.
-  - A weighing tried on the page is session-only and never changes the build's slider.
-- **UI** (five parts, all open):
+  - The score uses your build's weighing.
+- **UI** (four parts, all open):
   - **Scenarios:** a button for each scenario, a Name box, and New / Copy / Reset / Delete.
   - **Changes:** a step (+1/+5/+10/+20 or a typed number) and, for each stat, − / a box / +. The boxes update at once; the numbers are worked out 0.25 s after the last change.
-  - **Recommended stats:**
-    - your spec and build, and a Weighing slider starting at your build's (with "Your build's" to go back);
-    - "Best now: A > B ~ C…", where ~ means within 5%;
-    - a table of score / main number / EHP for a step of each stat;
-    - a click adds that stat to the scenario.
   - **Your character vs What-If:** each number (Yours, What-If, change and %), the verdict score at the weighing, and all scenarios side by side (a click switches).
   - **Why it changed:** the changes, what they become, ability by ability, effective health (health and share taken), each change on its own vs together, and the score.
 - **Also:**
@@ -210,10 +203,21 @@ client UI source (Blizzard_UIPanels_Game/Camelot). It records what the later mil
     - scenario operations and saved-data checks;
     - Evaluate = `Performance` on Apply's copy, and the score = `Evaluator.Score`; each change alone; the abilities add up; cut at 0; unknown ratings;
     - nothing changed (context, profile, saved data, evaluation cache);
-    - Recommend = the stat weights' %, ranked at 0, 0.25 and 1, and on top of a scenario;
+    - recommended stats (`ModelInspector.Rank`): the stat weights' %, weighed at 0, 0.25 and 1, with tiers;
     - all 27 specs; the cache.
   - `MBTests`:
     - the page: debounce (one recalculation for three clicks), typed numbers, the step;
-    - recommended rows match `Rank`; the slider re-ranks without changing the build; a click adds the stat;
+    - the score row uses your build's weighing;
     - scenario buttons; saved across a reload;
     - nothing of yours changed; nothing shown without a character.
+
+### Recommended Stats (its own section, after Stat Weights)
+- From your character as it is: nothing from What-If reaches it.
+- **Inspector:** `Rank(ctx, weights, mix)` ranks `Weights(ctx, 10)` by `Evaluator.Score` at the weighing: `(1 − mix) × main % + mix × EHP %` for +10 of each stat.
+  - `mix` nil means your build's (the settings' slider).
+  - Tiers by share of the top stat's score: Best (≥ 2/3), Good (≥ 1/3), Some (> 0), None.
+  - Stats whose rating conversion wasn't read are left unranked and named.
+- **UI:**
+  - **Best stats for your build:** your spec and build; a Weighing slider starting at yours (session only, with "Your build's" to go back, and a note when another is tried); "Best now: A > B ~ C…"; bars scaled to the best, colored by tier; the stats that do little or nothing, and those not known.
+  - **Every stat, in detail:** score, main number and EHP for each. A click shows what +10 becomes and the score worked out (`75% x +4.24% + 25% x +0.00% = +3.18%`).
+- **Tests:** `WhatIfTests` (`Rank` = the stat weights' %, weighed; `Evaluator.Score`; tiers; all specs) and `MBTests` (rows, bars, details, the slider re-ranks without changing the build, What-If changes don't reach it, nothing without a character).

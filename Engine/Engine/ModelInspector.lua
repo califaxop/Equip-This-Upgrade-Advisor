@@ -578,6 +578,46 @@ function MI.GetWeights(step)
 end
 
 ---------------------------------------------------------------------------
+-- Recommended stats: the stat weights ranked by the score behind your verdicts (Evaluator.Score):
+-- (1 - mix) x the main number's % + mix x effective health's %, for `step` of each stat on your
+-- character as it is. mix nil: your build's (the settings' slider); another is only tried here.
+---------------------------------------------------------------------------
+MI.TIERS = { { "Best", 2 / 3 }, { "Good", 1 / 3 }, { "Some", 0 } }
+
+-- Rank(ctx, w, mix): { step, main, mix, rows = { { key, name, score, main, ehp (% for the step), converts,
+-- unknown, tier, frac (of the best) } } }, best first; not known last. w: Weights(ctx, step).
+function MI.Rank(ctx, w, mix)
+  local Ev = ns.Evaluator
+  local t = mix ~= nil and math.max(0, math.min(1, mix)) or math.max(0, math.min(1, ctx.mix or 0))
+  local alt = setmetatable({ mix = t }, { __index = ctx })
+  local main = w.main
+  local out = { step = w.step, main = main, mix = t, rows = {} }
+  for _, r in ipairs(w.rows) do
+    local x = { key = r.key, name = r.name, converts = r.converts, unknown = r.unknown }
+    if not r.unknown then
+      local pcts = {}
+      for m, v in pairs(r.metrics) do pcts[m] = v.state == "ok" and (v.pct or 0) or nil end
+      x.main, x.ehp = pcts[main], pcts.ehp
+      x.score = Ev.Score(alt, pcts)
+    end
+    out.rows[#out.rows + 1] = x
+  end
+  table.sort(out.rows, function(a, b)
+    local ka, kb = a.score or -math.huge, b.score or -math.huge
+    if ka ~= kb then return ka > kb end
+    return a.key < b.key
+  end)
+  local best = out.rows[1] and out.rows[1].score or 0
+  for _, r in ipairs(out.rows) do
+    if r.score and best > 0 and r.score > best * 1e-3 then
+      r.frac = r.score / best
+      for _, tier in ipairs(MI.TIERS) do if r.frac >= tier[2] then r.tier = tier[1]; break end end
+    elseif r.score then r.tier = "None"; r.frac = 0 end
+  end
+  return out
+end
+
+---------------------------------------------------------------------------
 -- The character
 ---------------------------------------------------------------------------
 local function Character(ctx)

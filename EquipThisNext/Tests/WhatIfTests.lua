@@ -110,53 +110,46 @@ T.Test("MB M6: a scenario is Performance on Apply's copy; nothing of yours chang
   T.Eq(Dump(ctx), before[1], "still unchanged")
 end)
 
-T.Test("MB M6: recommended stats: the stat weights' path, ranked by your build's weighing (and one tried)", function()
+T.Test("MB M6: recommended stats: the stat weights ranked by your build's weighing (and one tried)", function()
   local ctx = Ev.Context(fixture(), { targetOffset = 3 })
   ctx.mix = 0.25
   local before = Dump(ctx)
-  local rec = WI.Recommend(ctx, {}, 10)
-  T.Eq(Dump(ctx), before, "context unchanged")
-  T.Ok(not rec.onScenario)
   local w = MI.Weights(ctx, 10)
-  local byW = {}
-  for _, r in ipairs(w.rows) do byW[r.key] = r end
-  for _, r in ipairs(rec.rows) do
-    if not r.unknown then
-      for _, m in ipairs(WI.METRICS) do
-        local x = byW[r.key].metrics[m]
-        if x.state == "ok" and x.pct then T.Near(r.perPoint[m], x.pct / 10, 1e-9, r.key .. " " .. m .. " = the stat weights'") end
-      end
-    else T.Ok(byW[r.key].unknown, r.key .. ": unknown in both") end
-  end
   local main = Ev.MainMetric(ctx)
   local function check(ranked, t)
-    local last = math.huge
-    for _, r in ipairs(ranked) do
-      if r.score then
-        T.Near(r.score, (1 - t) * (r.perPoint[main] or 0) + t * (r.perPoint.ehp or 0), 1e-12, r.key .. " score at " .. t)
+    T.Eq(ranked.mix, t); T.Eq(ranked.step, 10)
+    local last, best = math.huge, ranked.rows[1].score
+    local byW = {}
+    for _, r in ipairs(w.rows) do byW[r.key] = r end
+    for _, r in ipairs(ranked.rows) do
+      if r.unknown then
+        T.Ok(byW[r.key].unknown and r.score == nil and r.tier == nil, r.key .. ": not known, not ranked")
+      else
+        local m, e = byW[r.key].metrics[main].pct or 0, byW[r.key].metrics.ehp.pct or 0
+        T.Near(r.score, (1 - t) * m + t * e, 1e-12, r.key .. " score at " .. t .. " = the stat weights' %, weighed")
+        T.Near(r.score, Ev.Score(setmetatable({ mix = t }, { __index = ctx }), { [main] = m, ehp = e }), 1e-12, "= Evaluator.Score")
         T.Ok(r.score <= last, "best first"); last = r.score
+        if r.tier ~= "None" then
+          T.Near(r.frac, r.score / best, 1e-12)
+          T.Eq(r.tier, r.frac >= 2 / 3 and "Best" or (r.frac >= 1 / 3 and "Good" or "Some"), r.key .. " tier")
+        end
       end
     end
+    T.Eq(ranked.rows[1].tier, "Best")
   end
-  local mine = WI.Rank(ctx, rec)
+  local mine = MI.Rank(ctx, w)
   check(mine, 0.25)
-  local tank = WI.Rank(ctx, rec, 1)
+  local tank = MI.Rank(ctx, w, 1)
   check(tank, 1)
-  T.Eq(tank[1].key == "STA" or tank[1].key == "AGI" or tank[1].key == "DEFENSE_RATING" or tank[1].key == "ARMOR" or tank[1].key == "DODGE_RATING", true,
-    "all survivability: a defensive stat first (" .. tank[1].key .. ")")
-  local dmg = WI.Rank(ctx, rec, 0)
+  local k = tank.rows[1].key
+  T.Ok(k == "STA" or k == "AGI" or k == "DEFENSE_RATING" or k == "ARMOR" or k == "DODGE_RATING", "all survivability: a defensive stat first (" .. k .. ")")
+  local dmg = MI.Rank(ctx, w, 0)
   check(dmg, 0)
-  T.Ok(dmg[1].key ~= "STA", "all damage: not Stamina first")
+  T.Ok(dmg.rows[1].key ~= "STA", "all damage: not Stamina first")
+  for _, r in ipairs(dmg.rows) do if r.key == "STA" then T.Eq(r.tier, "None", "Stamina adds no damage") end end
   T.Eq(ctx.mix, 0.25, "trying a weighing doesn't change the build's")
-  OUT("    mine (25% survivability): " .. mine[1].key .. ", " .. mine[2].key .. ", " .. mine[3].key)
-  -- on top of a scenario: from the scenario's stats
-  local onSc = WI.Recommend(ctx, { STR = 50 }, 10)
-  T.Ok(onSc.onScenario)
-  local s2 = ns.StatEngine.Apply(ctx.state, { STR = 50 }, ctx.talents)
-  local p2 = Ev.Performance(s2, ctx)
-  local p3 = Ev.Performance(ns.StatEngine.Apply(s2, { AGI = 10 }, ctx.talents), ctx)
-  for _, r in ipairs(onSc.rows) do if r.key == "AGI" then T.Near(r.perPoint.dps, (p3.dps / p2.dps - 1) * 10, 1e-9, "Agility on top of +50 Strength") end end
-  T.Eq(Dump(ctx), before, "still unchanged")
+  T.Eq(Dump(ctx), before, "context unchanged")
+  OUT("    yours (25% survivability): " .. mine.rows[1].key .. ", " .. mine.rows[2].key .. ", " .. mine.rows[3].key)
 end)
 
 T.Test("MB M6: every class and spec: scenarios and recommendations work, nothing changes", function()
@@ -167,14 +160,14 @@ T.Test("MB M6: every class and spec: scenarios and recommendations work, nothing
       local before = Dump(ctx)
       local ok, r = pcall(WI.Evaluate, ctx, { STR = 10, AGI = 10, STA = 10, INT = 10, SP = 10, HEAL = 10, AP = 20, ARMOR = 50, CRIT_RATING = 7 })
       T.Ok(ok, class .. " " .. tree .. ": " .. tostring(r))
-      local ok2, rec = pcall(WI.Recommend, ctx, { STA = 10 }, 10)
+      local ok2, rec = pcall(function() return MI.Rank(ctx, MI.Weights(ctx, 10)) end)
       T.Ok(ok2, class .. " " .. tree .. " recommend: " .. tostring(rec))
       if ok and ok2 then
         for _, m in ipairs(WI.METRICS) do
           local x = r.metrics[m]
           if x.state == "ok" then T.Ok(x.after == x.after and x.after >= 0, class .. " " .. m) end
         end
-        T.Ok(#WI.Rank(ctx, rec) == #Ev.WEIGHT_STATS)
+        T.Ok(#rec.rows == #Ev.WEIGHT_STATS)
         n = n + 1
       end
       T.Eq(Dump(ctx), before, class .. " " .. tree .. ": unchanged")
@@ -183,7 +176,7 @@ T.Test("MB M6: every class and spec: scenarios and recommendations work, nothing
   OUT(string.format("    %d specs", n))
 end)
 
-T.Test("MB M6: its own cache, per context: by changes, and by changes and step", function()
+T.Test("MB M6: its own cache, per context, by changes", function()
   local ctx = Ev.Context(fixture(), { targetOffset = 3 })
   WI.Forget()
   local b0 = WI.builds
@@ -194,8 +187,6 @@ T.Test("MB M6: its own cache, per context: by changes, and by changes and step",
   WI.Get(ctx, { STR = 10 }, 1)
   T.Near(a.score, a.pcts.ehp, 1e-12, "the score follows the weighing tried (all survivability)"); T.Eq(WI.builds, b0 + 1, "without working it out again")
   WI.Get(ctx, { STR = 20 }); T.Eq(WI.builds, b0 + 2)
-  local r = WI.GetRecommend(ctx, {}, 10)
-  T.Eq(WI.GetRecommend(ctx, {}, 10), r); T.Ok(WI.GetRecommend(ctx, {}, 5) ~= r)
   local ctx2 = Ev.Context(fixture(), { targetOffset = 3 })
   T.Ok(WI.Get(ctx2, { STR = 10 }) ~= a, "a new context: worked out again")
   T.Eq(WI.Get(nil, {}), nil, "no character: nothing made up")

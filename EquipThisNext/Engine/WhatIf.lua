@@ -253,57 +253,13 @@ function WI.Evaluate(ctx, changes, mix)
   return out
 end
 
--- Recommend(ctx, changes, step): what `step` more of each stat would do on top of this scenario (your
--- character when it has no changes): % a point for each metric, the same way as the stat weights.
--- { step, main, onScenario, rows = { { key, name, perPoint = { dps, hps, tps, ehp } (% a point), unknown } } }
-function WI.Recommend(ctx, changes, step)
-  local Ev, SE = ns.Evaluator, ns.StatEngine
-  step = math.max(1, math.floor(tonumber(step) or 10))
-  local d = WI.Clamp(ctx, changes)
-  local s2, p2 = ctx.state, ctx.base
-  if next(d) then s2 = SE.Apply(ctx.state, d, ctx.talents); p2 = Ev.Performance(s2, ctx) end
-  local out = { step = step, main = Ev.MainMetric(ctx), onScenario = next(d) ~= nil, rows = {} }
-  for _, k in ipairs(Stats()) do
-    local row = { key = k, name = WI.StatName(k), perPoint = {} }
-    for _, cr in ipairs(ns.StatDefs.RATINGS and ns.StatDefs.RATINGS[k] or {}) do
-      if not (ctx.state.rating and ctx.state.rating[cr]) then row.unknown = "Blizzard's conversion of it to % wasn't read" end
-    end
-    if not row.unknown then
-      local p3 = Ev.Performance(SE.Apply(s2, { [k] = step }, ctx.talents), ctx)
-      for _, m in ipairs(WI.METRICS) do
-        local x = Pct(p3[m], p2[m])
-        row.perPoint[m] = x and x / step or nil
-      end
-    end
-    out.rows[#out.rows + 1] = row
-  end
-  return out
-end
-
--- the recommendation ranked for a weighing (mix nil: your build's): rows with .score (% a point,
--- weighed), best first; not known last. A new list: the recommendation itself isn't changed.
-function WI.Rank(ctx, rec, mix)
-  local rows = {}
-  for _, r in ipairs(rec.rows) do
-    local x = { key = r.key, name = r.name, perPoint = r.perPoint, unknown = r.unknown }
-    if not r.unknown then x.score = WI.Score(ctx, r.perPoint, mix) end
-    rows[#rows + 1] = x
-  end
-  table.sort(rows, function(a, b)
-    local ka, kb = a.score or -math.huge, b.score or -math.huge
-    if ka ~= kb then return ka > kb end
-    return a.key < b.key
-  end)
-  return rows
-end
-
 ---------------------------------------------------------------------------
--- Cache: one per evaluation context; scenarios by their changes, recommendations by changes and step
+-- Cache: one per evaluation context; scenarios by their changes
 ---------------------------------------------------------------------------
 WI.builds = 0
 local function Slot(ctx)
   local c = WI.cache
-  if not (c and c.ctx == ctx) or c.n > 64 then c = { ctx = ctx, eval = {}, rec = {}, n = 0 }; WI.cache = c end
+  if not (c and c.ctx == ctx) or c.n > 64 then c = { ctx = ctx, eval = {}, n = 0 }; WI.cache = c end
   return c
 end
 
@@ -320,20 +276,6 @@ function WI.Get(ctx, changes, mix)
     c.eval[key], c.n, WI.builds = r, c.n + 1, WI.builds + 1
   end
   r.score = WI.Score(ctx, r.pcts, mix)
-  return r
-end
-
-function WI.GetRecommend(ctx, changes, step)
-  if not (ctx and ctx.base) then return nil, "your character isn't read yet" end
-  local c = Slot(ctx)
-  local key = WI.Key(changes) .. "|" .. tostring(step)
-  local r = c.rec[key]
-  if not r then
-    local ok, res = pcall(WI.Recommend, ctx, changes, step)
-    if not ok then return nil, tostring(res) end
-    r = res
-    c.rec[key], c.n, WI.builds = r, c.n + 1, WI.builds + 1
-  end
   return r
 end
 
