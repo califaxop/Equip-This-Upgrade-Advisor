@@ -221,3 +221,28 @@ client UI source (Blizzard_UIPanels_Game/Camelot). It records what the later mil
   - **Best stats for your build:** your spec and build; a Weighing slider starting at yours (session only, with "Your build's" to go back, and a note when another is tried); "Best now: A > B ~ C…"; bars scaled to the best, colored by tier; the stats that do little or nothing, and those not known.
   - **Every stat, in detail:** score, main number and EHP for each. A click shows what +10 becomes and the score worked out (`75% x +4.24% + 25% x +0.00% = +3.18%`).
 - **Tests:** `WhatIfTests` (`Rank` = the stat weights' %, weighed; `Evaluator.Score`; tiers; all specs) and `MBTests` (rows, bars, details, the slider re-ranks without changing the build, What-If changes don't reach it, nothing without a character).
+
+## Milestone 7: Hypothetical equipment
+- **Engine (`Engine/WhatIf.lua`; one additive change in `Evaluator.lua`):**
+  - `Evaluator.Evaluate(ctx, changes, label, notes, extra)`: an optional stat delta added on top, and it now also returns the stats it worked out (`opt, s`). Existing callers are unchanged.
+  - **A scenario's equipment:** `items = { [slot] = link | false }` (false: the slot emptied, only ever the off-hand under a two-hander). The saved data is checked: valid slots, item links only.
+  - **`Place(ctx, store, id, link)`:** `Evaluator.Compare`, the tooltips' own comparison, then the best option by `Evaluator.Score`. So an item goes where its verdict would put it, with the same rules:
+    - both ring and trinket slots tried; the scenario's free slot preferred, so two new rings fill both;
+    - a two-hander empties the off-hand; an off-hand under a worn two-hander comes with the one-hander from your bags (as the tooltip pairs them);
+    - unique items: not twice; an item you wear: refused, with the reason;
+    - item data not loaded yet: "loading" (the client is asked for it; the UI tries again).
+  - `RemoveItem` (a two-hander gives back the off-hand it emptied) and `SwapSlot` (rings, trinkets).
+  - **`Evaluate(ctx, changes, mix, items)`:** with items, `Evaluator.Evaluate` on the whole setup (set bonuses gained and lost, enchants, procs, weapon skill, all as the tooltip does it), plus the stat changes on top. It adds what came in and out, set bonuses, effects not counted, and the equipment and stat changes each alone.
+  - `SlotVerdict(ctx, slot, link)`: an item's own verdict in that slot, against what you wear. `BagGear(ctx)`: every equippable bag item's tooltip verdict, best first.
+  - Not cached while an item is loading; a two-hander with something in the off-hand is refused.
+- **Integrity:** only the item info the client gives (the same reading a tooltip does). Your profile, stats, numbers and saved engine data are unchanged.
+- **UI:**
+  - **What-If, Equipment** (new part 3): a box to drop an item on, or to click and then shift-click an item. Its rows show slot, item, its own verdict, Swap (rings and trinkets) and x. Then the best 8 items from your bags with their verdicts; a click adds one.
+    - Shift-click: a post-hook on `ChatFrameUtil.InsertLink` (what Forever's `HandleModifiedItemClick` calls) or `ChatEdit_InsertLink`, only while the box has focus.
+  - **Your character vs What-If:** "Compare with" cycles through your character and your other scenarios.
+  - **Why it changed:** equipment first (in, out, set bonuses, effects not counted, enchants left behind, notes), then the stat changes, then the numbers; "equipment alone / stat changes alone / together".
+  - **Overview, Your numbers:** your build's weighing slider. It's the same setting as Settings → Your build: moving it makes the build "Your mix", and the engine is told 0.3 s after the last move (every verdict, Recommended Stats and What-If follow). It's hidden when your verdicts are effective health only.
+  - **Recommended Stats:** "Save to build" when a weighing is tried, which makes it your build's.
+- **Tests:**
+  - `WhatIfTests`: placement = the tooltip's slot, second ring to the free slot, loading waits and asks, swap/remove, the two-hander's off-hand back. A scenario's % and score = the tooltip option's; `SlotVerdict`; extra stats = `Evaluate` with `extra`; each alone. Loading isn't cached; a two-hander with an off-hand is refused; saved items checked; bag gear = tooltip verdicts; nothing of yours changed.
+  - `MBTests`: drop (the cursor emptied), shift-click (only with focus), bag row click, loading then added, refused with the reason, x removes, compare with another scenario; the Overview slider sets and syncs the build; Recommended's save.

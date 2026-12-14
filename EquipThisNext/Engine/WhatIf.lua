@@ -5,6 +5,11 @@
 -- stats, saved fight data or the evaluation cache: results go in this module's own cache, one per
 -- evaluation context (a rebuilt context, after anything about you changes, starts it again).
 --
+-- A scenario can also hold equipment (milestone 7): { [slot] = item link, or false for a slot
+-- emptied (an off-hand under a two-hander) }. Those are worked out by Evaluator.Evaluate, the same
+-- as the tooltips' verdicts (weapons, two-handers, shields, set bonuses, modelled effects), with the
+-- stat changes added on top.
+--
 -- Scenarios live in a store the caller keeps ({ list, current, nextId }); the functions here only
 -- check and change that store.
 local _, ns = ...
@@ -18,6 +23,11 @@ WI.METRICS = { "dps", "hps", "tps", "ehp" }
 WI.FLOOR = { STR = "STR", AGI = "AGI", STA = "STA", INT = "INT", SPI = "SPI", AP = "AP", SP = "SP", HEAL = "HEAL", ARMOR = "armor" }
 
 local function Stats() return ns.Evaluator.WEIGHT_STATS end
+-- the slots a scenario can change (EquipmentAPI.SLOTS: the shirt and tabard aren't evaluated)
+WI.SLOTS, WI.SLOT_NAME = {}, {}
+for _, sl in ipairs(ns.EquipmentAPI and ns.EquipmentAPI.SLOTS or {}) do WI.SLOTS[#WI.SLOTS + 1] = sl.id; WI.SLOT_NAME[sl.id] = sl.name end
+WI.PAIR = { [11] = 12, [12] = 11, [13] = 14, [14] = 13 }   -- (rings and trinkets: either slot)
+local function IsLink(v) return type(v) == "string" and v:find("|Hitem:%d") ~= nil end
 local function IsStat(k)
   for _, s in ipairs(Stats()) do if s == k then return true end end
   return false
@@ -52,6 +62,13 @@ function WI.Store(saved)
             if IsStat(k) and v and v == v and v ~= 0 then c.changes[k] = math.max(-WI.MAX_CHANGE, math.min(WI.MAX_CHANGE, math.floor(v + 0.5))) end
           end
         end
+        c.items = {}
+        if type(sc.items) == "table" then
+          for slot, v in pairs(sc.items) do
+            slot = tonumber(slot)
+            if slot and WI.SLOT_NAME[slot] and (v == false or IsLink(v)) then c.items[slot] = v end
+          end
+        end
         if saved.current == sc.id then st.current = c.id end
         st.list[#st.list + 1] = c
       end
@@ -62,7 +79,11 @@ function WI.Store(saved)
   return st
 end
 
-function WI.Current(store) return Find(store, store.current) or store.list[1] end
+function WI.Current(store)
+  local sc = Find(store, store.current) or store.list[1]
+  sc.items = sc.items or {}
+  return sc
+end
 
 -- a new, empty scenario (it becomes the current one). nil, why when there are too many.
 function WI.Create(store, name)
@@ -70,7 +91,7 @@ function WI.Create(store, name)
   local id = store.nextId or 1
   store.nextId = id + 1
   name = Trim(name):sub(1, WI.NAME_LEN)
-  local sc = { id = id, name = name ~= "" and FreeName(store, name) or FreeName(store, "What-If " .. id), changes = {} }
+  local sc = { id = id, name = name ~= "" and FreeName(store, name) or FreeName(store, "What-If " .. id), changes = {}, items = {} }
   store.list[#store.list + 1] = sc
   store.current = id
   return sc
@@ -82,6 +103,7 @@ function WI.Duplicate(store, id)
   local sc, why = WI.Create(store, (from.name .. " copy"):sub(1, WI.NAME_LEN))
   if not sc then return nil, why end
   for k, v in pairs(from.changes) do sc.changes[k] = v end
+  for k, v in pairs(from.items or {}) do sc.items[k] = v end
   return sc
 end
 
@@ -94,10 +116,10 @@ function WI.Rename(store, id, name)
   return true
 end
 
--- its changes cleared (the scenario stays)
+-- its changes and equipment cleared (the scenario stays)
 function WI.Reset(store, id)
   local sc = Find(store, id or store.current)
-  if sc then sc.changes = {} end
+  if sc then sc.changes, sc.items = {}, {} end
   return sc
 end
 
@@ -105,7 +127,7 @@ end
 function WI.Delete(store, id)
   local sc, i = Find(store, id or store.current)
   if not sc then return false end
-  if #store.list == 1 then sc.changes = {}; return true end
+  if #store.list == 1 then sc.changes, sc.items = {}, {}; return true end
   table.remove(store.list, i)
   if store.current == sc.id then store.current = store.list[math.min(i, #store.list)].id end
   return true
@@ -132,14 +154,98 @@ function WI.AddChange(store, id, stat, by)
   return WI.SetChange(store, sc.id, stat, (sc.changes[stat] or 0) + (tonumber(by) or 0))
 end
 
--- the changes as one line of text, in the weights' stat order (also the cache's key)
-function WI.Key(changes)
+-- the changes as one line of text, in the weights' stat order, then the equipment by slot (also the
+-- cache's key)
+function WI.Key(changes, items)
   local out = {}
   for _, k in ipairs(Stats()) do
     local v = changes and changes[k]
     if v and v ~= 0 then out[#out + 1] = k .. "=" .. v end
   end
+  for _, slot in ipairs(WI.SLOTS) do
+    local v = items and items[slot]
+    if v ~= nil then out[#out + 1] = slot .. "=" .. (v or "empty") end
+  end
   return table.concat(out, ",")
+end
+
+---------------------------------------------------------------------------
+-- Equipment in a scenario
+---------------------------------------------------------------------------
+-- an item record from a link (EquipmentScanner.ReadItem: the same reading as the tooltips)
+function WI.Item(link, slot)
+  if not IsLink(link) then return nil end
+  local ok, it = pcall(ns.EquipmentScanner.ReadItem, link, slot, WI.SLOT_NAME[slot])
+  return ok and it or nil
+end
+
+local function IsTwoHand(it) return it and it.equipLoc == "INVTYPE_2HWEAPON" end
+
+-- Place(ctx, store, id, link): puts an item where the tooltip's verdict would (Evaluator.Compare:
+-- the best of its slots, a two-hander emptying the off-hand, an off-hand with a one-hander from your
+-- bags under a worn two-hander), into a slot the scenario hasn't used yet where it can.
+-- true, option | false, why ("loading": the item's data isn't in yet; ask again)
+function WI.Place(ctx, store, id, link)
+  local sc = Find(store, id or store.current)
+  if not sc then return false, "no such scenario" end
+  sc.items = sc.items or {}
+  local item = WI.Item(link)
+  if not item or item.unreadable then return false, "that isn't an item" end
+  if not item.loaded then return false, "loading" end
+  local Ev = ns.Evaluator
+  local res = Ev.Compare(ctx, item)
+  if res.status == "loading" then return false, "loading" end
+  if res.status == "cantuse" then return false, res.why or "you can't use it" end
+  if res.status == "equipped" then return false, "you're wearing it already" end
+  local opts = {}
+  for _, o in ipairs(res.options or {}) do if o.status == "ok" and o.changes then opts[#opts + 1] = o end end
+  if #opts == 0 then
+    local o = res.options and res.options[1]
+    if o and o.status == "unique" then return false, "it's unique and you wear one already" end
+    if o and o.status == "unknown" then return false, o.why or "it can't be worked out" end
+    return false, res.why or "it doesn't go in a slot Equip This! evaluates"
+  end
+  table.sort(opts, function(a, b) return (Ev.Score(ctx, a) or -math.huge) > (Ev.Score(ctx, b) or -math.huge) end)
+  local pick = opts[1]
+  for _, o in ipairs(opts) do
+    local free = true
+    for slot in pairs(o.changes) do if sc.items[slot] ~= nil then free = false end end
+    if free then pick = o; break end
+  end
+  -- unique: not twice in the scenario
+  if item.unique then
+    for slot, l in pairs(sc.items) do
+      if l and pick.changes[slot] == nil then
+        local other = WI.Item(l)
+        if other and other.itemID == item.itemID then return false, "it's unique and the scenario has one already" end
+      end
+    end
+  end
+  -- the hands: a two-hander empties the off-hand; an off-hand (or a one-hander) replaces a two-hander
+  -- the scenario put in
+  if pick.changes[17] and IsTwoHand(WI.Item(sc.items[16])) then sc.items[16] = nil end
+  if pick.changes[16] and not IsTwoHand(pick.changes[16]) and sc.items[17] == false then sc.items[17] = nil end
+  for slot, it in pairs(pick.changes) do sc.items[slot] = it and it.link or false end
+  return true, pick
+end
+
+-- an item out of the scenario: that slot back to what you wear (a two-hander also gives back the
+-- off-hand it emptied)
+function WI.RemoveItem(store, id, slot)
+  local sc = Find(store, id or store.current)
+  if not (sc and sc.items) then return false end
+  if slot == 16 and IsTwoHand(WI.Item(sc.items[16])) and sc.items[17] == false then sc.items[17] = nil end
+  sc.items[slot] = nil
+  return true
+end
+
+-- a ring or trinket to its other slot (what was there, if anything, to this one)
+function WI.SwapSlot(store, id, slot)
+  local sc = Find(store, id or store.current)
+  local other = WI.PAIR[slot]
+  if not (sc and sc.items and other) then return false end
+  sc.items[slot], sc.items[other] = sc.items[other], sc.items[slot]
+  return true
 end
 
 ---------------------------------------------------------------------------
@@ -217,14 +323,57 @@ end
 -- Evaluate(ctx, changes, mix): { changes, cut, empty, main, metrics, converts, parts = { dps, hps },
 -- survival = { health, taken } before/after, alone = { { key, amount, metrics } }, unknown = { stat },
 -- score }
-function WI.Evaluate(ctx, changes, mix)
+-- the scenario's equipment as Evaluate's changes { [slot] = item record or false }; nil, status, why
+-- when it can't be worked out yet (an item still loading) or at all
+function WI.Gear(ctx, items)
+  local changes, eq, n = {}, ctx.profile.equipment.slots, 0
+  for _, slot in ipairs(WI.SLOTS) do
+    local v = items and items[slot]
+    if v == false then changes[slot] = false; n = n + 1
+    elseif v then
+      local it = WI.Item(v, slot)
+      if not it or it.unreadable then return nil, "unknown", "an item link couldn't be read" end
+      if not it.loaded then return nil, "loading", "waiting for the item data of " .. v end
+      changes[slot] = it; n = n + 1
+    end
+  end
+  -- (two hands: never a two-hander with something in the off-hand)
+  local mh = changes[16] == nil and eq[16] or changes[16]
+  local oh = changes[17] == nil and eq[17] or changes[17]
+  if IsTwoHand(mh) and oh and not oh.empty then return nil, "unknown", "a two-hander with something in the off-hand" end
+  return changes, n
+end
+
+function WI.Evaluate(ctx, changes, mix, items)
   local Ev, SE, MI = ns.Evaluator, ns.StatEngine, ns.ModelInspector
   local d, cut = WI.Clamp(ctx, changes)
-  local s2 = SE.Apply(ctx.state, d, ctx.talents)
-  local p = Ev.Performance(s2, ctx)
+  local gear, n, why = WI.Gear(ctx, items)
+  if not gear then return { status = n, why = why } end
+  local s2, p, opt
+  if n > 0 then
+    -- the tooltips' own evaluation of this setup, with the stat changes on top
+    opt, s2 = Ev.Evaluate(ctx, gear, nil, nil, next(d) and d or nil)
+    if not opt or opt.status ~= "ok" then return { status = opt and opt.status or "unknown", why = opt and opt.why or "it couldn't be worked out" } end
+    p = opt.perf
+  else
+    s2 = SE.Apply(ctx.state, d, ctx.talents)
+    p = Ev.Performance(s2, ctx)
+  end
   local base = ctx.base
-  local out = { changes = d, cut = cut, empty = next(d) == nil, main = Ev.MainMetric(ctx), metrics = Metrics(base, p),
+  local out = { status = "ok", changes = d, cut = cut, empty = next(d) == nil and n == 0, main = Ev.MainMetric(ctx), metrics = Metrics(base, p),
     converts = MI.Converts(ctx.state, s2), unknown = UnknownRatings(ctx, d) }
+  if opt then
+    local function names(list) local t = {} for _, it in ipairs(list or {}) do t[#t + 1] = { name = it.name, link = it.link, slot = it.slot } end return t end
+    out.gear = { removed = names(opt.removed), added = names(opt.added), setGained = opt.setGained, setLost = opt.setLost,
+      setUnknown = opt.setUnknown, notes = opt.notes, lost = opt.lost, carry = opt.carry, assumedRates = opt.assumedRates }
+    -- the equipment alone and the stat changes alone (they work together, too)
+    if next(d) then
+      local g = Ev.Evaluate(ctx, gear)
+      if g and g.status == "ok" then out.gearAlone = Metrics(base, g.perf) end
+      local _, ps = Ev.StatChange(ctx, d)
+      out.statsAlone = Metrics(base, ps)
+    end
+  end
   out.parts = { dps = Parts(base.dpsInfo, p.dpsInfo, "dps"), hps = Parts(base.hpsInfo, p.hpsInfo, "hps") }
   local SM = ns.SurvivalModel
   if SM and SM.EHP then
@@ -236,9 +385,9 @@ function WI.Evaluate(ctx, changes, mix)
   end
   -- each change on its own (stats work together: the sum of these isn't the whole)
   out.alone = {}
-  local n = 0
-  for _ in pairs(d) do n = n + 1 end
-  if n > 1 then
+  local nd = 0
+  for _ in pairs(d) do nd = nd + 1 end
+  if nd > 1 and not opt then
     for _, k in ipairs(Stats()) do
       if d[k] then
         local _, p1 = Ev.StatChange(ctx, { [k] = d[k] })
@@ -264,19 +413,65 @@ local function Slot(ctx)
 end
 
 -- (mix isn't part of the key: the score is worked out again from the kept % each time)
-function WI.Get(ctx, changes, mix)
+-- (an item still loading isn't kept: asked again, it's worked out once its data is in)
+function WI.Get(ctx, changes, mix, items)
   if not (ctx and ctx.base) then return nil, "your character isn't read yet" end
   local c = Slot(ctx)
-  local key = WI.Key(changes)
+  local key = WI.Key(changes, items)
   local r = c.eval[key]
   if not r then
-    local ok, res = pcall(WI.Evaluate, ctx, changes)
+    local ok, res = pcall(WI.Evaluate, ctx, changes, nil, items)
     if not ok then return nil, tostring(res) end
     r = res
-    c.eval[key], c.n, WI.builds = r, c.n + 1, WI.builds + 1
+    WI.builds = WI.builds + 1
+    if r.status == "ok" then c.eval[key], c.n = r, c.n + 1 end
   end
+  if r.status ~= "ok" then return r end
   r.score = WI.Score(ctx, r.pcts, mix)
   return r
+end
+
+-- Gear in your bags: each equippable item's verdict, as its tooltip gives it (Evaluator.Compare and
+-- Score), best first. Kept per evaluation context.
+function WI.BagGear(ctx)
+  if not (ctx and ctx.base) then return {} end
+  local c = Slot(ctx)
+  if c.bags then return c.bags end
+  local Ev, out = ns.Evaluator, {}
+  for _, it in ipairs(ctx.profile.bags or {}) do
+    if it.loaded and it.link and it.equipLoc and it.equipLoc ~= "" then
+      local ok, res = pcall(Ev.Compare, ctx, it)
+      if ok and res and res.best and res.status == "ok" then
+        out[#out + 1] = { link = it.link, name = it.name, score = Ev.Score(ctx, res.best), slot = res.best.slot, slotName = res.best.slotName,
+          replaces = res.best.removed and res.best.removed[1] and res.best.removed[1].name }
+      end
+    end
+  end
+  table.sort(out, function(a, b) if a.score ~= b.score then return a.score > b.score end return tostring(a.name) < tostring(b.name) end)
+  c.bags = out
+  return out
+end
+
+-- an item's own verdict in a slot, as its tooltip gives it for that slot (against what you wear;
+-- Evaluator.Compare and Score). nil while it's loading or when it can't go there.
+function WI.SlotVerdict(ctx, slot, link)
+  if not (ctx and ctx.base and IsLink(link)) then return nil end
+  local c = Slot(ctx)
+  c.verdict = c.verdict or {}
+  local key = slot .. "|" .. link
+  if c.verdict[key] ~= nil then return c.verdict[key] or nil end
+  local item = WI.Item(link, slot)
+  if not (item and item.loaded) then return nil end
+  local Ev = ns.Evaluator
+  local ok, res = pcall(Ev.Compare, ctx, item)
+  local v = false
+  if ok and res then
+    for _, o in ipairs(res.options or {}) do
+      if o.status == "ok" and o.changes and o.changes[slot] ~= nil then v = Ev.Score(ctx, o) or false; break end
+    end
+  end
+  c.verdict[key] = v
+  return v or nil
 end
 
 function WI.Forget() WI.cache = nil end

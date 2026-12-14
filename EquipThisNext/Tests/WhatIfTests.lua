@@ -191,3 +191,94 @@ T.Test("MB M6: its own cache, per context, by changes", function()
   T.Ok(WI.Get(ctx2, { STR = 10 }) ~= a, "a new context: worked out again")
   T.Eq(WI.Get(nil, {}), nil, "no character: nothing made up")
 end)
+
+-- milestone 7: equipment in a scenario
+local RING = "|cff1eff00|Hitem:9101::::::::42|h[Ring of Trying]|h|r"
+local RING2 = "|cff1eff00|Hitem:9103::::::::42|h[Band of Trying]|h|r"
+local LATER = "|cff1eff00|Hitem:9102::::::::42|h[Ring of Later]|h|r"
+local AXE = "|cff0070dd|Hitem:1002::::::::42|h[Axe of Testing]|h|r"
+local SHIELD = "|cff0070dd|Hitem:1011::::::::42|h[Shield of Bags]|h|r"
+local function items()
+  MOCK.ITEMS[9101] = { "Ring of Trying", "INVTYPE_FINGER", 4, 0, 3, 45, nil, { ITEM_MOD_STAMINA_SHORT = 10, ITEM_MOD_STRENGTH_SHORT = 8 } }
+  MOCK.ITEMS[9103] = { "Band of Trying", "INVTYPE_FINGER", 4, 0, 3, 45, nil, { ITEM_MOD_AGILITY_SHORT = 4 } }
+  MOCK.ITEMS[9102] = { "Ring of Later", "INVTYPE_FINGER", 4, 0, 3, 45, nil, { ITEM_MOD_STAMINA_SHORT = 1 } }
+  MOCK.cached[9101], MOCK.cached[9103], MOCK.cached[9102] = true, true, nil
+  MOCK.cached[1002], MOCK.cached[1011] = true, true
+end
+
+T.Test("MB M7: an item goes where its tooltip would put it; a second ring to the free slot; loading waits", function()
+  items()
+  local ctx = Ev.Context(fixture(), { targetOffset = 0 })
+  local res = Ev.Compare(ctx, WI.Item(RING))
+  local st = WI.Store(nil)
+  local ok, pick = WI.Place(ctx, st, nil, RING)
+  T.Ok(ok, tostring(pick)); T.Eq(pick.slot, res.best.slot, "the tooltip verdict's slot")
+  local first = pick.slot
+  local ok2, pick2 = WI.Place(ctx, st, nil, RING2)
+  T.Ok(ok2); T.Eq(pick2.slot, first == 11 and 12 or 11, "the other ring slot, the scenario's first ring kept")
+  T.Eq(WI.Current(st).items[first], RING)
+  -- the item's data not in yet: asked for, and nothing changed
+  local before = WI.Key({}, WI.Current(st).items)
+  local ok3, why = WI.Place(ctx, st, nil, LATER)
+  T.Ok(not ok3); T.Eq(why, "loading"); T.Ok((MOCK.requested[9102] or 0) > 0, "its data asked for")
+  T.Eq(WI.Key({}, WI.Current(st).items), before, "nothing changed")
+  T.Eq(select(2, WI.Place(ctx, st, nil, "not a link")), "that isn't an item")
+  -- swap and remove
+  T.Ok(WI.SwapSlot(st, nil, 11)); T.Eq(WI.Current(st).items[first == 11 and 12 or 11], RING, "swapped")
+  T.Ok(not WI.SwapSlot(st, nil, 1), "only rings and trinkets")
+  T.Ok(WI.RemoveItem(st, nil, 11)); T.Eq(WI.Current(st).items[11], nil)
+  -- a two-hander the scenario put in gives back the off-hand when it's taken out
+  WI.Current(st).items[16], WI.Current(st).items[17] = AXE, false
+  WI.RemoveItem(st, nil, 16)
+  T.Eq(WI.Current(st).items[16], nil); T.Eq(WI.Current(st).items[17], nil, "the off-hand back to yours")
+end)
+
+T.Test("MB M7: a scenario's equipment is the tooltips' own evaluation (and its % and score the verdict's)", function()
+  items()
+  local ctx = Ev.Context(fixture(), { targetOffset = 0 })
+  local st = WI.Store(nil)
+  local _, pick = WI.Place(ctx, st, nil, RING)
+  local r = WI.Get(ctx, {}, nil, WI.Current(st).items)
+  T.Eq(r.status, "ok"); T.Ok(not r.empty)
+  for _, m in ipairs({ "dps", "ehp" }) do
+    if pick[m] then T.Near(r.pcts[m], pick[m], 1e-6, m .. " %: the tooltip's") end
+  end
+  T.Near(r.score, Ev.Score(ctx, pick), 1e-6, "score: the verdict's")
+  T.Near(WI.SlotVerdict(ctx, pick.slot, RING), Ev.Score(ctx, pick), 1e-9, "its own verdict in that slot")
+  T.Eq(r.gear.added[1].link, RING); T.Ok(#r.gear.removed == 1, "the worn ring taken out")
+  -- stat changes on top: the setup with both, and each alone
+  local r2 = WI.Get(ctx, { STR = 20 }, nil, WI.Current(st).items)
+  local opt = Ev.Evaluate(ctx, { [pick.slot] = WI.Item(RING, pick.slot) }, nil, nil, { STR = 20 })
+  T.Near(r2.metrics.dps.after, opt.perf.dps, 1e-6, "Ev.Evaluate with the extra stats")
+  T.Ok(r2.metrics.dps.after > r.metrics.dps.after, "Strength on top adds DPS")
+  T.Ok(r2.gearAlone and r2.statsAlone, "each alone too")
+  T.Near(r2.gearAlone.dps.after, r.metrics.dps.after, 1e-6)
+  -- an item loading: not kept, asked again later
+  local w = WI.Get(ctx, {}, nil, { [12] = LATER })
+  T.Eq(w.status, "loading")
+  MOCK.cached[9102] = true
+  T.Eq(WI.Get(ctx, {}, nil, { [12] = LATER }).status, "ok", "worked out once its data is in")
+  -- never a two-hander with something in the off-hand
+  local g, status = WI.Gear(ctx, { [16] = AXE, [17] = SHIELD })
+  T.Eq(g, nil); T.Eq(status, "unknown")
+end)
+
+T.Test("MB M7: the saved equipment is checked; nothing of yours changes; gear in your bags", function()
+  items()
+  local st = WI.Store({ list = { { id = 1, name = "x", changes = {}, items = { [11] = RING, [99] = RING, [12] = "junk", [13] = false, [5] = 3 } } }, current = 1 })
+  local it = WI.Current(st).items
+  T.Eq(it[11], RING); T.Eq(it[99], nil, "no such slot"); T.Eq(it[12], nil, "not a link"); T.Eq(it[13], false, "an emptied slot"); T.Eq(it[5], nil)
+  local copy = WI.Duplicate(st)
+  T.Eq(copy.items[11], RING); copy.items[11] = nil; T.Eq(st.list[1].items[11], RING, "a copy: its own items")
+  WI.Reset(st, 1); T.Eq(next(st.list[1].items), nil, "reset: equipment cleared too")
+  local p = fixture()
+  p.bags = { WI.Item(RING), WI.Item(RING2) }
+  local ctx = Ev.Context(p, { targetOffset = 0 })
+  local before = Dump(ctx.profile) .. Dump(ctx.state) .. Dump(ctx.base)
+  local bag = WI.BagGear(ctx)
+  T.Eq(#bag, 2); T.Ok(bag[1].score >= bag[2].score, "best first")
+  for _, b in ipairs(bag) do T.Near(b.score, Ev.Score(ctx, Ev.Compare(ctx, WI.Item(b.link)).best), 1e-9, b.name .. ": its tooltip verdict") end
+  T.Eq(WI.BagGear(ctx), bag, "kept per context")
+  WI.Get(ctx, { STA = 10 }, nil, { [11] = RING, [12] = RING2 })
+  T.Eq(Dump(ctx.profile) .. Dump(ctx.state) .. Dump(ctx.base), before, "your character, state and numbers untouched")
+end)

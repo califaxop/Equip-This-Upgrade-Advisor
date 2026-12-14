@@ -335,7 +335,7 @@ T.Test("5.5.0: eight sections; each page is made once and kept", function()
   T.Eq(MB.current, "method", "reopens on the section you left")
   -- every section's parts start with the first open (Methodology: the sources and its first part;
   -- DPS: the total and the abilities; Healing and Survivability: all three; Stat Weights and Recommended Stats: both; What-If: all four)
-  local OPEN = { method = 2, dps = 2, healing = 3, survival = 3, weights = 2, recommend = 2, whatif = 4 }
+  local OPEN = { method = 2, dps = 2, healing = 3, survival = 3, weights = 2, recommend = 2, whatif = 5 }
   for _, s in ipairs(MB.SECTIONS) do
     local p = MB.pages[s.key]
     T.Ok(#p.parts >= 2, s.key .. " has parts")
@@ -840,7 +840,7 @@ T.Test("5.5.0 M6: What-If: scenarios, changes, the comparison and why", function
   T.Eq(rows[1][3], MB.Num(res.metrics.dps.after, 1), "What-If DPS: the engine's")
   T.Ok(plain(page.vsHead.fs:GetText()):find("+30 Strength", 1, true))
   local why = plain(page.why.fs:GetText())
-  T.Ok(why:find("Changes: +30 Strength", 1, true) and why:find("attack power") and why:find("Damage per second"), why)
+  T.Ok(why:find("Stat changes: +30 Strength", 1, true) and why:find("attack power") and why:find("Damage per second"), why)
   for line in why:gmatch("[^\n]+") do OUT("      " .. line) end
   -- a number typed
   sta.box:SetText("25"); sta.box:GetScript("OnEditFocusLost")(sta.box); MOCK.RunTimers()
@@ -943,6 +943,125 @@ T.Test("5.5.0: Recommended Stats: your build's best stats, by its weighing; a we
   E.profile = saved; MB.Refresh()
   T.Ok(#page.table.data > 0, "back")
   T.Eq(E.errors.count, 0, "no engine errors")
+end)
+
+T.Test("5.5.0 M7: What-If equipment: drop, shift-click, gear in your bags, compare with another scenario", function()
+  local BLADE = "|cff0070dd|Hitem:1010::::::::42|h[Blade of Bags]|h|r"
+  local SHIELD = "|cff0070dd|Hitem:1011::::::::42|h[Shield of Bags]|h|r"
+  MOCK.BAGS = { [1] = BLADE, [2] = SHIELD }
+  -- (Forever's client: HandleModifiedItemClick calls ChatFrameUtil.InsertLink)
+  ChatFrameUtil = { InsertLink = function() return false end }
+  local ns = loadEQT()
+  local MB, E = ns.ModelBreakdown, ns.Engine
+  local WI, Ev = E.WhatIf, E.Evaluator
+  local ctx = E.Context()
+  OpenPanel(); ClickTab(MB.tab)
+  MB.Select("whatif")
+  local page = MB.pages.whatif
+  local st = MB.WhatIfStore()
+  T.Ok(page.eqNone.visible ~= false, "no equipment yet")
+  -- gear in your bags: each with its tooltip verdict
+  local bag = WI.BagGear(ctx)
+  T.Ok(#bag >= 1, "bag gear found"); T.Eq(#page.bags.data, math.min(8, #bag))
+  T.Eq(page.bags.data[1].key, bag[1].link)
+  -- dropped on the box (the cursor holding an item)
+  GetCursorInfo = function() return "item", 1011, SHIELD end
+  local cleared = false
+  ClearCursor = function() cleared = true end
+  page.dropBox:GetScript("OnReceiveDrag")(page.dropBox)
+  GetCursorInfo, ClearCursor = nil, nil
+  T.Ok(cleared, "the cursor emptied")
+  local sc = WI.Current(st)
+  local res = Ev.Compare(ctx, WI.Item(SHIELD))
+  for slot, it in pairs(res.best.changes) do T.Eq(sc.items[slot], it and it.link or false, "slot " .. slot .. ": as its tooltip") end
+  T.Eq(sc.items[17], SHIELD)
+  if res.best.changes[16] then T.Eq(sc.items[16], BLADE, "the one-hander from your bags with it, under your two-hander") end
+  MOCK.RunTimers()
+  local r = WI.Get(ctx, sc.changes, nil, sc.items)
+  T.Eq(r.status, "ok"); T.Near(r.score, Ev.Score(ctx, res.best), 1e-6, "the score: the tooltip verdict's")
+  T.Ok(plain(page.vsHead.fs:GetText()):find("item", 1, true), plain(page.vsHead.fs:GetText()))
+  T.Eq(page.vs.data[#page.vs.data][4], string.format("%+.2f%%", r.score))
+  local why = plain(page.why.fs:GetText())
+  T.Ok(why:find("Shield of Bags", 1, true), why)
+  for line in why:gmatch("[^\n]+") do OUT("      " .. line) end
+  T.Ok(page.eqCount >= 1 and page.eqNone.visible == false, "listed")
+  -- removed with its x
+  local function count() local n = 0 for _ in pairs(WI.Current(st).items) do n = n + 1 end return n end
+  local n1 = count()
+  page.eqRows[1].remove:Click()
+  T.Eq(count(), n1 - 1, "one fewer"); T.Eq(page.eqCount, n1 - 1, "and its row gone")
+  WI.Reset(st); MOCK.RunTimers(); MB.Refresh()
+  T.Eq(next(WI.Current(st).items), nil)
+  -- shift-click: the client's link insert while the box has focus (and only then)
+  local insert = ChatFrameUtil.InsertLink
+  page.dropBox.HasFocus = function() return false end
+  insert(BLADE); T.Eq(next(WI.Current(st).items), nil, "box not focused: nothing")
+  page.dropBox.HasFocus = function() return true end
+  insert(BLADE)
+  T.Ok(next(WI.Current(st).items) ~= nil, "added by shift-click")
+  -- a bag row clicked
+  WI.Reset(st); MB.Refresh()
+  page.bags.rows[1]:Click()
+  T.Ok(next(WI.Current(st).items) ~= nil, "added from the bag list")
+  -- an item whose data isn't in yet: waits, then goes in
+  MOCK.ITEMS[9201] = { "Ring of Later", "INVTYPE_FINGER", 4, 0, 3, 45, nil, { ITEM_MOD_STAMINA_SHORT = 30 } }
+  MOCK.cached[9201] = nil
+  local LATER = "|cff1eff00|Hitem:9201::::::::42|h[Ring of Later]|h|r"
+  page.AddItem(LATER)
+  T.Ok(plain(page.eqMsg.fs:GetText()):find("Waiting", 1, true))
+  MOCK.cached[9201] = true
+  MOCK.RunTimers()
+  local has = false
+  for _, l in pairs(WI.Current(st).items) do if l == LATER then has = true end end
+  T.Ok(has, "in once its data came"); T.Eq(page.eqMsg.visible, false)
+  -- refused: said why, nothing changed
+  page.AddItem(GetInventoryItemLink("player", 1))
+  T.Ok(plain(page.eqMsg.fs:GetText()):find("wearing it already", 1, true))
+  -- compare with another scenario
+  local a = WI.Current(st)
+  local b = WI.Create(st); WI.SetChange(st, nil, "STR", 40)
+  MB.Refresh()
+  T.Eq(page.refBtn.text:GetText(), "Your character")
+  page.refBtn:Click()
+  T.Eq(MB.whatIfRef, a.id)
+  T.Ok(page.refBtn.text:GetText():find(a.name, 1, true))
+  local ra, rb = WI.Get(ctx, a.changes, nil, a.items), WI.Get(ctx, b.changes, nil, b.items)
+  T.Eq(page.vs.data[1][2], MB.Num(ra.metrics.dps.after, 1), "column 2: the other scenario")
+  T.Eq(page.vs.data[1][3], MB.Num(rb.metrics.dps.after, 1))
+  page.refBtn:Click(); T.Eq(MB.whatIfRef, nil, "back to your character")
+  T.Eq(E.errors.count, 0, "no engine errors")
+  MOCK.BAGS, ChatFrameUtil = {}, nil
+end)
+
+T.Test("5.5.0 M7: your build's weighing on the Overview; Recommended Stats can save a weighing tried", function()
+  local ns = loadEQT()
+  local MB, E, Br = ns.ModelBreakdown, ns.Engine, ns.Bridge
+  OpenPanel(); ClickTab(MB.tab)
+  MB.Select("overview")
+  local page = MB.pages.overview
+  T.Ok(page.mixSlider, "the slider")
+  local label = plain(page.mixLabel:GetText())
+  T.Ok(label:find("Weighing: ", 1, true) and label:find(Br.ScoringLabel(), 1, true), label)
+  local mix0 = Br.Mix()
+  -- moved (the slider's setter): your build's, said at once, the engine told a moment later
+  MB.SetBuildMix(0.5)
+  T.Eq(Br.Mix(), 0.5); T.Eq(Br.Build(), "custom", "your build is now Your mix")
+  page.UpdateMix()
+  T.Ok(plain(page.mixLabel:GetText()):find("50% survivability", 1, true))
+  T.Ok(math.abs((E.Context().mix or 0) - mix0) < 1e-9 or mix0 == 0.5, "not yet synced")
+  MOCK.RunTimers()
+  T.Eq(E.Context().mix, 0.5, "the engine's weighing: every verdict follows")
+  -- Recommended Stats: a weighing tried, then saved as your build's
+  MB.Select("recommend")
+  local rp = MB.pages.recommend
+  T.Eq(rp.save:IsShown(), false, "nothing tried: no save")
+  MB.recommendMix = 1; rp.Refresh()
+  T.Eq(rp.save:IsShown(), true)
+  T.Eq(Br.Mix(), 0.5, "trying changes nothing")
+  rp.save:Click()
+  T.Eq(MB.recommendMix, nil); T.Eq(Br.Mix(), 1); T.Eq(E.Context().mix, 1, "saved and synced at once")
+  T.Eq(rp.save:IsShown(), false)
+  T.Eq(E.errors.count, 0)
 end)
 
 -- (put the plain mock back for the files after this)

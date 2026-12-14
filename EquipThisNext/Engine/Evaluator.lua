@@ -740,7 +740,9 @@ local OFF_HAND = { INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true, INVTYPE_WEAPO
 local RANGED = { INVTYPE_RANGED = true, INVTYPE_RANGEDRIGHT = true, INVTYPE_THROWN = true, INVTYPE_RELIC = true }
 
 -- One resulting setup: { [slot] = item or false (emptied) } -> option with performance and %.
-function Ev.Evaluate(ctx, changes, label, notes)
+-- extra (optional, What-If): engine stats added on top ({ STR = 20 }); nil for every verdict.
+-- Also returns the setup's stats (a copy; the What-If page explains its numbers from it).
+function Ev.Evaluate(ctx, changes, label, notes, extra)
   local eq = ctx.profile.equipment.slots
   local removed, added = {}, {}
   local delta = {}
@@ -772,6 +774,7 @@ function Ev.Evaluate(ctx, changes, label, notes)
   end
   local setDelta, gained, lost, setUnknown = setBonusDelta(ctx, removed, added)
   delta = ns.StatDefs.Add(delta, setDelta)
+  if extra then delta = ns.StatDefs.Add(delta, extra) end
   -- the modelled item effects of the new setup: the worn ones not replaced, plus the new items'
   local effects, effectsChange = {}, false
   for _, e in ipairs(ctx.state.effects or {}) do
@@ -848,7 +851,7 @@ function Ev.Evaluate(ctx, changes, label, notes)
     opt.pvp = { sustained = pct(pv.sustained, b.sustained), burst = pct(pv.burst, b.burst), ehp = pct(pv.ehp, b.ehp) }
   end
   if s.assumedSkill then opt.notes[#opt.notes + 1] = "weapon skill for this weapon type unknown: 5 x level assumed" end
-  return opt
+  return opt, s
 end
 
 -- the best of a list of bag items for a slot when paired (by the same score as the verdict)

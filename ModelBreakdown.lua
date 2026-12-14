@@ -58,7 +58,7 @@ MB.SECTIONS = {
     parts = { "Best stats for your build", "Every stat, in detail" } },
   { key = "whatif", label = "What-If",
     intro = "Try stats and gear you don't have and see what they'd do. Nothing here changes your real character, gear, talents or what Equip This! has learned.",
-    parts = { "Scenarios", "Changes", "Your character vs What-If", "Why it changed" } },
+    parts = { "Scenarios", "Changes", "Equipment", "Your character vs What-If", "Why it changed" } },
   { key = "method", label = "Methodology", sources = true,
     intro = "How Equip This! reaches its numbers and its verdicts: where each input comes from, the formulas it uses, and what it assumes.",
     parts = { "How an item is judged", "Assumptions and limits" } },
@@ -609,6 +609,7 @@ function MB.BuildOverview(page)
   local nums = part(1, "Your numbers", true)
   page.metricText = {}
   for _, k in ipairs(GLANCE) do page.metricText[k] = B.Text(nums.body, "") end
+  MB.BuildMixRow(page, nums.body)
   page.charText = B.Text(part(2, "Your character").body, "")
   page.srcTable = B.Table(part(3, "Where the numbers come from").body, { { "Input", 0 }, { "Source", 72 } })
   page.learnText = B.Text(part(4, "Learning from your fights").body, "")
@@ -618,10 +619,11 @@ function MB.BuildOverview(page)
   page.topThreat = B.Text(top, "")
   page.topEhpHead = B.Text(top, ""); page.topEhp = B.Bars(top); page.topEhpNote = B.Text(top, "")
   page.topNone = B.Text(top, DIM .. "Nothing worked out yet.|r")
-  B.Text(top, DIM .. "Each bar: that part's share of the total. Which stats matter most to you: Stat Weights, in a later test build.|r")
+  B.Text(top, DIM .. "Each bar: that part's share of the total. Which stats matter most to you: Stat Weights and Recommended Stats.|r")
   function page.Refresh()
     local snap = MB.Snapshot()
     MB.UpdateGlance(snap)
+    page.UpdateMix()
     if not snap.ok then
       page.status.visible = true
       page.status.SetText(WARN .. (snap.state == "incomplete" and "Incomplete: " or "Unknown: ") .. (snap.why or "") .. ".|r")
@@ -1266,35 +1268,96 @@ function MB.WeighText(main, t)
   return string.format("%d%% %s, %d%% survivability", math.floor((1 - t) * 100 + 0.5), MAIN_WORD[main] or "damage", math.floor(t * 100 + 0.5))
 end
 
+-- your build's own weighing (the slider in Settings, Your build): every verdict, Recommended Stats and
+-- What-If follow it. Moving it makes the build "Your mix"; the engine is told a moment after the last move.
+MB.MIX_SYNC = 0.3
+function MB.SetBuildMix(v, now)
+  local Br = ns.Bridge
+  if not (Br and Br.SetMix) then return end
+  Br.SetMix(v)
+  MB.mixGen = (MB.mixGen or 0) + 1
+  local gen = MB.mixGen
+  local function run()
+    if gen ~= MB.mixGen then return end
+    Br.Sync()
+    if ns.Display and ns.Display.MarkRewards then pcall(ns.Display.MarkRewards) end
+    MB.Refresh()
+  end
+  if not now and C_Timer and C_Timer.After then C_Timer.After(MB.MIX_SYNC, run) else run() end
+end
+
+-- the slider on the Overview
+function MB.BuildMixRow(page, col)
+  page.mixRow = B.Custom(col, function(f, w)
+    page.mixLabel:ClearAllPoints(); page.mixLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -4); page.mixLabel:SetWidth(w)
+    if not page.mixSlider then return 34 end
+    page.mixSlider:ClearAllPoints(); page.mixSlider:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -38)
+    page.mixSlider:SetWidth(math.max(120, w - 8))
+    return 64
+  end)
+  page.mixLabel = Font(page.mixRow.frame, "GameFontNormalSmall", "Weighing")
+  page.mixLabel:SetJustifyH("LEFT")
+  local Br = ns.Bridge
+  if ns.UI and ns.UI.Slider and Br then
+    local ok, sl = pcall(ns.UI.Slider, page.mixRow.frame, 220, 0, 1, 0.05,
+      { function() return Br.Mix() end, function(v) MB.SetBuildMix(v) end },
+      function() return "" end,   -- (the weighing in words is on the line above)
+      function() page.UpdateMix() end)
+    if ok then page.mixSlider = sl end
+  end
+  page.mixNote = B.Text(col, DIM .. "Left: more damage (healing, threat for tanks); right: more survivability. The same slider as Settings, Your build: "
+    .. "it weighs every Upgrade / Downgrade verdict, Recommended Stats and What-If. Moving it makes your build \"Your mix\"; "
+    .. "choose Auto or another build in Settings to go back.|r")
+  page.mixNone = B.Text(col, DIM .. "Your verdicts are in effective health only, so there's nothing to weigh.|r")
+  function page.UpdateMix()
+    local main = Br and Br.MainMetric and Br.MainMetric() or "dps"
+    local on = Br ~= nil and main ~= "ehp"
+    page.mixRow.visible, page.mixNote.visible, page.mixNone.visible = on, on, Br ~= nil and not on
+    if not on then return end
+    page.mixLabel:SetText("Weighing: " .. WHITE .. MB.WeighText(main, Br.Mix()) .. "|r\n" .. DIM .. "Your build: " .. Br.ScoringLabel() .. "|r")
+    if page.mixSlider then page.mixSlider.Refresh() end
+  end
+end
+
 local function SignedPct(v, dec) if v == nil then return DIM .. "-|r" end return string.format("%+." .. (dec or 2) .. "f%%", v) end
 
 -- the scenario's changes as text: "+20 Strength, -10 Crit Rating"
-function MB.ChangesText(changes)
+function MB.ChangesText(changes, items)
   local W = WI()
   local out = {}
   for _, k in ipairs(ns.Engine.Evaluator.WEIGHT_STATS) do
     local v = changes[k]
     if v and v ~= 0 then out[#out + 1] = string.format("%+d %s", v, W.StatName(k)) end
   end
+  local n = 0
+  for _, v in pairs(items or {}) do if v then n = n + 1 end end
+  if n > 0 then out[#out + 1] = n == 1 and "1 item" or (n .. " items") end
   return #out > 0 and table.concat(out, ", ") or nil
 end
 
 -- the comparison: your character vs the scenario
-function MB.CompareRows(res, mixText)
+-- ref (optional): another scenario's result to compare with instead of your character
+function MB.CompareRows(res, mixText, ref)
   local rows = {}
   for _, m in ipairs(METRIC_KEYS) do
     local x = res.metrics[m]
+    local r = ref and ref.metrics[m]
     local dec = m == "ehp" and 0 or 1
-    if x.state == "ok" then
-      local same = math.abs(x.diff) < 0.00005
-      rows[#rows + 1] = { METRIC_NAMES[m], Num(x.before, dec), Num(x.after, dec),
-        same and (DIM .. "0|r") or (Signed(x.diff, dec) .. (x.pct and ("\n" .. DIM .. string.format("%+.2f%%", x.pct) .. "|r") or "")),
+    if x.state == "ok" and (not ref or r.state == "ok") then
+      local before = ref and r.after or x.before
+      local diff = x.after - before
+      local pct = before ~= 0 and diff / before * 100 or nil
+      local same = math.abs(diff) < 0.00005
+      rows[#rows + 1] = { METRIC_NAMES[m], Num(before, dec), Num(x.after, dec),
+        same and (DIM .. "0|r") or (Signed(diff, dec) .. (pct and ("\n" .. DIM .. string.format("%+.2f%%", pct) .. "|r") or "")),
         colors = m == res.main and { [1] = { 1, 1, 1 } } or { [1] = { 1, 0.82, 0 } } }
     else
       rows[#rows + 1] = { METRIC_NAMES[m], DIM .. "N/A|r", DIM .. "N/A|r", "", colors = { [1] = { 0.62, 0.62, 0.62 } } }
     end
   end
-  rows[#rows + 1] = { "Verdict score\n" .. DIM .. mixText .. "|r", "", "", res.score and SignedPct(res.score) or (DIM .. "-|r") }
+  local a, b = res.score, ref and ref.score or 0
+  rows[#rows + 1] = { "Verdict score\n" .. DIM .. mixText .. "|r", ref and SignedPct(b) or "", ref and SignedPct(a) or "",
+    a and (ref and (a - b >= 0 and "+" or "") .. string.format("%.2f", a - b) .. DIM .. "\npoints|r" or SignedPct(a)) or (DIM .. "-|r") }
   return rows
 end
 
@@ -1303,10 +1366,10 @@ function MB.ScenarioRows(store, ctx, mix, onPick)
   local W = WI()
   local rows = {}
   for _, sc in ipairs(store.list) do
-    local r = W.Get(ctx, sc.changes, mix)
+    local r = W.Get(ctx, sc.changes, mix, sc.items)
     local cur = sc.id == store.current
     local name = (cur and "|cffffd100> |r" or "") .. sc.name
-    if not r then rows[#rows + 1] = { name, "?", "?", "?" }
+    if not r or r.status ~= "ok" then rows[#rows + 1] = { name, "?", "?", "?", onClick = function() onPick(sc.id) end }
     elseif r.empty then rows[#rows + 1] = { name .. DIM .. " (no changes)|r", DIM .. "0|r", DIM .. "0|r", DIM .. "0|r", onClick = function() onPick(sc.id) end }
     else
       rows[#rows + 1] = { name, SignedPct(r.metrics[r.main] and r.metrics[r.main].pct), SignedPct(r.metrics.ehp.pct), SignedPct(r.score),
@@ -1318,11 +1381,30 @@ end
 
 -- why it changed: what the changes became, what moved ability by ability, each change on its own,
 -- survivability and the verdict score
+-- the equipment part of why: what goes in and out, set bonuses, what isn't counted
+function MB.GearText(g)
+  local lines = {}
+  local function list(t) local o = {} for _, x in ipairs(t or {}) do o[#o + 1] = x.link or x.name or "?" end return table.concat(o, ", ") end
+  if #(g.added or {}) > 0 then lines[#lines + 1] = GOLD .. "Equipment in:|r " .. list(g.added) end
+  if #(g.removed or {}) > 0 then lines[#lines + 1] = GOLD .. "Out:|r " .. list(g.removed) end
+  if g.setGained and #g.setGained > 0 then lines[#lines + 1] = GOLD .. "Set bonus gained:|r " .. table.concat(g.setGained, "; ") end
+  if g.setLost and #g.setLost > 0 then lines[#lines + 1] = GOLD .. "Set bonus lost:|r " .. table.concat(g.setLost, "; ") end
+  if g.setUnknown and #g.setUnknown > 0 then lines[#lines + 1] = WARN .. "Not counted (not a plain stat): " .. table.concat(g.setUnknown, "; ") .. "|r" end
+  local lost = {}
+  for _, e in ipairs(g.lost or {}) do if type(e) == "string" then lost[#lost + 1] = e end end
+  if #lost > 0 then lines[#lines + 1] = WARN .. "Effects of what comes out, not counted: " .. table.concat(lost, "; ") .. "|r" end
+  if g.carry and #g.carry > 0 then lines[#lines + 1] = DIM .. "Enchants on what comes out (not on the new items): " .. table.concat(g.carry, "; ") .. "|r" end
+  if g.assumedRates and #g.assumedRates > 0 then lines[#lines + 1] = DIM .. "Proc rate assumed (once a minute): " .. table.concat(g.assumedRates, ", ") .. "|r" end
+  for _, n in ipairs(g.notes or {}) do lines[#lines + 1] = DIM .. n .. "|r" end
+  return table.concat(lines, "\n")
+end
+
 function MB.WhyText(res, mixText)
-  if res.empty then return DIM .. "No changes yet: add some under Changes, or click a recommended stat.|r" end
+  if res.empty then return DIM .. "No changes yet: add stats under Changes, or items under Equipment.|r" end
   local lines = {}
   local W = WI()
-  lines[#lines + 1] = GOLD .. "Changes:|r " .. (MB.ChangesText(res.changes) or "")
+  if res.gear then lines[#lines + 1] = MB.GearText(res.gear) end
+  if next(res.changes) then lines[#lines + 1] = GOLD .. "Stat changes:|r " .. (MB.ChangesText(res.changes) or "") end
   for k, asked in pairs(res.cut or {}) do
     lines[#lines + 1] = WARN .. string.format("%s: %+d asked, but you only have %s, so it's taken down to 0.", W.StatName(k), asked, Num(-(res.changes[k] or 0))) .. "|r"
   end
@@ -1332,7 +1414,7 @@ function MB.WhyText(res, mixText)
     lines[#lines + 1] = WARN .. "Incomplete: " .. table.concat(names, ", ") .. ": Blizzard's conversion to % wasn't read, so it counts as nothing here.|r"
   end
   if #res.converts > 0 then
-    lines[#lines + 1] = GOLD .. "They become:|r"
+    lines[#lines + 1] = GOLD .. (res.gear and "Your stats:|r" or "They become:|r")
     for _, c in ipairs(res.converts) do lines[#lines + 1] = "  " .. ConvertText(c) end
   else
     lines[#lines + 1] = DIM .. "They change nothing the model counts for you.|r"
@@ -1380,6 +1462,15 @@ function MB.WhyText(res, mixText)
         string.format("%s %s than apart: stats work together (more attack power makes each crit bigger; more armor is worth less the more you have).",
           Signed(math.abs(gap), m == "ehp" and 0 or 2), gap > 0 and "more" or "less")
       lines[#lines + 1] = DIM .. string.format("Each on its own (%s): %s. Together %s, %s", MAIN_SHORT[m], table.concat(parts, ", "), Signed(all.diff, m == "ehp" and 0 or 1), tail) .. "|r"
+    end
+  end
+  if res.gearAlone and res.statsAlone then
+    local m = res.main
+    local g, st, all = res.gearAlone[m], res.statsAlone[m], res.metrics[m]
+    if g.state == "ok" and st.state == "ok" and all.state == "ok" then
+      local dec = m == "ehp" and 0 or 1
+      lines[#lines + 1] = DIM .. string.format("Equipment alone %s, stat changes alone %s; together %s (%s): stats work together.",
+        Signed(g.diff, dec), Signed(st.diff, dec), Signed(all.diff, dec), MAIN_SHORT[m]) .. "|r"
     end
   end
   if res.score then
@@ -1454,7 +1545,7 @@ function MB.BuildWhatIf(page)
     Action("Reset", function(st) WI().Reset(st) end),
     Action("Delete", function(st) WI().Delete(st) end),
   }
-  page.scNote = B.Text(p1, DIM .. "Up to 8, kept for this character. New: an empty one. Copy: this one again. Reset: its changes cleared. Delete: gone (the last one is only cleared). Nothing here touches your real character, gear, talents or what's been learned from your fights.|r")
+  page.scNote = B.Text(p1, DIM .. "Up to 8, kept for this character. New: an empty one. Copy: this one again. Reset: its stat changes and equipment cleared. Delete: gone (the last one is only cleared). Nothing here touches your real character, gear, talents or what's been learned from your fights.|r")
   ---- Changes
   local p2 = Part(page, 2, "Changes", true).body
   page.steps = B.Choices(p2, "Step:", MB.STEPS, function(v) MB.whatIfStep = v; page.steps.Select(v); Changed(true) end, true)
@@ -1498,19 +1589,147 @@ function MB.BuildWhatIf(page)
       if not r.box:HasFocus() then r.box.Refresh() end
     end
   end
-  B.Text(p2, DIM .. "- and + change a stat by the step; or type a number (Enter). Below 0 takes it away; a stat can't go under 0. The numbers below follow a moment after you stop changing them. For which stats help you most, see Recommended Stats.|r")
+  B.Text(p2, DIM .. "- and + change a stat by the step; or type a number (Enter). Below 0 takes it away; a stat can't go under 0. The numbers follow a moment after you stop changing them. For which stats help you most, see Recommended Stats.|r")
+  ---- Equipment
+  local p3 = Part(page, 3, "Equipment", true).body
+  page.dropHint = B.Text(p3, "Drop an item on the box, or click in it and shift-click an item (your bags, chat, quest rewards, the auction house). It goes where its tooltip verdict would put it.")
+  page.drop = B.Custom(p3, function(f, w)
+    page.dropBox:ClearAllPoints(); page.dropBox:SetPoint("TOPLEFT", f, "TOPLEFT", 6, 0); page.dropBox:SetWidth(w - 12)
+    return 24
+  end)
+  page.dropBox = Box(page.drop.frame, 200, function(text)
+    -- (typed text: a link pasted in, or nothing)
+    if text and text:find("|Hitem:") then page.AddItem(text:match("(|c%x+|Hitem:.-|h.-|h|r)") or text) end
+    page.dropBox:SetText("")
+  end)
+  page.dropBox.Refresh = function() page.dropBox:SetText("") end
+  local function Dropped()
+    if not GetCursorInfo then return end
+    local kind, _, link = GetCursorInfo()   -- ("item", itemID, link)
+    if kind == "item" and link then if ClearCursor then ClearCursor() end; page.AddItem(link) end
+  end
+  page.dropBox:SetScript("OnReceiveDrag", Dropped)
+  page.dropBox:SetScript("OnMouseUp", Dropped)
+  -- shift-click: the client's own link insert, followed (hooksecurefunc) while this box has focus
+  MB.whatIfPage = page
+  local function Linked(link)
+    local pg = MB.whatIfPage
+    if type(link) == "string" and link:find("|Hitem:") and pg and pg.dropBox:IsVisible() and pg.dropBox:HasFocus() then
+      pg.AddItem(link)
+    end
+  end
+  if hooksecurefunc and not MB.linkHooked then
+    MB.linkHooked = true
+    if type(_G.ChatFrameUtil) == "table" and type(_G.ChatFrameUtil.InsertLink) == "function" then
+      pcall(hooksecurefunc, _G.ChatFrameUtil, "InsertLink", Linked)
+    end
+    if type(_G.ChatEdit_InsertLink) == "function" then pcall(hooksecurefunc, "ChatEdit_InsertLink", Linked) end
+  end
+  page.eqMsg = B.Text(p3, ""); page.eqMsg.visible = false
+  page.eqRows = {}
+  page.eqList = B.Custom(p3, function(f, w)
+    local st = MB.WhatIfStore()
+    local n = 0
+    if st then
+      local items = WI().Current(st).items
+      for _, slot in ipairs(WI().SLOTS) do
+        local v = items[slot]
+        if v ~= nil then
+          n = n + 1
+          local r = page.eqRows[n]
+          if not r then
+            r = {}
+            r.slot = Font(f, "GameFontNormalSmall"); r.item = Font(f, "GameFontHighlightSmall"); r.item:SetWordWrap(false)
+            r.verdict = Font(f, "GameFontHighlightSmall"); r.verdict:SetJustifyH("RIGHT")
+            r.swap = Flat(f, "Swap", function() WI().SwapSlot(MB.WhatIfStore(), nil, r.slotID); Changed(true) end)
+            r.remove = Flat(f, "x", function() WI().RemoveItem(MB.WhatIfStore(), nil, r.slotID); Changed(true) end)
+            r.remove:SetWidth(20)
+            page.eqRows[n] = r
+          end
+          r.slotID = slot
+          local y = (n - 1) * 22
+          r.slot:SetText(WI().SLOT_NAME[slot]); r.slot:ClearAllPoints(); r.slot:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -y - 4); r.slot:SetWidth(70)
+          r.item:SetText(v and v or (DIM .. "(empty: the two-hander takes both hands)|r"))
+          local hasSwap = v and WI().PAIR[slot] ~= nil
+          r.item:ClearAllPoints(); r.item:SetPoint("TOPLEFT", f, "TOPLEFT", 74, -y - 4); r.item:SetWidth(math.max(40, w - 74 - 60 - (hasSwap and 44 or 0) - 24))
+          r.verdict:SetText(v and MB.ItemVerdictText(slot, v) or "")
+          r.verdict:ClearAllPoints(); r.verdict:SetPoint("TOPRIGHT", f, "TOPRIGHT", -(hasSwap and 44 or 0) - 24, -y - 4); r.verdict:SetWidth(58)
+          r.swap:SetShown(hasSwap and true or false)
+          r.swap:ClearAllPoints(); r.swap:SetPoint("TOPRIGHT", f, "TOPRIGHT", -24, -y)
+          r.remove:SetShown(true)
+          r.remove:ClearAllPoints(); r.remove:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -y)
+          for _, x in ipairs({ r.slot, r.item, r.verdict }) do x:Show() end
+        end
+      end
+    end
+    for i = n + 1, #page.eqRows do
+      local r = page.eqRows[i]
+      for _, x in ipairs({ r.slot, r.item, r.verdict, r.swap, r.remove }) do x:Hide() end
+    end
+    page.eqCount = n
+    return math.max(1, n * 22)
+  end)
+  page.eqNone = B.Text(p3, DIM .. "No equipment changes: this scenario wears what you wear.|r")
+  page.bagHead = B.Text(p3, GOLD .. "Gear in your bags|r " .. DIM .. "(its tooltip verdict; click to try it)|r")
+  page.bags = B.Table(p3, { { "Item", 0 }, { "Slot", 70 }, { "Verdict", 58, "RIGHT" } }, "whatif/bags")
+  page.bagNone = B.Text(p3, DIM .. "Nothing in your bags to wear instead.|r")
   ---- Your character vs What-If
-  local p4 = Part(page, 3, "Your character vs What-If", true).body
+  local p4 = Part(page, 4, "Your character vs What-If", true).body
   page.vsHead = B.Text(p4, "")
+  page.refRow = B.Custom(p4, function(f, w)
+    page.refLabel:ClearAllPoints(); page.refLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -4)
+    page.refBtn:ClearAllPoints(); page.refBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 96, 0)
+    return 22
+  end)
+  page.refLabel = Font(page.refRow.frame, "GameFontNormalSmall", "Compare with:")
+  page.refBtn = Flat(page.refRow.frame, "Your character", function()
+    -- next: your character, then each other scenario
+    local st = MB.WhatIfStore()
+    if not st then return end
+    local cur = WI().Current(st).id
+    local ids = { false }
+    for _, sc in ipairs(st.list) do if sc.id ~= cur then ids[#ids + 1] = sc.id end end
+    local at = 1
+    for i, id in ipairs(ids) do if id == (MB.whatIfRef or false) then at = i end end
+    MB.whatIfRef = ids[at % #ids + 1] or nil
+    Changed(true)
+  end)
   page.vs = B.Table(p4, { { "", 0 }, { "Yours", 62, "RIGHT" }, { "What-If", 62, "RIGHT" }, { "Change", 62, "RIGHT" } })
-  page.allHead = B.Text(p4, GOLD .. "All your scenarios|r " .. DIM .. "(click one to switch to it)|r")
+  page.allHead = B.Text(p4, GOLD .. "All your scenarios|r " .. DIM .. "(against your character; click one to switch to it)|r")
   page.all = B.Table(p4, { { "Scenario", 0 }, { "DPS", 56, "RIGHT" }, { "EHP", 56, "RIGHT" }, { "Score", 56, "RIGHT" } }, "whatif/all")
   ---- Why it changed
-  local p5 = Part(page, 4, "Why it changed", true).body
+  local p5 = Part(page, 5, "Why it changed", true).body
   page.why = B.Text(p5, "")
 
+  -- an item into the current scenario (waiting for its data if the client hasn't got it yet)
+  function page.AddItem(link)
+    local st, ctx = MB.WhatIfStore(), Ctx()
+    if not (st and ctx and link) then return end
+    local ok, why = WI().Place(ctx, st, nil, link)
+    if ok then
+      page.pendingLink, page.pendingTries = nil, 0
+      page.eqMsg.visible = false
+    elseif why == "loading" then
+      page.pendingLink, page.pendingTries = link, (page.pendingLink == link and page.pendingTries or 0) + 1
+      page.eqMsg.visible = true
+      page.eqMsg.SetText(DIM .. "Waiting for the item's data from the server...|r")
+      if page.pendingTries <= 20 and C_Timer and C_Timer.After then
+        C_Timer.After(0.5, function() if page.pendingLink == link then page.AddItem(link) end end)
+      elseif page.pendingTries > 20 then
+        page.pendingLink = nil
+        page.eqMsg.SetText(WARN .. "The item's data didn't arrive: try again in a moment.|r")
+      end
+    else
+      page.pendingLink = nil
+      page.eqMsg.visible = true
+      page.eqMsg.SetText(WARN .. link .. ": " .. tostring(why) .. ".|r")
+    end
+    Changed(true)
+  end
+  page.Changed = Changed
+
   local function Clear()
-    page.vs.SetRows({}); page.all.SetRows({}); page.vsHead.SetText(""); page.why.SetText("")
+    page.vs.SetRows({}); page.all.SetRows({}); page.vsHead.SetText(""); page.why.SetText(""); page.bags.SetRows({})
   end
   function page.Refresh()
     local snap = MB.Snapshot()
@@ -1527,22 +1746,70 @@ function MB.BuildWhatIf(page)
     page.UpdateEditors()
     local ctx, W = Ctx(), WI()
     local sc = W.Current(st)
+    -- equipment: the scenario's, and what's in your bags
+    local nItems = 0
+    for _ in pairs(sc.items) do nItems = nItems + 1 end
+    page.eqNone.visible = nItems == 0
+    local bag = W.BagGear(ctx)
+    local rows = {}
+    for i, b in ipairs(bag) do
+      if i > 8 then break end
+      rows[#rows + 1] = { b.link or b.name, b.slotName or "", MB.VerdictText(b.score), key = b.link, onClick = function() page.AddItem(b.link) end }
+    end
+    page.bags.SetRows(rows)
+    page.bags.visible, page.bagNone.visible = #rows > 0, #rows == 0
     -- (the score: weighed like your verdicts, by your build's slider)
     local main = ns.Engine.Evaluator.MainMetric(ctx)
     local mixText = main == "ehp" and "effective health only" or MB.WeighText(main, ctx.mix or 0)
-    local res, why = W.Get(ctx, sc.changes)
+    local res, why = W.Get(ctx, sc.changes, nil, sc.items)
     page.all.heads[2]:SetText(MAIN_SHORT[main] or "DPS")
     page.all.SetRows(MB.ScenarioRows(st, ctx, nil, function(id) W.Switch(MB.WhatIfStore(), id); Changed(true) end))
-    if not res then
-      page.vsHead.SetText(WARN .. "Unknown: " .. tostring(why) .. ".|r")
+    if not res or res.status ~= "ok" then
+      local loading = res and res.status == "loading"
+      page.vsHead.SetText((loading and DIM or WARN) .. (loading and "Waiting for item data: " or "Can't be worked out: ") .. tostring(res and res.why or why) .. ".|r")
       page.vs.SetRows({}); page.why.SetText("")
+      if loading then MB.WhatIfRetry() end
       return
     end
+    -- the reference: your character or another scenario
+    local ref, refName
+    local refSc
+    if MB.whatIfRef then
+      for _, o in ipairs(st.list) do if o.id == MB.whatIfRef and o.id ~= sc.id then refSc = o end end
+      if not refSc then MB.whatIfRef = nil end
+    end
+    if refSc then
+      local r2 = W.Get(ctx, refSc.changes, nil, refSc.items)
+      if r2 and r2.status == "ok" then ref, refName = r2, refSc.name end
+    end
+    page.refBtn.SetLabel(refName and ("\"" .. refName .. "\"") or "Your character")
+    page.vs.heads[2]:SetText(refName and (refName:sub(1, 9)) or "Yours")
     page.vsHead.SetText(res.empty and (DIM .. "\"" .. sc.name .. "\" has no changes yet: it's your character as it is.|r")
-      or (GOLD .. "\"" .. sc.name .. "\":|r " .. MB.ChangesText(res.changes)))
-    page.vs.SetRows(MB.CompareRows(res, mixText))
+      or (GOLD .. "\"" .. sc.name .. "\":|r " .. (MB.ChangesText(res.changes, sc.items) or "")))
+    page.vs.SetRows(MB.CompareRows(res, mixText, ref))
     page.why.SetText(MB.WhyText(res, mixText))
   end
+end
+
+-- an item's own verdict, as its tooltip would give it: "+4.2%" (green), "-1.0%" (red), "~0%" (within
+-- the tooltip's "About the same")
+function MB.VerdictText(score)
+  if not score then return DIM .. "-|r" end
+  local same = ns.Bridge and ns.Bridge.SAME or 1
+  if math.abs(score) < same then return DIM .. string.format("%+.1f%%", score) .. "|r" end
+  return (score > 0 and "|cff33dd55" or "|cffff5544") .. string.format("%+.1f%%", score) .. "|r"
+end
+function MB.ItemVerdictText(slot, link)
+  local ctx = Ctx()
+  local v = ctx and WI().SlotVerdict(ctx, slot, link)
+  return MB.VerdictText(v)
+end
+
+-- a scenario waiting for item data: asked again shortly (a few times)
+function MB.WhatIfRetry()
+  MB.whatIfRetries = (MB.whatIfRetries or 0) + 1
+  if MB.whatIfRetries > 20 then MB.whatIfRetries = 0; return end
+  if C_Timer and C_Timer.After then C_Timer.After(0.5, function() if MB.current == "whatif" and MB.IsOpen() then MB.WhatIfSoon() end end) end
 end
 
 -- the What-If numbers again a moment after the last change (a quick run of clicks works it out once)
@@ -1647,8 +1914,10 @@ function MB.BuildRecommend(page)
   page.head = B.Text(p1, "")
   page.weigh = B.Custom(p1, function(f, w)
     local s = page.slider
-    page.weighLabel:ClearAllPoints(); page.weighLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -4); page.weighLabel:SetWidth(w - 96)
+    local saving = page.save:IsShown()
+    page.weighLabel:ClearAllPoints(); page.weighLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -4); page.weighLabel:SetWidth(w - (saving and 186 or 96))
     page.mine:ClearAllPoints(); page.mine:SetPoint("TOPLEFT", f, "TOPLEFT", w - 88, 0)
+    page.save:ClearAllPoints(); page.save:SetPoint("TOPLEFT", f, "TOPLEFT", w - 178, 0)
     if not s then return 22 end
     s:ClearAllPoints(); s:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -26)
     s:SetWidth(math.max(120, w - 8))
@@ -1666,6 +1935,14 @@ function MB.BuildRecommend(page)
   end
   page.mine = Flat(wf, "Your build's", function() MB.recommendMix = nil; page.Refresh(); MB.Relayout() end)
   page.mine:SetWidth(84)
+  -- the weighing tried here, made your build's (the Overview's slider, and Settings')
+  page.save = Flat(wf, "Save to build", function()
+    local v = MB.recommendMix
+    if v == nil then return end
+    MB.recommendMix = nil
+    MB.SetBuildMix(v, true)
+  end)
+  page.save:SetWidth(84); page.save:Hide()
   page.line = B.Text(p1, "")
   page.bars = B.Bars(p1, 104, 52)
   page.rest = B.Text(p1, "")
@@ -1692,11 +1969,12 @@ function MB.BuildRecommend(page)
     local build = ns.Bridge and ns.Bridge.ScoringLabel and ns.Bridge.ScoringLabel() or "your build"
     local tried = MB.recommendMix ~= nil and math.abs(MB.recommendMix - (ctx.mix or 0)) > 1e-9
     page.head.SetText(string.format("For %s: the stats that raise the score behind your verdicts the most, best first.%s", build,
-      tried and ("\n" .. WARN .. "A weighing tried here; your build's: " .. MB.WeighText(main, ctx.mix or 0) .. ".|r") or ""))
+      tried and ("\n" .. WARN .. "A weighing tried here (Save to build makes it yours); your build's: " .. MB.WeighText(main, ctx.mix or 0) .. ".|r") or ""))
     page.weigh.visible = main ~= "ehp"
     if page.slider then page.slider.Refresh() end
     page.weighLabel:SetText("Weighing: " .. WHITE .. MB.WeighText(main, ranked.mix) .. "|r")
     if MB.recommendMix ~= nil then page.mine:Enable(); page.mine:SetAlpha(1) else page.mine:Disable(); page.mine:SetAlpha(0.45) end
+    page.save:SetShown(tried and true or false)
     local line = MB.RecommendLine(ranked, 5)
     page.line.SetText(line and (GOLD .. "Best now:|r " .. line) or (DIM .. "No stat adds anything the model counts.|r"))
     page.bars.SetBars(MB.RecommendBars(ranked))
