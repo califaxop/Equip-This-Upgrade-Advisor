@@ -1,0 +1,415 @@
+-- Equip This! 5.5.0 Model Breakdown (milestone 1): the character-panel tab, its page and sections, on a
+-- stand-in for Forever's character panel (Blizzard_UIPanels_Game/Camelot/CharacterFrame.lua: side tabs
+-- in ModeTabs.Tabs, CHARACTERFRAME_SUBFRAMES, ShowSubFrame -> RefreshDisplay -> SetSelectedModeTabByFrame).
+-- Runs only where the repository root is Equip This! (ModelBreakdown.lua there).
+local EQT = ROOT .. "../"
+local fh0 = io.open(EQT .. "ModelBreakdown.lua", "r")
+if not fh0 then OUT("  (skipped: the repository root isn't Equip This!)") return end
+fh0:close()
+
+-- widgets: enough of the game's frames for the page (shown state, scripts and hooks, anchors, sizes,
+-- regions); anything else is accepted
+local made = 0
+local function permissive()
+  return setmetatable({}, { __index = function(t, k)
+    if type(k) ~= "string" then return nil end
+    if k:find("^Get") then return function() return 100 end end
+    if k:find("^Is") or k:find("^Has") then return function() return false end end
+    return function() return t end
+  end })
+end
+local Widget = {}
+local function Region(kind, parent)
+  local r = setmetatable({ kind = kind, parent = parent, shown = true, text = "", points = {} }, { __index = function(t, k)
+    local v = Widget[k]; if v then return v end
+    if type(k) == "string" and k:find("^%u") then return permissive()[k] end
+  end })
+  return r
+end
+function Widget:Show() if not self.shown then self.shown = true; local s = self.scripts and self.scripts.OnShow; if s then s(self) end end end
+function Widget:Hide() if self.shown then self.shown = false; local s = self.scripts and self.scripts.OnHide; if s then s(self) end end end
+function Widget:SetShown(on) if on then self:Show() else self:Hide() end end
+function Widget:IsShown() return self.shown end
+function Widget:IsVisible() local f = self; while f do if not f.shown then return false end f = f.parent end return true end
+function Widget:SetText(t) self.text = t or "" end
+function Widget:GetText() return self.text end
+function Widget:SetAtlas(name) if MISSING_ART and MISSING_ART[name] then self.atlas = nil; return end self.atlas = name end
+function Widget:GetAtlas() return self.atlas end
+function Widget:SetTexture(t) self.texture = t end
+function Widget:GetStringHeight() return 12 end
+function Widget:GetStringWidth() return #(self.text or "") * 6 end
+function Widget:SetPoint(p, rel, rp, x, y) self.points[#self.points + 1] = { p, rel, rp, x, y } end
+function Widget:ClearAllPoints() self.points = {} end
+function Widget:SetSize(w, h) self.w, self.h = w, h end
+function Widget:SetWidth(w) self.w = w end
+function Widget:SetHeight(h) self.h = h end
+function Widget:GetWidth() return self.w or 0 end
+function Widget:GetHeight() return self.h or 0 end
+function Widget:GetSize() return self.w or 0, self.h or 0 end
+function Widget:SetFrameLevel(l) self.level = l end
+function Widget:GetFrameLevel() return self.level or 1 end
+function Widget:SetFrameStrata(s) self.strata = s end
+function Widget:GetFrameStrata() return self.strata or "MEDIUM" end
+function Widget:CreateTexture() return Region("Texture", self) end
+function Widget:CreateFontString() return Region("FontString", self) end
+function Widget:SetScript(k, fn) self.scripts[k] = fn end
+function Widget:GetScript(k) return self.scripts[k] end
+function Widget:HookScript(k, fn)
+  local old = self.scripts[k]
+  self.scripts[k] = function(...) if old then old(...) end fn(...) end
+  self.hooked = (self.hooked or 0) + 1
+end
+function Widget:SetScrollChild(c) self.child = c end
+function Widget:SetVerticalScroll(v) self.scrollY = v end
+function Widget:SetChecked(on) self.checked = on end
+function Widget:GetChecked() return self.checked end
+function Widget:Click(button) local s = self.scripts.OnClick; if s then s(self, button or "LeftButton") end end
+
+local baseCreateFrame
+local TEMPLATES = {}
+local function NewFrame(kind, name, parent, template)
+  local f = baseCreateFrame()      -- (events: MOCK.Fire reaches it)
+  f.kind, f.parent, f.shown, f.points, f.name = kind, parent, true, {}, name
+  setmetatable(f, { __index = function(t, k)
+    local v = Widget[k]; if v then return v end
+    if type(k) == "string" and k:find("^%u") then return permissive()[k] end
+  end })
+  made = made + 1
+  if template then
+    local apply = TEMPLATES[template]
+    if not apply then error("Couldn't find inherited node \"" .. template .. "\"") end
+    apply(f)
+  end
+  if name then _G[name] = f end
+  return f
+end
+
+-- Blizzard's side tab (SidePanelTabButtonMixin's shape: Icon, SelectedTexture, SetChecked,
+-- SetCustomOnMouseUpHandler; OnMouseUp calls the handler)
+TEMPLATES.LargeSideTabButtonTemplate = function(f)
+  f.Icon = f:CreateTexture()
+  f.SelectedTexture = f:CreateTexture(); f.SelectedTexture.shown = false
+  f.w, f.h = 43, 55
+  function f:SetChecked(on) self.isChecked = on; self.SelectedTexture:SetShown(on) end
+  function f:SetCustomOnMouseUpHandler(fn) self.customOnMouseUp = fn end
+  f.scripts.OnMouseUp = function(self, button, upInside) if self.customOnMouseUp then self.customOnMouseUp(self, button, upInside) end end
+end
+TEMPLATES.ScrollFrameTemplate = function() end
+
+-- a stand-in for Forever's character panel (its code's shape, CharacterFrame.lua)
+local function MakeCharacterFrame()
+  local cf = NewFrame("Frame", "CharacterFrame", UIParent)
+  cf.shown = false
+  cf.w, cf.h, cf.level = 631, 484, 3
+  cf.RightPaneHost = NewFrame("Frame", nil, cf)
+  cf.ModeTabs = NewFrame("Frame", "CharacterFrameModeTabs", cf)
+  cf.ModeTabs.Tabs = {}
+  local FRAMES = { "PaperDollFrame", "ReputationFrame", "SkillsFrame", "PVPRankFrame", "TokenFrame", "StatisticsFrame" }
+  CHARACTERFRAME_SUBFRAMES = { "PaperDollFrame", "ReputationFrame", "TokenFrame", "PVPRankFrame", "SkillsFrame", "StatisticsFrame" }
+  for _, n in ipairs(CHARACTERFRAME_SUBFRAMES) do local sf = NewFrame("Frame", n, cf); sf.shown = false end
+  for i = 1, 6 do
+    local t = NewFrame("Frame", "CharacterFrameModeTab" .. i, cf.ModeTabs, "LargeSideTabButtonTemplate")
+    t.id, t.frameName = i, FRAMES[i]
+    function t:GetID() return self.id end
+    t:SetCustomOnMouseUpHandler(function(tab, button, upInside) if button == "LeftButton" and upInside then cf:OnModeTabClicked(tab) end end)
+    cf.ModeTabs.Tabs[i] = t
+  end
+  function cf:ShowSubFrame(frameName)
+    self.activeSubframe = frameName
+    for _, v in pairs(CHARACTERFRAME_SUBFRAMES) do if v ~= frameName then _G[v]:Hide() end end
+    for _, v in pairs(CHARACTERFRAME_SUBFRAMES) do if v == frameName then _G[v]:Show() end end
+  end
+  function cf:SetSelectedModeTabByFrame(frameName)
+    for _, tab in ipairs(self.ModeTabs.Tabs) do
+      local sel = tab.frameName == frameName
+      tab:SetChecked(sel)
+      if sel then self.selectedTab = tab:GetID() end
+    end
+  end
+  function cf:RefreshDisplay() self:SetSelectedModeTabByFrame(self.activeSubframe) end
+  function cf:UpdateTabLayout()
+    local prev
+    for _, tab in ipairs(self.ModeTabs.Tabs) do
+      tab:ClearAllPoints()
+      if tab:IsShown() then
+        if prev then tab:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -2) else tab:SetPoint("TOPLEFT", self.ModeTabs, "TOPLEFT") end
+        prev = tab
+      end
+    end
+  end
+  function cf:OnModeTabClicked(tab)
+    self.selectedTab = tab:GetID()
+    ToggleCharacter(tab.frameName, true)
+  end
+  function ToggleCharacter(tab, onlyShow)
+    local sub = _G[tab]
+    if cf:IsShown() then
+      if sub:IsShown() then if not onlyShow then cf:Hide() end else cf:ShowSubFrame(tab) end
+    else
+      cf:ShowSubFrame(tab); cf:Show()
+    end
+    cf:RefreshDisplay()
+  end
+  return cf
+end
+
+local function hooksecurefuncReal(tbl, name, fn)
+  if type(tbl) == "string" then tbl, name, fn = _G, tbl, name end
+  local old = tbl[name]
+  tbl[name] = function(...) local r = { old(...) }; fn(...); return unpack(r) end
+end
+
+-- loads Equip This! (its .toc) with or without the panel there first
+local function loadEQT(opts)
+  opts = opts or {}
+  MOCK.Reset()
+  made = 0
+  if not baseCreateFrame then baseCreateFrame = CreateFrame end
+  CreateFrame = function(kind, name, parent, template) return NewFrame(kind, name, parent, template) end
+  _G.EquipThisModelBreakdown, _G.EquipThisModelBreakdownTab, _G.CharacterFrame = nil, nil, nil
+  UIParent = NewFrame("Frame", nil, nil); ChatFontNormal = {}; Settings = nil; InterfaceOptions_AddCategory = function() end
+  GameTooltip = permissive()
+  hooksecurefunc = hooksecurefuncReal
+  UISpecialFrames = {}
+  MinimalSliderWithSteppersMixin = { Label = { Right = 2 }, Event = { OnValueChanged = "OnValueChanged" } }
+  format, tinsert, tremove, wipe = string.format, table.insert, table.remove, function(t) for k in pairs(t) do t[k] = nil end return t end
+  issecurevariable = nil
+  local cf = not opts.late and MakeCharacterFrame() or nil
+  local saved = TEMPLATES.LargeSideTabButtonTemplate
+  if opts.noTemplate then TEMPLATES.LargeSideTabButtonTemplate = nil end
+  EquipThisDB, EquipThisEngineDB = nil, nil
+  local ns = {}
+  local fh = assert(io.open(EQT .. "EquipThis.toc"))
+  local ok, err = pcall(function()
+    for line in fh:lines() do
+      line = line:gsub("%s+$", "")
+      if line ~= "" and not line:match("^#") then assert(loadfile(EQT .. line:gsub("\\", "/")))("EquipThis", ns) end
+    end
+  end)
+  fh:close()
+  TEMPLATES.LargeSideTabButtonTemplate = saved
+  assert(ok, err)
+  for id in pairs(MOCK.ITEMS) do MOCK.cached[id] = true end
+  MOCK.Fire("ADDON_LOADED", "EquipThis"); MOCK.Fire("PLAYER_LOGIN"); MOCK.Fire("PLAYER_ENTERING_WORLD"); MOCK.RunTimers()
+  return ns, cf
+end
+
+-- the player's clicks
+local function ClickTab(tab) tab.scripts.OnMouseDown = tab.scripts.OnMouseDown or function() end; tab.scripts.OnMouseDown(tab, "LeftButton"); tab.scripts.OnMouseUp(tab, "LeftButton", true) end
+local function OpenPanel() ToggleCharacter("PaperDollFrame") end
+local function Anchor(f) local p = f.points[1]; return p and p[2], p and p[1], p and p[3] end
+
+T.Test("5.5.0: Model Breakdown joins the character panel once: its own tab under Blizzard's last, nothing of Blizzard's added to", function()
+  local ns, cf = loadEQT()
+  local MB = ns.ModelBreakdown
+  T.Ok(MB.attached, "joined")
+  T.Eq(MB.tabKind, "template", "Blizzard's side tab template")
+  T.Eq(MB.tabClick, "handler", "its own mouse-up handler, not Blizzard's OnModeTabClicked")
+  T.Eq(_G.EquipThisModelBreakdownTab, MB.tab)
+  T.Eq(#cf.ModeTabs.Tabs, 6, "Blizzard's tab list untouched")
+  T.Eq(#CHARACTERFRAME_SUBFRAMES, 6, "Blizzard's sub-frame list untouched")
+  T.Eq(MB.tab.parent, cf.ModeTabs)
+  T.Eq(Anchor(MB.tab), cf.ModeTabs.Tabs[6], "under the last tab")
+  T.Eq(MB.tab.Icon.texture, "Interface\\AddOns\\EquipThis\\media\\Logo")
+  T.Eq(MB.tab.tooltipText, "Model Breakdown")
+  -- a hidden tab (the panel lays them out again): ours follows
+  cf.ModeTabs.Tabs[6]:Hide(); cf:UpdateTabLayout()
+  T.Eq(Anchor(MB.tab), cf.ModeTabs.Tabs[5], "re-placed after UpdateTabLayout")
+  cf.ModeTabs.Tabs[6]:Show(); cf:UpdateTabLayout()
+  -- attaching again does nothing (another event, or a second call)
+  local n, tab, page = made, MB.tab, MB.overlay
+  T.Ok(MB.TryAttach(), "still joined")
+  T.Eq(made, n, "no new frames")
+  MOCK.Fire("ADDON_LOADED", "Other"); MOCK.Fire("PLAYER_LOGIN")
+  T.Ok(MB.tab == tab and MB.overlay == page and _G.EquipThisModelBreakdownTab == tab, "the same tab and page")
+  T.Eq(cf.ModeTabs.Tabs[1].hooked, 2, "one set of hooks on Blizzard's tab (mouse down, mouse up)")
+end)
+
+T.Test("5.5.0: the tab opens the page over the panel; Blizzard's state isn't written", function()
+  local ns, cf = loadEQT()
+  local MB = ns.ModelBreakdown
+  T.Ok(not MB.Open(), "the panel's closed: nothing opens (it's never opened from here)")
+  OpenPanel()
+  T.Ok(cf:IsShown() and PaperDollFrame:IsShown())
+  T.Ok(cf.ModeTabs.Tabs[1].SelectedTexture:IsShown(), "Blizzard: Character selected")
+  local active, selected = cf.activeSubframe, cf.selectedTab
+  ClickTab(MB.tab)
+  local o = MB.overlay
+  T.Ok(o:IsShown(), "the page shows")
+  T.Eq(o:GetFrameStrata(), "HIGH")
+  T.Eq(o:GetFrameLevel(), cf:GetFrameLevel() + 530, "over the panel's HIGH parts (520)")
+  T.Eq(o.parent, cf)
+  T.Ok(MB.tab.isChecked, "our tab selected")
+  T.Ok(not cf.ModeTabs.Tabs[1].SelectedTexture:IsShown(), "Blizzard's glow hidden while ours shows")
+  T.Eq(cf.ModeTabs.Tabs[1].isChecked, true, "Blizzard's own checked state untouched")
+  T.Eq(cf.activeSubframe, active); T.Eq(cf.selectedTab, selected)
+  T.Ok(PaperDollFrame:IsShown(), "the model and gear stay as they were, underneath")
+  T.Eq(MB.current, "overview"); T.Eq(o.title:GetText(), "Overview")
+  T.Eq(MB.scroll.child, MB.pages.overview.frame)
+  -- Blizzard's update while ours shows (a portrait update...): the glow stays hidden
+  cf:RefreshDisplay()
+  T.Ok(not cf.ModeTabs.Tabs[1].SelectedTexture:IsShown(), "still hidden after Blizzard's refresh")
+end)
+
+T.Test("5.5.0: leaving: Blizzard's tabs, the same tab, a keybinding, the panel closing", function()
+  local ns, cf = loadEQT()
+  local MB = ns.ModelBreakdown
+  OpenPanel(); ClickTab(MB.tab)
+  ClickTab(cf.ModeTabs.Tabs[2])                                           -- Reputation
+  T.Ok(not MB.overlay:IsShown(), "closed")
+  T.Ok(ReputationFrame:IsShown() and not PaperDollFrame:IsShown(), "Blizzard switched")
+  T.Ok(cf.ModeTabs.Tabs[2].SelectedTexture:IsShown() and not cf.ModeTabs.Tabs[1].SelectedTexture:IsShown(), "Blizzard's glow on Reputation")
+  T.Ok(not MB.tab.isChecked, "ours unselected")
+  ClickTab(MB.tab); T.Ok(MB.overlay:IsShown(), "over Reputation too")
+  ClickTab(cf.ModeTabs.Tabs[2])                                           -- the tab that was selected underneath
+  T.Ok(not MB.overlay:IsShown(), "closed")
+  T.Ok(cf.ModeTabs.Tabs[2].SelectedTexture:IsShown(), "and Blizzard's glow is back (its own refresh, not undone)")
+  ClickTab(MB.tab)
+  ToggleCharacter("PaperDollFrame", true)                                 -- a keybinding / another addon showing a sub-frame
+  T.Ok(not MB.overlay:IsShown(), "closed by ShowSubFrame")
+  ClickTab(MB.tab)
+  -- a mouse-up off Blizzard's tab isn't a click
+  cf.ModeTabs.Tabs[3].scripts.OnMouseDown(cf.ModeTabs.Tabs[3], "LeftButton"); cf.ModeTabs.Tabs[3].scripts.OnMouseUp(cf.ModeTabs.Tabs[3], "LeftButton", false)
+  T.Ok(MB.overlay:IsShown(), "still open")
+  cf:Hide()
+  T.Ok(not MB.overlay:IsShown() and not MB.tab.isChecked, "the panel closing closes it")
+  OpenPanel()
+  T.Ok(not MB.overlay:IsShown(), "the panel opens on Blizzard's page, as always")
+  T.Ok(cf.ModeTabs.Tabs[1].SelectedTexture:IsShown())
+end)
+
+T.Test("5.5.0: seven sections; each page is made once and kept", function()
+  local ns, cf = loadEQT()
+  local MB = ns.ModelBreakdown
+  OpenPanel(); ClickTab(MB.tab)
+  local labels = {}
+  for i, s in ipairs(MB.SECTIONS) do labels[i] = s.label end
+  T.Eq(table.concat(labels, ","), "Overview,DPS,Healing,Survivability,Stat Weights,What-If,Methodology")
+  T.Eq(#MB.overlay.nav, 7); T.Eq(#MB.overlay.navCompact.buttons, 7)
+  for _, s in ipairs(MB.SECTIONS) do
+    MB.overlay.nav[s.index]:Click()
+    T.Eq(MB.current, s.key); T.Eq(MB.overlay.title:GetText(), s.label)
+    T.Ok(MB.pages[s.key].frame:IsShown() and MB.scroll.child == MB.pages[s.key].frame, s.key .. " shown")
+    T.Eq(MB.scroll.scrollY, 0, "from the top")
+    for _, o in ipairs(MB.SECTIONS) do if o.key ~= s.key and MB.pages[o.key] then T.Ok(not MB.pages[o.key].frame:IsShown(), o.key .. " hidden") end end
+    for i, b in ipairs(MB.overlay.nav) do T.Eq(b.sel:IsShown(), i == s.index, "nav selection") end
+  end
+  local n = made
+  for _ = 1, 3 do for _, s in ipairs(MB.SECTIONS) do MB.Select(s.key) end end
+  cf:Hide(); OpenPanel(); ClickTab(MB.tab)
+  T.Eq(made, n, "no frames made on switching, refreshing or reopening")
+  T.Eq(MB.current, "method", "reopens on the section you left")
+  -- every section's parts start with the first open
+  for _, s in ipairs(MB.SECTIONS) do
+    local p = MB.pages[s.key]
+    T.Ok(#p.parts >= 2, s.key .. " has parts")
+    local first = s.sources and 2 or 1    -- (Methodology: the sources, then its first part, both open)
+    for i, part in ipairs(p.parts) do T.Eq(part.IsOpen(), i <= first, s.key .. " part " .. i .. " open") end
+  end
+  T.Ok(MB.pages.method.sources, "Methodology: the source classes")
+  T.Eq(#MB.pages.method.sources.data, 6)
+  T.Eq(MB.pages.method.sources.data[6][1], "Unavailable")
+end)
+
+T.Test("5.5.0: parts open and close; tables reuse their rows", function()
+  local ns, cf = loadEQT()
+  local MB = ns.ModelBreakdown
+  OpenPanel(); ClickTab(MB.tab)
+  local page = MB.pages.overview
+  local h1 = page.frame:GetHeight()
+  page.parts[2].header:Click()
+  T.Ok(page.parts[2].IsOpen(), "opened")
+  local h2 = page.frame:GetHeight()
+  T.Ok(h2 > h1, "the page grows: " .. h1 .. " -> " .. h2)
+  page.parts[2].header:Click()
+  T.Eq(page.frame:GetHeight(), h1, "and shrinks back")
+  T.Eq(MB.expanded["overview/2"], false, "remembered for the session")
+  -- a table: rows made once, reused; extra rows hidden
+  MB.Select("method")
+  local t = MB.pages.method.sources
+  local rows = #t.rows
+  T.Eq(rows, 6)
+  local n = made
+  t.SetRows({ { "a", "b" }, { "c", "d" } }); MB.Relayout()
+  T.Eq(made, n, "no new frames for fewer rows")
+  T.Ok(t.rows[2]:IsShown() and not t.rows[3]:IsShown(), "the rest hidden")
+  t.SetRows({ { "a", "b" }, { "c", "d" }, { "e", "f" }, { "g", "h" }, { "i", "j" }, { "k", "l" } }); MB.Relayout()
+  T.Eq(made, n, "none for the same count either")
+end)
+
+T.Test("5.5.0: the panel's right pane closed (its arrow): the sections move to the top", function()
+  local ns, cf = loadEQT()
+  local MB = ns.ModelBreakdown
+  OpenPanel(); ClickTab(MB.tab)
+  MB.overlay.w = 631; MB.Relayout()
+  T.Ok(MB.overlay.right:IsShown() and not MB.overlay.navCompact:IsShown(), "wide: sections on the right")
+  MB.overlay.w = 398; MB.overlay.scripts.OnSizeChanged(MB.overlay)
+  T.Ok(not MB.overlay.right:IsShown() and MB.overlay.navCompact:IsShown(), "narrow: across the top")
+  local scrollTop = MB.overlay.scroll.points[1][5]
+  T.Ok(scrollTop < -40, "the list starts below them: " .. scrollTop)
+  -- two rows for seven sections in 370 pixels
+  local rows = {}
+  for _, b in ipairs(MB.overlay.navCompact.buttons) do rows[b.points[1][5]] = true end
+  local n = 0; for _ in pairs(rows) do n = n + 1 end
+  T.Ok(n >= 2, "wrapped into " .. n .. " rows")
+end)
+
+T.Test("5.5.0: load orders: the panel after the addon; Blizzard's template missing; a second copy", function()
+  local ns = loadEQT({ late = true })
+  local MB = ns.ModelBreakdown
+  T.Ok(not MB.attached, "no panel yet")
+  local cf = MakeCharacterFrame()
+  MOCK.Fire("ADDON_LOADED", "Blizzard_UIPanels_Game")
+  T.Ok(MB.attached, "joined when it came")
+  T.Eq(Anchor(MB.tab), cf.ModeTabs.Tabs[6])
+  -- no LargeSideTabButtonTemplate: a button of our own, same place, same job
+  local ns2, cf2 = loadEQT({ noTemplate = true })
+  local MB2 = ns2.ModelBreakdown
+  T.Eq(MB2.tabKind, "fallback"); T.Ok(MB2.tabError and MB2.tabError:find("inherited"), tostring(MB2.tabError))
+  T.Eq(MB2.tab:GetWidth(), 43, "Blizzard's tab size")
+  OpenPanel(); MB2.tab:Click()
+  T.Ok(MB2.overlay:IsShown() and MB2.tab.checked, "opens from it")
+  -- another copy of Equip This! already joined: no second tab
+  local ns3 = {}
+  local before = _G.EquipThisModelBreakdownTab
+  assert(loadfile(EQT .. "ModelBreakdown.lua"))("EquipThis", ns3)
+  T.Ok(not ns3.ModelBreakdown.attached and ns3.ModelBreakdown.blocked, "the second copy stands aside")
+  T.Eq(_G.EquipThisModelBreakdownTab, before, "one tab")
+end)
+
+T.Test("5.5.0: /eqt breakdown: opens a section when the panel's open; says how otherwise; probe", function()
+  local ns, cf = loadEQT()
+  local MB = ns.ModelBreakdown
+  PRINTS = {}
+  SlashCmdList.EQUIPTHIS("breakdown")
+  T.Ok(PRINTS[1] and PRINTS[1]:find("open your character panel"), tostring(PRINTS[1]))
+  T.Ok(not cf:IsShown(), "it doesn't open the panel itself")
+  OpenPanel()
+  SlashCmdList.EQUIPTHIS("breakdown what-if"); T.Eq(MB.current, "whatif")
+  SlashCmdList.EQUIPTHIS("breakdown s"); T.Eq(MB.current, "survival", "the first that starts so")
+  SlashCmdList.EQUIPTHIS("breakdown stat weights"); T.Eq(MB.current, "weights")
+  SlashCmdList.EQUIPTHIS("breakdown dps"); T.Eq(MB.current, "dps")
+  PRINTS = {}
+  SlashCmdList.EQUIPTHIS("breakdown probe")
+  local all = table.concat(PRINTS, "\n")
+  OUT("    " .. all:gsub("\n", "\n    "))
+  T.Ok(all:find("joined: true; tab: template %(handler%)"), "probe: how it joined")
+  T.Ok(all:find("SelectedTexture: 6 of 6"), "probe: Blizzard's glows")
+  T.Ok(all:find("art missing: none"), "probe: art")
+  T.Ok(all:find("activeSubframe unknown"), "probe: taint (no issecurevariable here)")
+  issecurevariable = function(t, k) if k == "selectedTab" then return false, "EquipThis" end return true end
+  PRINTS = {}; SlashCmdList.EQUIPTHIS("breakdown probe")
+  T.Ok(table.concat(PRINTS, "\n"):find("selectedTab TAINTED by EquipThis"), "a taint would show")
+  issecurevariable = nil
+  -- art the client lacks: a plain fallback, named in the probe
+  MISSING_ART = { ["common-button-list-collapseExpand"] = true }
+  local ns2 = loadEQT(); OpenPanel(); ns2.ModelBreakdown.Open()
+  PRINTS = {}; SlashCmdList.EQUIPTHIS("breakdown probe")
+  T.Ok(table.concat(PRINTS, "\n"):find("art missing: common%-button%-list%-collapseExpand"), "named")
+  MISSING_ART = nil
+  T.Eq(ns.Engine.errors.count, 0, "no engine errors")
+end)
+
+-- (put the plain mock back for the files after this)
+CreateFrame = baseCreateFrame or CreateFrame
+hooksecurefunc = function() end

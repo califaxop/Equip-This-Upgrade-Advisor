@@ -1,0 +1,631 @@
+---------------------------------------------------------------------------
+-- Model Breakdown (5.5.0): a tab on the character panel showing how Equip This! works out your
+-- damage, healing, threat and effective health, what it has learned from your fights, and (What-If)
+-- what other stats and gear would do. This file is the page only: the numbers come from the
+-- engine's own calculations (Engine/), never from formulas of its own.
+--
+-- How it joins Forever's character panel (Blizzard_UIPanels_Game/Camelot/CharacterFrame.lua/.xml):
+-- the panel's side tabs (CharacterFrame.ModeTabs.Tabs) open the frames listed in the global
+-- CHARACTERFRAME_SUBFRAMES through ToggleCharacter -> CharacterFrame:ShowSubFrame -> RefreshDisplay.
+-- Adding to those (the global list, the tab list, activeSubframe / selectedTab) from an addon would
+-- taint Blizzard's panel code, so this never writes to any of them:
+--  * our tab is our own frame (Blizzard's side tab template), placed under the last of Blizzard's
+--    tabs, and placed again after the panel's UpdateTabLayout;
+--  * our page is our own frame over the panel's two panes, drawn with the panes' own art, at HIGH
+--    strata as the panel's own Reputation list and detail panes are. What's underneath (your model
+--    and gear, or another tab) is left as it was and is there again when you leave;
+--  * Blizzard's tabs, ShowSubFrame and the panel closing close our page: post-hooks only
+--    (HookScript, hooksecurefunc). The one change to Blizzard's frames: the selected tab's glow (a
+--    texture) is hidden while our page shows; Blizzard's next tab update shows it again;
+--  * it never opens the panel itself (ShowUIPanel from an addon would taint the panel manager).
+-- /eqt breakdown probe reports how it joined, and whether Blizzard's panel stayed untainted.
+---------------------------------------------------------------------------
+local _, ns = ...
+local MB = { attached = false, expanded = {}, pages = {}, current = "overview" }
+ns.ModelBreakdown = MB
+
+MB.TITLE = "Model Breakdown"
+local LEFT_W = 398                     -- the panel's left pane (CharacterFrame.xml: LeftPaneHost)
+local ICON = "Interface\\AddOns\\EquipThis\\media\\Logo"
+local GREY = { 0.62, 0.62, 0.62 }
+local ART = {                          -- the panel's own art (CharacterFrame.xml, ReputationFrame.xml)
+  left = "UI-Character-Info-General-BG", right = "UI-Character-Info-Stat-BG", stone = "UI-Character-Info-Stat-StoneBG3",
+  divider = "common-framedivider", header = "common-button-list-collapseExpand", plus = "common-button-list-plus",
+  minus = "common-button-list-minus", line = "UI-Character-Info-ScrollLine-Long",
+}
+
+-- The seven sections. parts: each one's expandable parts (filled in by the milestones after this one).
+MB.SECTIONS = {
+  { key = "overview", label = "Overview",
+    intro = "Your modelled damage, healing, threat and effective health at a glance: where each number comes from, and what Equip This! has learned from your fights.",
+    parts = { "Your numbers", "Your character", "Where the numbers come from", "Learning from your fights", "Biggest contributors" } },
+  { key = "dps", label = "DPS",
+    intro = "Your modelled damage per second, ability by ability: how much each one does, how often you use it, and why.",
+    parts = { "Total", "Abilities", "How often you use them" } },
+  { key = "healing", label = "Healing",
+    intro = "Your modelled healing per second, spell by spell, and whether your mana lasts the fight.",
+    parts = { "Total", "Spells", "Mana" } },
+  { key = "survival", label = "Survivability",
+    intro = "Your effective health: how much damage you can take, counting your armor, avoidance and resistances, against the enemies you're modelled to face.",
+    parts = { "Effective health", "Defenses", "What each stat adds" } },
+  { key = "weights", label = "Stat Weights",
+    intro = "What a few more points of each stat are worth to you right now. Weights are for small changes to your current gear: added together they don't make a whole item's worth.",
+    parts = { "Stat table", "How your stats connect" } },
+  { key = "whatif", label = "What-If",
+    intro = "Try stats and gear you don't have and see what they'd do. Nothing here changes your real character, gear, talents or what Equip This! has learned.",
+    parts = { "Scenarios", "Changes", "Your character vs What-If", "Why it changed" } },
+  { key = "method", label = "Methodology", sources = true,
+    intro = "How Equip This! reaches its numbers and its verdicts: where each input comes from, the formulas it uses, and what it assumes.",
+    parts = { "How an item is judged", "Assumptions and limits" } },
+}
+local BY_KEY = {}
+for i, s in ipairs(MB.SECTIONS) do s.index = i; BY_KEY[s.key] = s end
+
+-- Where a number comes from (Methodology, and a tag next to each number in later builds)
+MB.SOURCES = {
+  { "Measured", { 0.4, 0.85, 1 }, "Seen in your own fights: a measurement you took (/eqn measure)." },
+  { "Learned", { 0.3, 0.9, 0.4 }, "Worked out from the fights Equip This! has recorded for your character and spec." },
+  { "Game data", { 1, 0.82, 0 }, "Read from the game: your character sheet, tooltips, talents and spells." },
+  { "Inferred", { 0.85, 0.7, 1 }, "Worked out from the game's rules and the conversions on your character sheet." },
+  { "Assumed", { 1, 0.55, 0.25 }, "A default used until there's something better: a standard rotation, a typical enemy." },
+  { "Unavailable", GREY, "Not known: the game doesn't give it, or there isn't enough to go on yet." },
+}
+local PENDING = "Not built yet: this part fills in with your numbers in a later test build."
+
+---------------------------------------------------------------------------
+-- Building blocks (reused by every section). A column holds blocks laid out top to bottom; each block
+-- is { frame, Layout(width) -> height }. Frames are made once, when a section is first shown; a
+-- refresh only changes text and reuses rows.
+---------------------------------------------------------------------------
+local B = {}
+MB.Build = B
+
+local function Font(parent, template, text)
+  local fs = parent:CreateFontString(nil, "OVERLAY", (_G[template] and template) or "GameFontHighlightSmall")
+  fs:SetJustifyH("LEFT"); fs:SetText(text or "")
+  return fs
+end
+B.Font = Font
+
+-- the game's atlas if it's there; otherwise fallback(tex). Returns true when the atlas took.
+local function Atlas(tex, name, useSize, fallback)
+  local ok = pcall(tex.SetAtlas, tex, name, useSize)
+  local took = ok and tex.GetAtlas and tex:GetAtlas()
+  if took then return true end
+  if fallback then fallback(tex) end
+  MB.missingArt = MB.missingArt or {}
+  MB.missingArt[name] = true
+  return false
+end
+B.Atlas = Atlas
+
+function B.Column(frame)
+  local c = { frame = frame, blocks = {} }
+  function c.Add(block) c.blocks[#c.blocks + 1] = block; return block end
+  function c.Layout(width)
+    local y = 0
+    for _, b in ipairs(c.blocks) do
+      if b.visible == false then
+        b.frame:Hide()
+      else
+        local indent = b.indent or 0
+        b.frame:ClearAllPoints()
+        b.frame:SetPoint("TOPLEFT", c.frame, "TOPLEFT", indent, -y)
+        local h = math.max(1, b.Layout(width - indent))
+        b.frame:SetSize(width - indent, h)
+        b.frame:Show()
+        y = y + h + (b.gap or 8)
+      end
+    end
+    return y
+  end
+  return c
+end
+
+-- a paragraph
+function B.Text(col, text, template, color)
+  local f = CreateFrame("Frame", nil, col.frame)
+  local fs = Font(f, template or "GameFontHighlightSmall", text)
+  fs:SetPoint("TOPLEFT"); fs:SetJustifyV("TOP")
+  if color then fs:SetTextColor(color[1], color[2], color[3]) end
+  local b = { frame = f, fs = fs }
+  function b.Layout(w) fs:SetWidth(w); return math.ceil(fs:GetStringHeight() or 12) end
+  function b.SetText(t) fs:SetText(t or "") end
+  return col.Add(b)
+end
+
+-- a part that opens and closes (Reputation's header look). id: remembered open or closed for this
+-- session. Its .body is a column for the part's contents.
+function B.Expandable(col, id, title, open)
+  local f = CreateFrame("Frame", nil, col.frame)
+  local h = CreateFrame("Button", nil, f)
+  h:SetHeight(28); h:SetPoint("TOPLEFT"); h:SetPoint("TOPRIGHT")
+  local bg = h:CreateTexture(nil, "BACKGROUND")
+  Atlas(bg, ART.header, false, function(t) t:SetColorTexture(0.18, 0.15, 0.1, 0.9) end)
+  bg:SetAllPoints()
+  local hl = h:CreateTexture(nil, "HIGHLIGHT")
+  Atlas(hl, ART.header, false, function(t) t:SetColorTexture(1, 1, 1, 0.15) end)
+  hl:SetAllPoints(); hl:SetBlendMode("ADD"); hl:SetAlpha(0.3)
+  local icon = h:CreateTexture(nil, "BORDER")
+  icon:SetPoint("RIGHT", -8, -1)
+  local name = Font(h, "GameFontNormalLeft", title)
+  name:SetPoint("LEFT", 10, 0); name:SetPoint("RIGHT", -30, 0)
+  local body = CreateFrame("Frame", nil, f)
+  body:SetPoint("TOPLEFT", 8, -34)
+  local b = { frame = f, header = h, title = name, body = B.Column(body), id = id }
+  function b.IsOpen()
+    local v = MB.expanded[id]
+    if v == nil then return open and true or false end
+    return v
+  end
+  function b.SetOpen(on)
+    MB.expanded[id] = on and true or false
+    MB.Relayout()
+  end
+  function b.Layout(w)
+    local isOpen = b.IsOpen()
+    if not Atlas(icon, isOpen and ART.minus or ART.plus, true) then
+      icon:SetTexture(isOpen and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up")
+      icon:SetSize(16, 16)
+    end
+    if not isOpen then body:Hide(); return 28 end
+    local ih = b.body.Layout(w - 8)
+    body:SetSize(w - 8, math.max(1, ih)); body:Show()
+    return 34 + ih
+  end
+  h:SetScript("OnClick", function()
+    if PlaySound and SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON then PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON) end
+    b.SetOpen(not b.IsOpen())
+  end)
+  return col.Add(b)
+end
+
+-- a table. columns: { { title, width (0: what's left), justify }, ... }. SetRows(rows): each row is
+-- { cell, cell, ..., colors = { [column] = {r,g,b} } }. Row frames are kept and reused.
+function B.Table(col, columns)
+  local f = CreateFrame("Frame", nil, col.frame)
+  local heads = {}
+  for i, c in ipairs(columns) do
+    local fs = Font(f, "GameFontNormalSmall", c[1] or "")
+    fs:SetJustifyH(c[3] or "LEFT")
+    heads[i] = fs
+  end
+  local b = { frame = f, rows = {}, data = {} }
+  local function Row(i)
+    local r = b.rows[i]
+    if r then return r end
+    r = CreateFrame("Frame", nil, f)
+    r.stripe = r:CreateTexture(nil, "BACKGROUND")
+    r.stripe:SetAllPoints(); r.stripe:SetColorTexture(1, 1, 1, 0.04)
+    r.cells = {}
+    for c, def in ipairs(columns) do
+      local fs = Font(r, "GameFontHighlightSmall")
+      fs:SetJustifyH(def[3] or "LEFT"); fs:SetJustifyV("TOP")
+      r.cells[c] = fs
+    end
+    b.rows[i] = r
+    return r
+  end
+  function b.SetRows(rows) b.data = rows or {} end
+  function b.Layout(w)
+    local fixed, flex = 0, 0
+    for _, c in ipairs(columns) do if (c[2] or 0) > 0 then fixed = fixed + c[2] else flex = flex + 1 end end
+    local rest = math.max(20, (w - fixed - 4 * (#columns - 1)) / math.max(1, flex))
+    local xs, ws, x = {}, {}, 0
+    for i, c in ipairs(columns) do
+      xs[i], ws[i] = x, (c[2] or 0) > 0 and c[2] or rest
+      x = x + ws[i] + 4
+      heads[i]:ClearAllPoints(); heads[i]:SetPoint("TOPLEFT", f, "TOPLEFT", xs[i], 0); heads[i]:SetWidth(ws[i])
+    end
+    local y = 16
+    for i, data in ipairs(b.data) do
+      local r = Row(i)
+      local rh = 14
+      for c, fs in ipairs(r.cells) do
+        fs:ClearAllPoints(); fs:SetPoint("TOPLEFT", r, "TOPLEFT", xs[c], -2); fs:SetWidth(ws[c])
+        fs:SetText(data[c] ~= nil and tostring(data[c]) or "")
+        local color = data.colors and data.colors[c]
+        if color then fs:SetTextColor(color[1], color[2], color[3]) else fs:SetTextColor(1, 1, 1) end
+        rh = math.max(rh, math.ceil(fs:GetStringHeight() or 12) + 4)
+      end
+      r:ClearAllPoints(); r:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -y); r:SetSize(w, rh)
+      r.stripe:SetShown(i % 2 == 1)
+      r:Show()
+      y = y + rh
+    end
+    for i = #b.data + 1, #b.rows do b.rows[i]:Hide() end
+    return y
+  end
+  return col.Add(b)
+end
+
+---------------------------------------------------------------------------
+-- The sections' pages (each made the first time it's shown)
+---------------------------------------------------------------------------
+local function MakePage(section)
+  local f = CreateFrame("Frame", nil, MB.scroll)
+  f:Hide()
+  local page = { key = section.key, section = section, frame = f, col = B.Column(f), parts = {} }
+  B.Text(page.col, section.intro, "GameFontHighlight")
+  if section.sources then
+    local e = B.Expandable(page.col, "method/sources", "Where the numbers come from", true)
+    local t = B.Table(e.body, { { "Source", 76 }, { "Meaning", 0 } })
+    local rows = {}
+    for i, s in ipairs(MB.SOURCES) do rows[i] = { s[1], s[3], colors = { [1] = s[2] } } end
+    t.SetRows(rows)
+    page.sources = t
+    page.parts[#page.parts + 1] = e
+  end
+  for i, title in ipairs(section.parts) do
+    local e = B.Expandable(page.col, section.key .. "/" .. i, title, i == 1)
+    B.Text(e.body, PENDING, nil, GREY)
+    page.parts[#page.parts + 1] = e
+  end
+  MB.pages[section.key] = page
+  return page
+end
+
+---------------------------------------------------------------------------
+-- The page over the panel (made once, when the panel is there)
+---------------------------------------------------------------------------
+local function NavButton(parent, section, compact)
+  local b = CreateFrame("Button", nil, parent)
+  b.key = section.key
+  if compact then
+    b:SetHeight(20)
+    b.text = Font(b, "GameFontNormalSmall", section.label)
+    b.text:SetPoint("CENTER")
+    b:SetWidth(math.ceil((b.text:GetStringWidth() or 40) + 14))
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.12)
+    b.sel = b:CreateTexture(nil, "ARTWORK")
+    b.sel:SetPoint("BOTTOMLEFT", 4, 0); b.sel:SetPoint("BOTTOMRIGHT", -4, 0); b.sel:SetHeight(2)
+    b.sel:SetColorTexture(1, 0.82, 0, 0.9)
+  else
+    b:SetHeight(28)
+    local bg = b:CreateTexture(nil, "BACKGROUND")
+    Atlas(bg, ART.header, false, function(t) t:SetColorTexture(0.18, 0.15, 0.1, 0.9) end)
+    bg:SetAllPoints()
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    Atlas(hl, ART.header, false, function(t) t:SetColorTexture(1, 1, 1, 0.15) end)
+    hl:SetAllPoints(); hl:SetBlendMode("ADD"); hl:SetAlpha(0.3)
+    b.sel = b:CreateTexture(nil, "ARTWORK")
+    Atlas(b.sel, ART.header, false, function(t) t:SetColorTexture(1, 0.82, 0, 0.25) end)
+    b.sel:SetAllPoints(); b.sel:SetBlendMode("ADD"); b.sel:SetAlpha(0.45)
+    b.text = Font(b, "GameFontNormalLeft", section.label)
+    b.text:SetPoint("LEFT", 10, 0)
+  end
+  b:SetScript("OnClick", function()
+    if PlaySound and SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_TAB then PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) end
+    MB.Select(section.key)
+  end)
+  function b.SetSelected(on)
+    b.sel:SetShown(on)
+    if on then b.text:SetTextColor(1, 1, 1) else b.text:SetTextColor(1, 0.82, 0) end
+  end
+  return b
+end
+
+local function MakeOverlay(cf)
+  local o = CreateFrame("Frame", "EquipThisModelBreakdown", cf)
+  o:Hide()
+  o:SetFrameStrata("HIGH")
+  o:EnableMouse(true)                                   -- (clicks stay on the page, not the gear under it)
+  o:SetPoint("TOPLEFT", cf, "TOPLEFT", 0, -20)          -- the panes' place (LeftPaneHost: TOPLEFT 0,-20)
+  o:SetPoint("BOTTOMRIGHT", cf, "BOTTOMRIGHT", 0, 0)
+
+  -- left pane: the section's title and its scrolling contents
+  local left = CreateFrame("Frame", nil, o)
+  left:SetPoint("TOPLEFT"); left:SetPoint("BOTTOMLEFT"); left:SetWidth(LEFT_W)
+  local lbg = left:CreateTexture(nil, "BACKGROUND")
+  lbg:SetPoint("TOPLEFT")
+  Atlas(lbg, ART.left, true, function(t) t:SetColorTexture(0.06, 0.05, 0.04, 1); t:SetAllPoints() end)
+  o.left = left
+  o.title = Font(left, (_G.GameFontNormalMed3 and "GameFontNormalMed3") or "GameFontNormalLarge", MB.TITLE)
+  o.title:SetPoint("TOPLEFT", 14, -14)
+  o.navCompact = CreateFrame("Frame", nil, left)       -- the sections, when the right pane is closed
+  o.navCompact.buttons = {}
+  for i, s in ipairs(MB.SECTIONS) do o.navCompact.buttons[i] = NavButton(o.navCompact, s, true) end
+
+  local scroll = CreateFrame("ScrollFrame", "EquipThisModelBreakdownScroll", left, "ScrollFrameTemplate")
+  o.scroll = scroll
+  MB.scroll = scroll
+  for _, point in ipairs({ "TOP", "BOTTOM" }) do               -- Reputation's lines above and below its list
+    local line = left:CreateTexture(nil, "OVERLAY")
+    Atlas(line, ART.line, true, function(t) t:SetColorTexture(1, 0.82, 0, 0.25); t:SetSize(330, 1) end)
+    line:SetPoint("CENTER", scroll, point, 0, 0)
+  end
+
+  -- right pane: the sections and a summary
+  local right = CreateFrame("Frame", nil, o)
+  right:SetPoint("TOPLEFT", left, "TOPRIGHT"); right:SetPoint("BOTTOMRIGHT")
+  local rbg = right:CreateTexture(nil, "BACKGROUND")
+  rbg:SetPoint("TOPLEFT")
+  Atlas(rbg, ART.right, true, function(t) t:SetColorTexture(0.08, 0.07, 0.06, 1); t:SetAllPoints() end)
+  local stone = right:CreateTexture(nil, "ARTWORK")
+  stone:SetPoint("TOPLEFT")
+  if not Atlas(stone, ART.stone, true) then stone:SetSize(233, 48); stone:SetColorTexture(0.2, 0.2, 0.2, 1) end
+  local divider = right:CreateTexture(nil, "OVERLAY")
+  Atlas(divider, ART.divider, true, function(t) t:SetColorTexture(0, 0, 0, 0.6); t:SetWidth(2) end)
+  divider:SetPoint("TOPLEFT", -6, -1); divider:SetPoint("BOTTOMLEFT", -6, 0)
+  local head = Font(right, "GameFontNormal", MB.TITLE)
+  head:SetPoint("CENTER", stone, "CENTER", 0, 6); head:SetJustifyH("CENTER")
+  local sub = Font(right, "GameFontHighlightSmall", "Equip This!")
+  sub:SetPoint("TOP", head, "BOTTOM", 0, -2); sub:SetJustifyH("CENTER")
+  o.right = right
+  o.nav = {}
+  local y = -(math.max(40, stone:GetHeight() or 48) + 8)
+  for i, s in ipairs(MB.SECTIONS) do
+    local b = NavButton(right, s, false)
+    b:SetPoint("TOPLEFT", 12, y); b:SetPoint("TOPRIGHT", -12, y)
+    o.nav[i] = b
+    y = y - 30
+  end
+  -- at a glance (the numbers come with the inspector, in a later build)
+  local glance = Font(right, "GameFontNormal", "At a glance")
+  glance:SetPoint("TOPLEFT", 16, y - 10)
+  o.glance = {}
+  local gy = y - 30
+  for i, name in ipairs({ "DPS", "HPS", "Threat", "Effective health" }) do
+    local l = Font(right, "GameFontHighlightSmall", name)
+    l:SetPoint("TOPLEFT", 20, gy - (i - 1) * 16)
+    local v = Font(right, "GameFontHighlightSmall", "-")
+    v:SetPoint("TOPRIGHT", -20, gy - (i - 1) * 16); v:SetJustifyH("RIGHT"); v:SetTextColor(GREY[1], GREY[2], GREY[3])
+    o.glance[i] = { label = l, value = v }
+  end
+
+  o:SetScript("OnSizeChanged", function() if o:IsShown() then MB.Relayout() end end)
+  o:SetScript("OnHide", function() MB.SetTabChecked(false) end)
+  return o
+end
+
+-- our side tab: Blizzard's own template (LargeSideTabButtonTemplate, as Forever's side tabs use) if
+-- it's there; otherwise a button in the spellbook's side tab look
+local function MakeTab(cf)
+  local parent = cf.ModeTabs or cf
+  local ok, tab = pcall(CreateFrame, "Frame", "EquipThisModelBreakdownTab", parent, "LargeSideTabButtonTemplate")
+  if ok and tab then
+    MB.tabKind = "template"
+    tab.tooltipText = MB.TITLE
+    local icon = rawget(tab, "Icon")
+    if icon then icon:SetTexture(ICON) end
+    local function Clicked() MB.Open() end
+    if tab.SetCustomOnMouseUpHandler then
+      MB.tabClick = "handler"
+      tab:SetCustomOnMouseUpHandler(function(_, button, upInside)
+        if button == "LeftButton" and upInside ~= false then Clicked() end
+      end)
+    else
+      MB.tabClick = "script"
+      tab:HookScript("OnMouseUp", function(self, button, upInside)
+        if upInside == nil then upInside = self:IsMouseOver() end
+        if button == "LeftButton" and upInside then Clicked() end
+      end)
+    end
+  else
+    MB.tabKind = "fallback"
+    MB.tabError = not ok and tostring(tab) or nil
+    tab = CreateFrame("CheckButton", "EquipThisModelBreakdownTab", parent)
+    local ref = cf.ModeTabs and cf.ModeTabs.Tabs and cf.ModeTabs.Tabs[1]
+    local w, h = 43, 55
+    if ref and ref.GetSize then w, h = ref:GetSize() end
+    tab:SetSize(w, h)
+    local bg = tab:CreateTexture(nil, "BACKGROUND")
+    bg:SetTexture("Interface\\SpellBook\\SpellBook-SkillLineTab"); bg:SetSize(w + 21, h + 9); bg:SetPoint("TOPLEFT", -3, 11)
+    local icon = tab:CreateTexture(nil, "ARTWORK")
+    icon:SetTexture(ICON); icon:SetPoint("TOPLEFT", 6, -10); icon:SetPoint("BOTTOMRIGHT", -6, 10)
+    local checked = tab:CreateTexture(nil, "OVERLAY")
+    checked:SetTexture("Interface\\Buttons\\CheckButtonHilight"); checked:SetBlendMode("ADD"); checked:SetAllPoints()
+    tab:SetCheckedTexture(checked)
+    tab:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    tab:SetScript("OnClick", function() MB.Open() end)
+    tab:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(MB.TITLE); GameTooltip:Show()
+    end)
+    tab:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    MB.tabClick = "OnClick"
+  end
+  return tab
+end
+
+-- Blizzard's tabs (only reading them)
+local function BlizzardTabs()
+  local cf = CharacterFrame
+  local mt = cf and rawget(cf, "ModeTabs")
+  return mt and rawget(mt, "Tabs") or {}
+end
+
+-- under the last of Blizzard's tabs that's showing
+function MB.PlaceTab()
+  local tab, cf = MB.tab, CharacterFrame
+  if not tab then return end
+  local last
+  for _, t in ipairs(BlizzardTabs()) do if t:IsShown() then last = t end end
+  tab:ClearAllPoints()
+  if last then tab:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -2)
+  elseif cf.ModeTabs then tab:SetPoint("TOPLEFT", cf.ModeTabs, "TOPLEFT")
+  else tab:SetPoint("TOPLEFT", cf, "TOPRIGHT", 0, -30) end
+  tab:Show()
+end
+
+function MB.SetTabChecked(on)
+  local tab = MB.tab
+  if tab and tab.SetChecked then tab:SetChecked(on and true or false) end
+end
+
+-- the selected Blizzard tab's glow, hidden while our page shows (a texture: no Blizzard data changes)
+function MB.HideBlizzardSelection()
+  for _, t in ipairs(BlizzardTabs()) do
+    local glow = rawget(t, "SelectedTexture")
+    if glow and glow.IsShown and glow:IsShown() then glow:Hide() end
+  end
+end
+
+function MB.IsOpen() return MB.overlay ~= nil and MB.overlay:IsShown() end
+
+-- Opens the page (the panel must be open: it's never opened from here). Returns true if it opened.
+function MB.Open(key)
+  if not MB.attached then return false end
+  local cf = CharacterFrame
+  if not cf:IsShown() then return false end
+  local o = MB.overlay
+  o:SetFrameLevel(cf:GetFrameLevel() + 530)             -- over the panel's own HIGH parts (level 520)
+  if not o:IsShown() and PlaySound and SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_TAB then PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) end
+  o:Show()
+  MB.HideBlizzardSelection()
+  MB.SetTabChecked(true)
+  MB.Select(key or MB.current)
+  return true
+end
+
+function MB.Close()
+  if MB.overlay and MB.overlay:IsShown() then MB.overlay:Hide() end
+  MB.SetTabChecked(false)
+end
+
+function MB.Select(key)
+  local section = BY_KEY[key] or BY_KEY.overview
+  local o = MB.overlay
+  if not o then return end
+  local old = MB.pages[MB.current]
+  if old and MB.current ~= section.key then old.frame:Hide() end
+  MB.current = section.key
+  local page = MB.pages[section.key] or MakePage(section)
+  o.title:SetText(section.label)
+  for i, b in ipairs(o.nav) do b.SetSelected(MB.SECTIONS[i].key == section.key) end
+  for i, b in ipairs(o.navCompact.buttons) do b.SetSelected(MB.SECTIONS[i].key == section.key) end
+  MB.scroll:SetScrollChild(page.frame)
+  page.frame:Show()
+  if page.Refresh then page.Refresh() end
+  MB.Relayout()
+  MB.scroll:SetVerticalScroll(0)
+end
+
+-- the page's layout for the panel's width now (the right pane can be closed with the panel's arrow)
+function MB.Relayout()
+  local o = MB.overlay
+  if not o then return end
+  local wide = (o:GetWidth() or 0) >= LEFT_W + 100
+  o.wide = wide
+  o.right:SetShown(wide)
+  o.navCompact:SetShown(not wide)
+  local top = 40
+  if not wide then
+    -- the sections in rows across the top
+    local x, y, maxW = 0, 0, LEFT_W - 28
+    for _, b in ipairs(o.navCompact.buttons) do
+      local w = b:GetWidth()
+      if x > 0 and x + w > maxW then x, y = 0, y + 22 end
+      b:ClearAllPoints(); b:SetPoint("TOPLEFT", o.navCompact, "TOPLEFT", x, -y)
+      x = x + w + 2
+    end
+    o.navCompact:ClearAllPoints(); o.navCompact:SetPoint("TOPLEFT", o.left, "TOPLEFT", 12, -36)
+    o.navCompact:SetSize(maxW, y + 20)
+    top = 36 + y + 20 + 8
+  end
+  o.scroll:ClearAllPoints()
+  o.scroll:SetPoint("TOPLEFT", o.left, "TOPLEFT", 10, -top)
+  o.scroll:SetPoint("BOTTOMRIGHT", o.left, "BOTTOMRIGHT", -30, 15)
+  local page = MB.pages[MB.current]
+  if page then
+    local width = LEFT_W - 10 - 30 - 6
+    page.frame:SetWidth(width)
+    page.frame:SetHeight(math.max(1, page.col.Layout(width)))
+  end
+end
+
+---------------------------------------------------------------------------
+-- Joining the panel: when it's there (Blizzard's panel loads before addons; this also waits for it)
+---------------------------------------------------------------------------
+function MB.TryAttach()
+  if MB.attached then return true end
+  local cf = CharacterFrame
+  if type(cf) ~= "table" or not cf.GetObjectType or not cf.HookScript then return false end
+  if _G.EquipThisModelBreakdown then MB.blocked = true; return false end   -- (another copy of Equip This! got there first)
+  MB.tab = MakeTab(cf)
+  MB.overlay = MakeOverlay(cf)
+  -- leaving: Blizzard's tabs, a sub-frame shown (keybindings, other addons), the panel closing
+  -- (MB.pressing: a click on Blizzard's tab is under way, so its own selection update isn't undone)
+  for _, t in ipairs(BlizzardTabs()) do
+    t:HookScript("OnMouseDown", function() MB.pressing = true end)
+    t:HookScript("OnMouseUp", function(self, button, upInside)
+      MB.pressing = nil
+      if upInside == nil then upInside = self:IsMouseOver() end
+      if button == "LeftButton" and upInside then MB.Close() end
+    end)
+  end
+  if type(cf.ShowSubFrame) == "function" then hooksecurefunc(cf, "ShowSubFrame", function() MB.Close() end) end
+  if type(cf.UpdateTabLayout) == "function" then hooksecurefunc(cf, "UpdateTabLayout", function() MB.PlaceTab() end) end
+  if type(cf.SetSelectedModeTabByFrame) == "function" then
+    hooksecurefunc(cf, "SetSelectedModeTabByFrame", function() if MB.IsOpen() and not MB.pressing then MB.HideBlizzardSelection() end end)
+  end
+  cf:HookScript("OnHide", function() MB.Close() end)
+  cf:HookScript("OnShow", function() MB.PlaceTab() end)
+  MB.attached = true
+  MB.PlaceTab()
+  return true
+end
+
+local events = CreateFrame("Frame")
+events:RegisterEvent("ADDON_LOADED")
+events:RegisterEvent("PLAYER_LOGIN")
+events:SetScript("OnEvent", function(self)
+  if MB.TryAttach() or MB.blocked then self:UnregisterEvent("ADDON_LOADED"); self:UnregisterEvent("PLAYER_LOGIN") end
+end)
+MB.TryAttach()
+
+---------------------------------------------------------------------------
+-- /eqt breakdown [section | probe]
+---------------------------------------------------------------------------
+local function Secure(tbl, key)
+  if not issecurevariable then return "unknown" end
+  local ok, secure, by
+  if key then ok, secure, by = pcall(issecurevariable, tbl, key) else ok, secure, by = pcall(issecurevariable, tbl) end
+  if not ok then return "unknown" end
+  return secure and "secure" or ("TAINTED" .. (by and (" by " .. tostring(by)) or ""))
+end
+
+-- what the page found, for in-game checks (and bug reports)
+function MB.Probe()
+  local out = {}
+  local function add(s) out[#out + 1] = s end
+  local cf = CharacterFrame
+  add("Model Breakdown probe:")
+  if type(cf) ~= "table" then add("  CharacterFrame: not there"); return out end
+  local tabs, shown = BlizzardTabs(), 0
+  for _, t in ipairs(tabs) do if t:IsShown() then shown = shown + 1 end end
+  add(format("  panel: %s, %dx%d, level %s; side tabs: %d (%d showing); right pane %s",
+    cf.ModeTabs and "Forever side tabs" or "no side tabs", cf:GetWidth() or 0, cf:GetHeight() or 0, tostring(cf:GetFrameLevel()),
+    #tabs, shown, (cf.RightPaneHost and cf.RightPaneHost:IsShown()) and "open" or "closed"))
+  add(format("  joined: %s; tab: %s (%s)%s", tostring(MB.attached), tostring(MB.tabKind), tostring(MB.tabClick),
+    MB.tabError and (" - " .. MB.tabError) or ""))
+  local glows = 0
+  for _, t in ipairs(tabs) do if rawget(t, "SelectedTexture") then glows = glows + 1 end end
+  add(format("  Blizzard tabs with a SelectedTexture: %d of %d", glows, #tabs))
+  if MB.overlay then
+    add(format("  page: %s, strata %s, level %s, %dx%d, %s", MB.IsOpen() and "showing" or "hidden", MB.overlay:GetFrameStrata(),
+      tostring(MB.overlay:GetFrameLevel()), MB.overlay:GetWidth() or 0, MB.overlay:GetHeight() or 0, MB.current))
+  end
+  local missing = {}
+  for name in pairs(MB.missingArt or {}) do missing[#missing + 1] = name end
+  table.sort(missing)
+  add("  art missing: " .. (#missing > 0 and table.concat(missing, ", ") or "none"))
+  add("  Blizzard's panel: activeSubframe " .. Secure(cf, "activeSubframe") .. ", selectedTab " .. Secure(cf, "selectedTab")
+    .. ", CHARACTERFRAME_SUBFRAMES " .. Secure("CHARACTERFRAME_SUBFRAMES") .. ", ToggleCharacter " .. Secure("ToggleCharacter"))
+  return out
+end
+
+function MB.Command(rest)
+  rest = (rest or ""):lower()
+  if rest == "probe" then
+    for _, line in ipairs(MB.Probe()) do ns.Print(line) end
+    return
+  end
+  if not MB.attached then return ns.Print("the character panel isn't there, so Model Breakdown can't join it.") end
+  local key
+  if rest ~= "" then
+    for _, s in ipairs(MB.SECTIONS) do if not key and (s.key == rest or s.label:lower() == rest) then key = s.key end end
+    for _, s in ipairs(MB.SECTIONS) do if not key and s.label:lower():find(rest, 1, true) == 1 then key = s.key end end
+  end
+  if not MB.Open(key) then ns.Print("open your character panel (C), then the Equip This! tab below its side tabs: " .. MB.TITLE .. ".") end
+end

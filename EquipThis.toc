@@ -61,6 +61,7 @@ Engine\UI\Diagnostics.lua
 
 Bridge.lua
 Display.lua
+ModelBreakdown.lua
 Options.lua
 Welcome.lua
 Init.lua

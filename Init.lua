@@ -64,6 +64,7 @@ local HELP = {
   "/eqt retrain - forget how you play in this spec and learn it again from your next fights (asks first)",
   "/eqt welcome - the welcome window again (how Equip This! learns how you play)",
   "/eqt model - your character as Equip This! sees it: damage parts, rotation, threat, PvP, effective health",
+  "/eqt breakdown [section] - Model Breakdown on your character panel (open the panel first); /eqt breakdown probe - how it joined the panel",
   "/eqn - the engine's diagnostics (/eqn measure, /eqn abilities, /eqn weights, /eqn dump...)",
 }
 
@@ -87,6 +88,8 @@ SlashCmdList.EQUIPTHIS = function(msg)
     ns.Welcome.Open()
   elseif cmd == "model" then
     if Diag then Diag.Model() end
+  elseif cmd == "breakdown" then
+    ns.ModelBreakdown.Command(rest)
   elseif cmd == "help" then
     for _, h in ipairs(HELP) do ns.Print(h) end
   else
