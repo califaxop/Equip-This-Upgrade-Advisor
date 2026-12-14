@@ -273,6 +273,37 @@ def rotations(fights, W, source, path):
     sys.argv = ["build_rotations.py", path, W, "--source", source]
     build_rotations.main()
     merge_classic()
+    add_overheal(fights)
+
+
+# healers' overhealing in Forever's raids: the share of all their healing that was overhealing, per
+# spec (shown in game; every item's healing is cut by the same share, so no verdict changes)
+def add_overheal(fights):
+    acc = collections.defaultdict(lambda: [0, 0])
+    for f in fights.values():
+        if not f:
+            continue
+        P = f.get("players") or {}
+        for e in f.get("heal") or []:
+            p = P.get(str(e["id"]))
+            if not p or p.get("role") != "healers":
+                continue
+            sk = spec_key(p)
+            if sk:
+                acc[sk][0] += e.get("total") or 0
+                acc[sk][1] += e.get("overheal") or 0
+    here = os.path.dirname(os.path.abspath(__file__))
+    rot = os.path.join(here, "..", "..", "EquipThisNext", "Data", "Rotations.lua")
+    text = open(rot).read()
+    for sk, (eff, over) in sorted(acc.items()):
+        if eff + over <= 0:
+            continue
+        share = over / (eff + over)
+        head = '  ["%s"] = { players' % sk
+        if head in text and "healing = " in blocks(text).get(sk, ""):
+            text = text.replace(head, '  ["%s"] = { overheal = %.2f, players' % (sk, share), 1)
+            print("overheal %-22s %d%%" % (sk, share * 100 + 0.5))
+    open(rot, "w").write(text)
 
 
 # specs Forever's logs don't have yet keep their Classic Era rotation (marked classic = true, and

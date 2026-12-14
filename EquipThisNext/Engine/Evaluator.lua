@@ -194,6 +194,12 @@ end
 -- damage and healing in WoW: Forever's raids; Classic Era's for specs those logs don't have yet), turned into a measurement-like record and learned the
 -- same way. Anchored on your own auto attack / Auto Shot when there is one; casters' and healers'
 -- rates are scaled so they're casting all of the time.
+-- (5.7.0) the share of your spec's healing that's overhealing in Forever's raids (Warcraft Logs), or nil
+function Ev.Overheal(ctx)
+  local r = ctx.profile and ns.ROTATIONS and ns.ROTATIONS[Ev.RotationKey(ctx.profile)]
+  return r and r.overheal
+end
+
 -- where a logged rotation is from, for the reasons and /eqn model
 function Ev.LogsWhere(rot)
   return rot and rot.classic and "Classic Era raids at 60: Forever's logs don't have your spec yet" or "WoW: Forever's raids"
@@ -635,7 +641,11 @@ function Ev.Assumptions(ctx)
   end
   if next(rot.physical or {}) then add("abilities use a standard weapon speed (one-hand 2.4, two-hand 3.3, dagger 1.7, ranged 2.8)") end
   if next(rot.rates or {}) then add("spell crits do 150%; a higher-level enemy doesn't partly resist spells (Classic)") end
-  if ctx.healer then add("overhealing isn't known: all healing counts") end
+  if ctx.healer then
+    local oh = Ev.Overheal(ctx)
+    add(oh and string.format("overhealing: about %d%% of your spec's healing in Forever's raids is wasted; all of yours counts (it would cut every item the same)", oh * 100 + 0.5)
+      or "overhealing isn't known: all healing counts")
+  end
   return a
 end
 

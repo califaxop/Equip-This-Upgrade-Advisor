@@ -469,7 +469,8 @@ T.Test("5.5.0 M2: Overview and At a glance show the inspector's numbers; N/A, Un
   local all = {}
   for _, r in ipairs(page.srcTable.data) do all[#all + 1] = r[1] end
   local text = table.concat(all, " ")
-  T.Ok(text:find("default while leveling") and not text:find("raid"), "leveling: " .. text)
+  -- (5.7.0: the rotation's source, in brackets, names Forever's raids: not a raid's numbers)
+  T.Ok(text:find("default while leveling") and not text:gsub("%b()", ""):find("raid"), "leveling: " .. text)
   -- Biggest contributors as bars: every part's share, largest first
   page.parts[5].SetOpen(true)
   local d = snap.metrics.dps
@@ -1397,3 +1398,26 @@ end)
 -- (put the plain mock back for the files after this)
 CreateFrame = baseCreateFrame or CreateFrame
 hooksecurefunc = function() end
+
+T.Test("5.7.0: the Overview's build lines: talents and enchants next to other raiders', for you to judge", function()
+  local ns = loadEQT()
+  local MB = ns.ModelBreakdown
+  local b = { players = 18, tank = false, common = 3, have = 1,
+    missing = { { name = "Conviction", rank = 3, maxRank = 3, share = 1 } },
+    lower = { { name = "Benediction", rank = 5, mine = 3, maxRank = 5, share = 0.9 } },
+    enchants = { { slot = 5, slotName = "Chest", name = "All Stats +3", share = 0.44, same = true },
+      { slot = 9, slotName = "Wrist", name = "+9 Strength", share = 0.5, none = true },
+      { slot = 15, slotName = "Back", name = "+5 Agility", share = 0.5, mineText = "+3 Agility" } } }
+  local t = MB.BuildText(b)
+  OUT("    " .. t:gsub("\n", " / "))
+  T.Ok(t:find("From 18 raiders of your spec in WoW: Forever's raids", 1, true), "who it's from")
+  T.Ok(t:find("you have 1 of the 3", 1, true))
+  T.Ok(t:find("Not taken:|r Conviction 3/3", 1, true)); T.Ok(t:find("Fewer ranks:|r Benediction 3/5, most take 5", 1, true))
+  T.Ok(t:find("Chest: All Stats +3", 1, true) and t:find("yours too", 1, true))
+  T.Ok(t:find("you have none", 1, true)); T.Ok(t:find("yours: +3 Agility", 1, true))
+  T.Ok(t:find("For you to judge", 1, true), "changes no number")
+  b.tank = true
+  T.Ok(MB.BuildText(b):find("who tank", 1, true))
+  T.Ok(MB.BuildText({ none = true }):find("nothing to compare", 1, true))
+  T.Ok(not MB.BuildText(nil):gsub("|c%x%x%x%x%x%x%x%x", ""):find("%d"), "no data: no number")
+end)

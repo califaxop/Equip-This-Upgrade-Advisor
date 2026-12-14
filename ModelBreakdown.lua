@@ -650,7 +650,7 @@ function MB.BuildText(b)
   if not b then return DIM .. "No raid builds in this version.|r" end
   if b.none then return DIM .. "No logged raiders of your spec yet: nothing to compare with.|r" end
   local L = {}
-  L[#L + 1] = string.format("From %d raiders of your spec%s in WoW Forever raids (Warcraft Logs).", b.players, b.tank and " who tank" or "")
+  L[#L + 1] = string.format("From %d raiders of your spec%s in WoW: Forever's raids (Warcraft Logs).", b.players, b.tank and " who tank" or "")
   L[#L + 1] = string.format("Talents: you have %d of the %d that at least half of them take.", b.have, b.common)
   for _, t in ipairs(b.missing) do
     L[#L + 1] = string.format("  %sNot taken:|r %s %d/%d %s(%d%% take it)|r", WARN, t.name, t.rank, t.maxRank, DIM, t.share * 100 + 0.5)

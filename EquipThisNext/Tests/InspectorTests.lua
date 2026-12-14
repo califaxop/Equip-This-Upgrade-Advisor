@@ -508,3 +508,52 @@ T.Test("MB M2: Get keeps one snapshot per evaluation context; a rebuilt context,
   T.Eq(c.metrics.dps.value, ns2.Context().base.dps)
   T.Ok(c.learning and c.learning.status, "learning read each time")
 end)
+
+T.Test("5.7.0: your build next to logged raiders': common talents you lack or have fewer ranks of, and enchants", function()
+  local p = MakeClassProfile(ns, "PALADIN", "Retribution")
+  local key = Ev.RotationKey(p)
+  local b = ns.BUILDS[key]
+  T.Ok(b and #b.talents >= 2, "Forever's logs have Retribution paladins")
+  -- your talents: the first common one at its rank, one with ranks to spare a rank short
+  local first, short = b.talents[1], nil
+  for i = 2, #b.talents do if b.talents[i][3] > 1 then short = b.talents[i] break end end
+  T.Ok(short, "a common talent with more than one rank")
+  p.talents.nodes = { { nodeID = first[1], rank = first[3] }, { nodeID = short[1], rank = short[3] - 1 } }
+  -- your enchants: the common one on one slot, none on another, a different one on a third
+  local slots = {}
+  for s in pairs(b.enchants) do slots[#slots + 1] = s end
+  table.sort(slots)
+  T.Ok(#slots >= 3, "enchants on at least three slots")
+  local E = p.equipment.slots
+  for i, s in ipairs({ slots[1], slots[2], slots[3] }) do
+    E[s] = E[s] or { itemID = 1, name = "Test", loaded = true, stats = {} }
+    E[s].empty = nil
+    E[s].enchantID = (i == 1 and b.enchants[s][1]) or (i == 3 and 1 or nil)
+    E[s].enchantText = i == 3 and "Something else" or nil
+  end
+  local ctx = Ev.Context(p, { targetOffset = 3, maxLevel = 60 })
+  local before = ns.Database.Copy(p)
+  local m = MI.Build(ctx)
+  T.Eq(m.key, key); T.Eq(m.players, b.players); T.Eq(m.common, #b.talents); T.Eq(m.tank, false)
+  T.Eq(m.have, 1, "the first one")
+  T.Eq(#m.lower, 1, "a rank short"); T.Eq(m.lower[1].name, short[2]); T.Eq(m.lower[1].mine, short[3] - 1)
+  T.Eq(m.have + #m.lower + #m.missing, m.common, "every common talent counted once")
+  local by = {}
+  for _, e in ipairs(m.enchants) do by[e.slot] = e end
+  T.Ok(by[slots[1]].same, "yours too"); T.Ok(by[slots[2]].none, "you have none")
+  T.Ok(not by[slots[3]].same and not by[slots[3]].none and by[slots[3]].mineText == "Something else", "yours: another")
+  T.Eq(Dump(p), Dump(before), "reading it changes nothing")
+  -- a tank's build is the tanks'
+  local pt = MakeClassProfile(ns, "WARRIOR", "Protection")
+  local ct = Ev.Context(pt, { targetOffset = 3, maxLevel = 60 })
+  if ct.tank and ns.BUILDS["WARRIOR:Protection:tank"] then
+    local mt = MI.Build(ct)
+    T.Eq(mt.tank, true); T.Eq(mt.players, ns.BUILDS["WARRIOR:Protection:tank"].players)
+  end
+  -- a spec with no logged raiders: said, not made up
+  local saved = ns.BUILDS[key]
+  ns.BUILDS[key] = nil
+  T.Eq(MI.Build(ctx).none, true)
+  ns.BUILDS[key] = saved
+  T.Ok(MI.Snapshot(ctx).build, "in the snapshot")
+end)

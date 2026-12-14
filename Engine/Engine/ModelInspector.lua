@@ -50,8 +50,8 @@ function MI.RotationSource(rot)
     end
     return SRC.measured, "from your own measurement (/eqn measure)"
   elseif rot.source == "logs" then
-    return SRC.assumed, string.format("from Warcraft Logs: %s players of %s", tostring(rot.players or "?"),
-      rot.borrowed and (rot.borrowed .. ", your class's closest logged spec") or "your spec")
+    return SRC.assumed, string.format("from Warcraft Logs: %s players of %s (%s)", tostring(rot.players or "?"),
+      rot.borrowed and (rot.borrowed .. ", your class's closest logged spec") or "your spec", ns.Evaluator.LogsWhere(rot))
   elseif rot.source == "none" then
     return SRC.unavailable, "your spells aren't counted until Equip This! learns how you use them"
   end
@@ -158,7 +158,9 @@ local function Inputs(ctx, key, base)
     add("your heals' healing and costs", SRC.game, "Blizzard's spell data")
     add("your healing power and spell crit", SRC.game, "your character sheet")
     add("how often you cast them", rotSrc, rotNote)
-    add("overhealing", SRC.unavailable, "not known: all healing counts")
+    local oh = ns.Evaluator.Overheal(ctx)
+    if oh then add("overhealing", SRC.assumed, string.format("about %d%% wasted for your spec in Forever's raids (Warcraft Logs); all of yours counts, which cuts no item more than another", oh * 100 + 0.5))
+    else add("overhealing", SRC.unavailable, "not known: all healing counts") end
   elseif key == "ehp" then
     add("your health, armor, avoidance and resistances", SRC.game, "your character sheet")
     local a = (s.level or 0) + (ctx.offset or 0)
