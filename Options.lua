@@ -194,6 +194,12 @@ local function PageBuild(_, R)
   Fill()
   R:Selector("Preset", 260, opts, { function() Fill(); return sel end, function(v) sel = v end }, function() R.Refresh() end,
     "Your saved presets (this character's).")
+  R:Edit("Name", 260, { function() return (sel and P.Find(sel)) and sel or "" end, function(v)
+    if not (sel and P.Find(sel)) or v == sel then return end
+    local ok, why = P.Rename(sel, v)
+    if ok then sel = v:gsub("^%s+", ""):gsub("%s+$", "") else ns.Print("couldn't rename the preset: " .. why .. ".") end
+    R.Refresh()
+  end }, "Save a preset first", "Type a new name for this preset and press Enter (up to " .. P.NAME_LEN .. " letters). The sets it's linked to keep it.")
   local about = R:Note("")
   R:Track({ Refresh = function()
     Fill()
@@ -203,9 +209,9 @@ local function PageBuild(_, R)
     about:SetText(P.Describe(p) .. ". " .. (#sets > 0 and ("Linked to: " .. table.concat(sets, ", ") .. ".") or "Not linked to a set yet."))
   end })
   R:Button("Save current build", "Save", 96, function()
-    sel = P.Save(P.FreeName(B.ScoringLabel())).name
+    sel = P.Save(P.FreeName(P.RoleName())).name
     R.Refresh()
-  end, "Saves your build as it is now (spec, build, weighing, tanking) as a new preset.")
+  end, "Saves your build as it is now (spec, build, weighing, tanking) as a new preset, named Tanking, Healing or Damage: rename it in the box above.")
   R:Button("Use this preset now", "Apply", 96, function()
     local p = sel and P.Find(sel)
     if p then P.Use(p); R.Refresh() end

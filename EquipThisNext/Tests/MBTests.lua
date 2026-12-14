@@ -1316,18 +1316,25 @@ T.Test("5.5.0: build presets linked to Equipment Manager sets: the set's menu, a
   T.Ok(P.Describe(P.Find("Tank")):find("Tanking", 1, true), P.Describe(P.Find("Tank")))
   -- a damage preset saved in Settings' way, linked to the DPS set (worn): applied at once
   B.SetTank(false); B.SetBuild("damage")
-  local dps = P.Save(P.FreeName(B.ScoringLabel()))
+  T.Eq(P.RoleName(), "Damage")
+  local dps = P.Save(P.FreeName(P.RoleName()))
+  T.Eq(dps.name, "Damage")
   B.SetBuild("balanced")
   local _, m2 = Open(2)
   T.Ok(m2[dps.name] and m2.Tank, "the presets are listed")
   m2[dps.name].b()
   T.Eq(B.Build(), "damage", "linked to the set you're wearing: used now")
   T.Ok(m2[dps.name].a() and not m2.Tank.a(), "its radio is the one ticked")
+  -- your own name: the set's link follows it; a clash, nothing, or too long is refused
+  T.Ok(P.Rename("Tank", "  Bear tank  ")); T.Eq(P.Store().sets[1], "Bear tank"); T.Eq(P.Find("Tank"), nil)
+  T.Eq(select(2, P.Rename("Bear tank", dps.name)), "there's already a preset called \"Damage\"")
+  T.Ok(not P.Rename("Bear tank", "   ")); T.Ok(not P.Rename("Bear tank", string.rep("x", P.NAME_LEN + 1)))
+  T.Ok(P.Find("Bear tank"), "still there after a refused rename")
   -- the Tank set put on (Equipment Manager's swap): tanking
   sets[1].worn, sets[2].worn = true, false
   MOCK.Fire("EQUIPMENT_SWAP_FINISHED", true, 1); MOCK.Fire("PLAYER_EQUIPMENT_CHANGED"); MOCK.RunTimers()
   T.Eq(B.Build(), "survival"); T.Ok(B.IsTank(), "tanking")
-  T.Ok(said[#said]:find("wearing \"Tank\"", 1, true), said[#said])
+  T.Ok(said[#said]:find("wearing \"Tank\"", 1, true) and said[#said]:find("Bear tank", 1, true), said[#said])
   -- a change made afterwards stays (not put back at every equipment change)
   B.SetBuild("balanced")
   MOCK.Fire("PLAYER_EQUIPMENT_CHANGED"); MOCK.RunTimers()
@@ -1354,6 +1361,12 @@ T.Test("5.5.0: build presets linked to Equipment Manager sets: the set's menu, a
   P.Store().sets[2] = dps.name
   P.Delete(dps.name)
   T.Eq(P.Store().sets[2], nil); T.Eq(P.Find(dps.name), nil)
+  -- Settings, Your Build: the Presets part builds with presets in it, and has a Name box
+  local okW, w = pcall(ns.OpenOptions)
+  T.Ok(okW and w, "the settings window: " .. tostring(w))
+  local labels = {}
+  for _, e in ipairs(okW and w.index or {}) do labels[e.label] = true end
+  T.Ok(labels.Preset and labels.Name and labels["Save current build"] and labels["Delete this preset"], "the Presets part's rows")
   -- kept per character
   local key = ns.CharKey()
   T.Ok(ns.db.presets[key] and ns.db.presets[key].list, "under this character")

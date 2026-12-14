@@ -37,8 +37,33 @@ function P.Snapshot(name)
   return { name = name, spec = B().SpecChoice(), build = c.build or "auto", survival = c.survival, tank = c.tank and true or nil }
 end
 
+P.NAME_LEN = 24   -- (fits the settings' preset selector)
+
+-- a short name for your build as it is now: what you're judged for
+function P.RoleName()
+  if B().IsTank() then return "Tanking" end
+  local Ev = ns.Engine and ns.Engine.Evaluator
+  if Ev and Ev.HEAL_TREES and Ev.HEAL_TREES[B().Tree() or ""] then return "Healing" end
+  return "Damage"
+end
+
+-- give a preset a new name (its sets follow it). Returns true, or nil and why.
+function P.Rename(old, new)
+  new = tostring(new or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  local p = P.Find(old)
+  if not p then return nil, "no such preset" end
+  if new == "" then return nil, "a preset needs a name" end
+  if #new > P.NAME_LEN then return nil, string.format("names can be %d letters at most", P.NAME_LEN) end
+  if new == old then return true end
+  if P.Find(new) then return nil, string.format("there's already a preset called \"%s\"", new) end
+  p.name = new
+  for id, n in pairs(P.Store().sets) do if n == old then P.Store().sets[id] = new end end
+  return true
+end
+
 -- save (or replace) a preset under a name; returns it
 function P.Save(name)
+  name = tostring(name or ""):sub(1, P.NAME_LEN)
   local p = P.Snapshot(name)
   local old, i = P.Find(name)
   local list = P.Store().list
