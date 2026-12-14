@@ -11,12 +11,13 @@
 -- taint Blizzard's panel code, so this never writes to any of them:
 --  * our tab is our own frame (Blizzard's side tab template), placed under the last of Blizzard's
 --    tabs, and placed again after the panel's UpdateTabLayout;
---  * our page is our own frame over the panel's two panes, drawn with the panes' own art, at HIGH
---    strata as the panel's own Reputation list and detail panes are. What's underneath (your model
---    and gear, or another tab) is left as it was and is there again when you leave;
+--  * our page is our own frame over the panel's two panes, drawn with the panes' own art, on the
+--    panes' layer: over your gear and model, under the panel's border, portrait and right-pane arrow
+--    (MB.PageLayer). The panel's few HIGH-strata parts (the level line, Reputation's list...) are
+--    hidden while it shows and put back after. What's underneath is left as it was;
 --  * Blizzard's tabs, ShowSubFrame and the panel closing close our page: post-hooks only
---    (HookScript, hooksecurefunc). The one change to Blizzard's frames: the selected tab's glow (a
---    texture) is hidden while our page shows; Blizzard's next tab update shows it again;
+--    (HookScript, hooksecurefunc). Blizzard's data is never changed: only what's drawn (the selected
+--    tab's glow, the HIGH parts) is hidden while our page shows;
 --  * it never opens the panel itself (ShowUIPanel from an addon would taint the panel manager).
 -- /eqt breakdown probe reports how it joined, and whether Blizzard's panel stayed untainted.
 ---------------------------------------------------------------------------
@@ -309,7 +310,6 @@ end
 local function MakeOverlay(cf)
   local o = CreateFrame("Frame", "EquipThisModelBreakdown", cf)
   o:Hide()
-  o:SetFrameStrata("HIGH")
   o:EnableMouse(true)                                   -- (clicks stay on the page, not the gear under it)
   o:SetPoint("TOPLEFT", cf, "TOPLEFT", 0, -20)          -- the panes' place (LeftPaneHost: TOPLEFT 0,-20)
   o:SetPoint("BOTTOMRIGHT", cf, "BOTTOMRIGHT", 0, 0)
@@ -317,6 +317,8 @@ local function MakeOverlay(cf)
   -- left pane: the section's title and its scrolling contents
   local left = CreateFrame("Frame", nil, o)
   left:SetPoint("TOPLEFT"); left:SetPoint("BOTTOMLEFT"); left:SetWidth(LEFT_W)
+  local lbase = left:CreateTexture(nil, "BACKGROUND", nil, -8)     -- (the art may be smaller than the pane)
+  lbase:SetAllPoints(); lbase:SetColorTexture(0.03, 0.03, 0.03, 1)
   local lbg = left:CreateTexture(nil, "BACKGROUND")
   lbg:SetPoint("TOPLEFT")
   Atlas(lbg, ART.left, true, function(t) t:SetColorTexture(0.06, 0.05, 0.04, 1); t:SetAllPoints() end)
@@ -339,6 +341,8 @@ local function MakeOverlay(cf)
   -- right pane: the sections and a summary
   local right = CreateFrame("Frame", nil, o)
   right:SetPoint("TOPLEFT", left, "TOPRIGHT"); right:SetPoint("BOTTOMRIGHT")
+  local rbase = right:CreateTexture(nil, "BACKGROUND", nil, -8)
+  rbase:SetAllPoints(); rbase:SetColorTexture(0.03, 0.03, 0.03, 1)
   local rbg = right:CreateTexture(nil, "BACKGROUND")
   rbg:SetPoint("TOPLEFT")
   Atlas(rbg, ART.right, true, function(t) t:SetColorTexture(0.08, 0.07, 0.06, 1); t:SetAllPoints() end)
@@ -375,7 +379,7 @@ local function MakeOverlay(cf)
   end
 
   o:SetScript("OnSizeChanged", function() if o:IsShown() then MB.Relayout() end end)
-  o:SetScript("OnHide", function() MB.SetTabChecked(false) end)
+  o:SetScript("OnHide", function() MB.Uncover(); MB.SetTabChecked(false) end)
   return o
 end
 
@@ -453,11 +457,57 @@ function MB.SetTabChecked(on)
   if tab and tab.SetChecked then tab:SetChecked(on and true or false) end
 end
 
--- the selected Blizzard tab's glow, hidden while our page shows (a texture: no Blizzard data changes)
-function MB.HideBlizzardSelection()
+-- The page's layer (test 2). The panel draws its border and portrait above its panes' contents; the
+-- page goes between: over the gear, model and stats, under the border, portrait and the right pane's
+-- arrow, as the panes themselves are. Only if those levels can't be read (or leave no room) does it
+-- go over everything at HIGH strata, the panel's own top layer (test 1's way: it covers the border).
+local function Level(f) return f and f.GetFrameLevel and f:GetFrameLevel() end
+function MB.PageLayer(cf)
+  local floor = (Level(cf) or 1) + 1
+  for _, f in ipairs({ _G.PaperDollItemsFrame, _G.CharacterModelScene, _G.CharacterStatsPaneScrollBox }) do
+    local l = Level(f); if l and l + 2 > floor then floor = l + 2 end
+  end
+  local ceiling
+  for _, key in ipairs({ "NineSlice", "PortraitContainer", "TitleContainer" }) do
+    local l = Level(rawget(cf, key)); if l and (not ceiling or l < ceiling) then ceiling = l end
+  end
+  MB.levels = { floor = floor, ceiling = ceiling }
+  if ceiling and ceiling - 3 >= floor then return "MEDIUM", ceiling - 3 end
+  return "HIGH", (Level(cf) or 1) + 530
+end
+
+-- What draws over the page and is hidden while it shows: the selected Blizzard tab's glow (a
+-- texture), and the panel's own HIGH-strata parts (the level line, Reputation's list and detail
+-- panes...). Each is put back as it was when the page closes; nothing of Blizzard's data changes.
+local covered = {}
+function MB.Cover()
   for _, t in ipairs(BlizzardTabs()) do
     local glow = rawget(t, "SelectedTexture")
     if glow and glow.IsShown and glow:IsShown() then glow:Hide() end
+  end
+  if MB.overlay:GetFrameStrata() == "HIGH" then return end
+  local cf = CharacterFrame
+  local skip = { [MB.overlay] = true, [rawget(cf, "ModeTabs") or false] = true }
+  local function walk(f, depth)
+    for _, c in ipairs({ f:GetChildren() }) do
+      if not skip[c] and c:IsShown() then
+        if c:GetFrameStrata() == "HIGH" then covered[c] = true; c:Hide()
+        elseif depth < 3 then walk(c, depth + 1) end
+      end
+    end
+  end
+  walk(cf, 1)
+end
+
+-- (the panel's side panes: Blizzard shows them only with the right pane open, RefreshRightPane)
+function MB.Uncover()
+  local cf = CharacterFrame
+  local panes = {}
+  for _, p in ipairs(rawget(cf, "SidePanes") or {}) do panes[p] = true end
+  local collapsed = rawget(cf, "rightPaneCollapsed") == true
+  for f in pairs(covered) do
+    covered[f] = nil
+    if not (panes[f] and collapsed) then f:Show() end
   end
 end
 
@@ -469,10 +519,11 @@ function MB.Open(key)
   local cf = CharacterFrame
   if not cf:IsShown() then return false end
   local o = MB.overlay
-  o:SetFrameLevel(cf:GetFrameLevel() + 530)             -- over the panel's own HIGH parts (level 520)
+  local strata, level = MB.PageLayer(cf)
+  o:SetFrameStrata(strata); o:SetFrameLevel(level)
   if not o:IsShown() and PlaySound and SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_TAB then PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB) end
   o:Show()
-  MB.HideBlizzardSelection()
+  MB.Cover()
   MB.SetTabChecked(true)
   MB.Select(key or MB.current)
   return true
@@ -557,7 +608,7 @@ function MB.TryAttach()
   if type(cf.ShowSubFrame) == "function" then hooksecurefunc(cf, "ShowSubFrame", function() MB.Close() end) end
   if type(cf.UpdateTabLayout) == "function" then hooksecurefunc(cf, "UpdateTabLayout", function() MB.PlaceTab() end) end
   if type(cf.SetSelectedModeTabByFrame) == "function" then
-    hooksecurefunc(cf, "SetSelectedModeTabByFrame", function() if MB.IsOpen() and not MB.pressing then MB.HideBlizzardSelection() end end)
+    hooksecurefunc(cf, "SetSelectedModeTabByFrame", function() if MB.IsOpen() and not MB.pressing then MB.Cover() end end)
   end
   cf:HookScript("OnHide", function() MB.Close() end)
   cf:HookScript("OnShow", function() MB.PlaceTab() end)
@@ -606,6 +657,8 @@ function MB.Probe()
     add(format("  page: %s, strata %s, level %s, %dx%d, %s", MB.IsOpen() and "showing" or "hidden", MB.overlay:GetFrameStrata(),
       tostring(MB.overlay:GetFrameLevel()), MB.overlay:GetWidth() or 0, MB.overlay:GetHeight() or 0, MB.current))
   end
+  local lv = MB.levels or {}
+  add(format("  layers: border/portrait %s, gear/model/stats under %s, hidden while open: %d", tostring(lv.ceiling), tostring(lv.floor), (function() local n = 0 for _ in pairs(covered) do n = n + 1 end return n end)()))
   local missing = {}
   for name in pairs(MB.missingArt or {}) do missing[#missing + 1] = name end
   table.sort(missing)

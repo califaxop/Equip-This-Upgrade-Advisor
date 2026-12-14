@@ -59,6 +59,7 @@ function Widget:HookScript(k, fn)
   self.scripts[k] = function(...) if old then old(...) end fn(...) end
   self.hooked = (self.hooked or 0) + 1
 end
+function Widget:GetChildren() return unpack(self.children or {}) end
 function Widget:SetScrollChild(c) self.child = c end
 function Widget:SetVerticalScroll(v) self.scrollY = v end
 function Widget:SetChecked(on) self.checked = on end
@@ -75,6 +76,7 @@ local function NewFrame(kind, name, parent, template)
     if type(k) == "string" and k:find("^%u") then return permissive()[k] end
   end })
   made = made + 1
+  if parent then parent.children = parent.children or {}; parent.children[#parent.children + 1] = f end
   if template then
     local apply = TEMPLATES[template]
     if not apply then error("Couldn't find inherited node \"" .. template .. "\"") end
@@ -102,11 +104,18 @@ local function MakeCharacterFrame()
   cf.shown = false
   cf.w, cf.h, cf.level = 631, 484, 3
   cf.RightPaneHost = NewFrame("Frame", nil, cf)
+  cf.NineSlice = NewFrame("Frame", nil, cf); cf.NineSlice.level = 500            -- (the border, over the panes)
+  cf.PortraitContainer = NewFrame("Frame", nil, cf); cf.PortraitContainer.level = 500
   cf.ModeTabs = NewFrame("Frame", "CharacterFrameModeTabs", cf)
   cf.ModeTabs.Tabs = {}
   local FRAMES = { "PaperDollFrame", "ReputationFrame", "SkillsFrame", "PVPRankFrame", "TokenFrame", "StatisticsFrame" }
   CHARACTERFRAME_SUBFRAMES = { "PaperDollFrame", "ReputationFrame", "TokenFrame", "PVPRankFrame", "SkillsFrame", "StatisticsFrame" }
   for _, n in ipairs(CHARACTERFRAME_SUBFRAMES) do local sf = NewFrame("Frame", n, cf); sf.shown = false end
+  local items = NewFrame("Frame", "PaperDollItemsFrame", PaperDollFrame); items.level = 100
+  local lvl = NewFrame("Frame", "PaperDollLevelInfo", PaperDollFrame); lvl.strata, lvl.level = "HIGH", 520
+  local list = NewFrame("Frame", nil, ReputationFrame); list.strata = "HIGH"; ReputationFrame.ScrollBox = list
+  local detail = NewFrame("Frame", nil, ReputationFrame); detail.strata = "HIGH"; ReputationFrame.ReputationDetailFrame = detail
+  cf.SidePanes = { detail }
   for i = 1, 6 do
     local t = NewFrame("Frame", "CharacterFrameModeTab" .. i, cf.ModeTabs, "LargeSideTabButtonTemplate")
     t.id, t.frameName = i, FRAMES[i]
@@ -236,8 +245,9 @@ T.Test("5.5.0: the tab opens the page over the panel; Blizzard's state isn't wri
   ClickTab(MB.tab)
   local o = MB.overlay
   T.Ok(o:IsShown(), "the page shows")
-  T.Eq(o:GetFrameStrata(), "HIGH")
-  T.Eq(o:GetFrameLevel(), cf:GetFrameLevel() + 530, "over the panel's HIGH parts (520)")
+  T.Eq(o:GetFrameStrata(), "MEDIUM", "the panes' layer")
+  T.Eq(o:GetFrameLevel(), 497, "under the border and portrait (500), over the gear (100)")
+  T.Ok(not PaperDollLevelInfo:IsShown(), "the panel's HIGH level line hidden while open")
   T.Eq(o.parent, cf)
   T.Ok(MB.tab.isChecked, "our tab selected")
   T.Ok(not cf.ModeTabs.Tabs[1].SelectedTexture:IsShown(), "Blizzard's glow hidden while ours shows")
@@ -249,6 +259,23 @@ T.Test("5.5.0: the tab opens the page over the panel; Blizzard's state isn't wri
   -- Blizzard's update while ours shows (a portrait update...): the glow stays hidden
   cf:RefreshDisplay()
   T.Ok(not cf.ModeTabs.Tabs[1].SelectedTexture:IsShown(), "still hidden after Blizzard's refresh")
+  PaperDollLevelInfo:Show(); cf:RefreshDisplay()                    -- (the right pane's arrow: Expand shows it again)
+  T.Ok(not PaperDollLevelInfo:IsShown(), "hidden again")
+  MB.Close()
+  T.Ok(PaperDollLevelInfo:IsShown(), "back when the page closes")
+  -- over Reputation: its HIGH list and detail pane hidden, then back; the detail pane stays hidden if
+  -- the right pane was closed meanwhile (Blizzard shows side panes only with it open)
+  ClickTab(cf.ModeTabs.Tabs[2]); ReputationFrame.ScrollBox:Show(); ReputationFrame.ReputationDetailFrame:Show()
+  ClickTab(MB.tab)
+  T.Ok(not ReputationFrame.ScrollBox:IsShown() and not ReputationFrame.ReputationDetailFrame:IsShown(), "covered")
+  ClickTab(cf.ModeTabs.Tabs[2])
+  T.Ok(ReputationFrame.ScrollBox:IsShown() and ReputationFrame.ReputationDetailFrame:IsShown(), "back")
+  ClickTab(MB.tab); cf.rightPaneCollapsed = true; MB.Close(); cf.rightPaneCollapsed = nil
+  T.Ok(ReputationFrame.ScrollBox:IsShown() and not ReputationFrame.ReputationDetailFrame:IsShown(), "the side pane follows the closed right pane")
+  -- no border to read: over everything (test 1's way)
+  cf.NineSlice, cf.PortraitContainer = nil, nil
+  ClickTab(MB.tab)
+  T.Eq(MB.overlay:GetFrameStrata(), "HIGH"); T.Eq(MB.overlay:GetFrameLevel(), cf:GetFrameLevel() + 530)
 end)
 
 T.Test("5.5.0: leaving: Blizzard's tabs, the same tab, a keybinding, the panel closing", function()
