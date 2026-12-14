@@ -493,6 +493,8 @@ function MI.Converts(before, after)
   local out = {}
   for _, c in ipairs(MI.CONVERTS) do
     local x, y = before[c[1]], after[c[1]]
+    -- (block and block value count only with a shield on)
+    if (c[1] == "block" or c[1] == "blockValue") and not after.hasShield then x, y = nil, nil end
     if type(x) == "number" and type(y) == "number" and math.abs(y - x) > 1e-9 then out[#out + 1] = { what = c[2], before = x, after = y, unit = c[3] } end
   end
   for _, k in ipairs({ "RES_FIRE", "RES_FROST", "RES_NATURE", "RES_SHADOW", "RES_ARCANE", "RES_HOLY" }) do

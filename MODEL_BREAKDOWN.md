@@ -164,7 +164,7 @@ client UI source (Blizzard_UIPanels_Game/Camelot). It records what the later mil
   - **Stat table:** a step to choose (+1, +5, +10, +20, or your own number, 1 to 1000), then one line a stat with the change and % for DPS, HPS, TPS and EHP; the number that decides your verdicts is in white.
     - A line opens on what the stat becomes and each number before and after, with per point.
     - A note: weights are marginal (each stat alone, on top of your gear) and don't add up to a whole item.
-  - **How your stats connect:** 1 point of each main stat as its conversions. Blizzard's for your character, except armor from Agility and block value from Strength (Classic's rules, Inferred).
+  - **How your stats connect:** 1 point of each main stat as its conversions. Read in game for your character, apart from armor from Agility (2) and block value from Strength (1 per 20): fixed numbers in Blizzard's own character sheet code for Forever (`Camelot/PaperDollFrameStats.lua`), which addons can't read, so the engine holds the same constants.
 - **Tests:**
   - `InspectorTests`, on the level 42 Shaman:
     - each value equals `Performance` on Apply's copy and `Evaluator.Weights`; per point = change / step;
@@ -173,3 +173,47 @@ client UI source (Blizzard_UIPanels_Game/Camelot). It records what the later mil
     - nothing in the context, profile or saved data changes.
   - `InspectorTests`, wider: all 27 specs with no errors and no changes; connections (Stamina, Strength, crit rating, unread hit rating); the cache per context and step.
   - `MBTests`: rows match the inspector, cell text, a line's detail with no frames made, the step buttons and your own number (0 and 5000 refused), and nothing shown without a character.
+
+## Milestone 6: What-If
+- **Engine (`Engine/WhatIf.lua`, new; nothing else changed):**
+  - **Scenarios:** a store `{ list, current, nextId }` with Create, Duplicate, Rename, Reset (clear changes), Delete (the last one is cleared instead), Switch, SetChange and AddChange.
+    - Changes are whole points of `Evaluator.WEIGHT_STATS`, within ±1000; up to 8 scenarios; names up to 24 characters.
+    - `Store(saved)` rebuilds a store from saved data and drops unknown stats and bad numbers.
+  - **`Evaluate(ctx, changes, mix)`:** `StatEngine.Apply`'s copy, then `Performance`, the path the weights and verdicts use. It returns:
+    - each number before and after, what the changes turned into (`ModelInspector.Converts`), and the abilities that moved;
+    - health and the share of damage taken before and after;
+    - each change on its own (to show that stats work together);
+    - rating stats whose conversion wasn't read (said, not a silent 0);
+    - stats cut at 0;
+    - the verdict score (`Evaluator.Score`).
+  - **`Recommend(ctx, changes, step)`:** % a point for each stat, on top of the scenario (or your character when it has none).
+  - **`Rank(ctx, rec, mix)`:** best first by the verdicts' weighing, `(1 − mix) × main % + mix × EHP %`; `mix` nil means your build's.
+  - **Cache:** its own, per evaluation context. Scenarios are keyed by their changes; recommendations by changes and step. The weighing isn't part of the key: the score is worked out again from the kept %.
+- **Integrity:** no writes to the profile, the context, your stats, the engine's saved data (fights, learning) or the evaluation cache.
+  - Scenarios are kept in `EquipThisDB.whatif[character]`, apart from everything else.
+  - A weighing tried on the page is session-only and never changes the build's slider.
+- **UI** (five parts, all open):
+  - **Scenarios:** a button for each scenario, a Name box, and New / Copy / Reset / Delete.
+  - **Changes:** a step (+1/+5/+10/+20 or a typed number) and, for each stat, − / a box / +. The boxes update at once; the numbers are worked out 0.25 s after the last change.
+  - **Recommended stats:**
+    - your spec and build, and a Weighing slider starting at your build's (with "Your build's" to go back);
+    - "Best now: A > B ~ C…", where ~ means within 5%;
+    - a table of score / main number / EHP for a step of each stat;
+    - a click adds that stat to the scenario.
+  - **Your character vs What-If:** each number (Yours, What-If, change and %), the verdict score at the weighing, and all scenarios side by side (a click switches).
+  - **Why it changed:** the changes, what they become, ability by ability, effective health (health and share taken), each change on its own vs together, and the score.
+- **Also:**
+  - Block and block value are no longer listed as conversions without a shield.
+  - The Stat Weights note now says armor from Agility and block value from Strength are Blizzard's own character-sheet constants. They're `local` in `Camelot/PaperDollFrameStats.lua`, so addons can't read them.
+- **Tests:**
+  - `WhatIfTests`:
+    - scenario operations and saved-data checks;
+    - Evaluate = `Performance` on Apply's copy, and the score = `Evaluator.Score`; each change alone; the abilities add up; cut at 0; unknown ratings;
+    - nothing changed (context, profile, saved data, evaluation cache);
+    - Recommend = the stat weights' %, ranked at 0, 0.25 and 1, and on top of a scenario;
+    - all 27 specs; the cache.
+  - `MBTests`:
+    - the page: debounce (one recalculation for three clicks), typed numbers, the step;
+    - recommended rows match `Rank`; the slider re-ranks without changing the build; a click adds the stat;
+    - scenario buttons; saved across a reload;
+    - nothing of yours changed; nothing shown without a character.

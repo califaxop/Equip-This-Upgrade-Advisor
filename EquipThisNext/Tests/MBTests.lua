@@ -334,8 +334,8 @@ T.Test("5.5.0: seven sections; each page is made once and kept", function()
   end
   T.Eq(MB.current, "method", "reopens on the section you left")
   -- every section's parts start with the first open (Methodology: the sources and its first part;
-  -- DPS: the total and the abilities; Healing and Survivability: all three; Stat Weights: both)
-  local OPEN = { method = 2, dps = 2, healing = 3, survival = 3, weights = 2 }
+  -- DPS: the total and the abilities; Healing and Survivability: all three; Stat Weights: both; What-If: all five)
+  local OPEN = { method = 2, dps = 2, healing = 3, survival = 3, weights = 2, whatif = 5 }
   for _, s in ipairs(MB.SECTIONS) do
     local p = MB.pages[s.key]
     T.Ok(#p.parts >= 2, s.key .. " has parts")
@@ -792,6 +792,120 @@ T.Test("5.5.0 M5: Stat Weights: the inspector's weights, a step to choose, a lin
   T.Eq(#page.table.data, 0, "no lines without a character"); T.Ok(page.status.visible ~= false)
   E.profile = saved; MB.Refresh()
   T.Ok(#page.table.data > 0, "back")
+  T.Eq(E.errors.count, 0, "no engine errors")
+end)
+
+T.Test("5.5.0 M6: What-If: scenarios, changes, the comparison, why, and recommended stats by your build's weighing", function()
+  local ns = loadEQT()
+  local MB, E = ns.ModelBreakdown, ns.Engine
+  local WI, Ev = E.WhatIf, E.Evaluator
+  local function Dump(v, seen)
+    seen = seen or {}
+    if type(v) == "number" then return string.format("%.17g", v) end
+    if type(v) ~= "table" then return type(v) == "function" and "fn" or tostring(v) end
+    if seen[v] then return "<loop>" end
+    seen[v] = true
+    local keys = {}
+    for k in pairs(v) do keys[#keys + 1] = k end
+    table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+    local out = {}
+    for _, k in ipairs(keys) do out[#out + 1] = tostring(k) .. "=" .. Dump(v[k], seen) end
+    seen[v] = nil
+    return "{" .. table.concat(out, ",") .. "}"
+  end
+  local ctx = E.Context()
+  local before = { Dump(ctx.state), Dump(ctx.base), Dump(E.profile), Dump(EquipThisEngineDB) }
+  OpenPanel(); ClickTab(MB.tab)
+  MB.Select("whatif")
+  local dbBefore = {}
+  -- (welcome: marked on a login timer, which the test's timers run)
+  for k, v in pairs(EquipThisDB) do if k ~= "whatif" and k ~= "welcome" then dbBefore[k] = Dump(v) end end
+  local page = MB.pages.whatif
+  local st = MB.WhatIfStore()
+  T.Ok(st and #st.list == 1, "one scenario to start")
+  T.Eq(EquipThisDB.whatif[ns.CharKey()], st, "kept for this character")
+  T.Ok(plain(page.vsHead.fs:GetText()):find("no changes yet"), "empty: your character as it is")
+  T.Ok(plain(page.why.fs:GetText()):find("No changes yet"))
+  -- + on Strength: the box at once, the numbers after a moment (one recalculation for a run of clicks)
+  local sta, str
+  for i, r in ipairs(page.editRows) do if r.key == "STR" then str = r elseif r.key == "STA" then sta = r end end
+  local n0 = WI.builds
+  str.plus:Click(); str.plus:Click(); str.plus:Click()
+  T.Eq(WI.Current(st).changes.STR, 30, "three steps of 10"); T.Eq(str.box:GetText(), "+30", "the box at once")
+  T.Eq(WI.builds, n0, "not worked out yet")
+  MOCK.RunTimers()
+  T.Eq(WI.builds, n0 + 2, "worked out once (the scenario and its recommendation)")
+  local res = WI.Get(ctx, WI.Current(st).changes)
+  local rows = page.vs.data
+  T.Eq(rows[1][3], MB.Num(res.metrics.dps.after, 1), "What-If DPS: the engine's")
+  T.Ok(plain(page.vsHead.fs:GetText()):find("+30 Strength", 1, true))
+  local why = plain(page.why.fs:GetText())
+  T.Ok(why:find("Changes: +30 Strength", 1, true) and why:find("attack power") and why:find("Damage per second"), why)
+  for line in why:gmatch("[^\n]+") do OUT("      " .. line) end
+  -- a number typed
+  sta.box:SetText("25"); sta.box:GetScript("OnEditFocusLost")(sta.box); MOCK.RunTimers()
+  T.Eq(WI.Current(st).changes.STA, 25)
+  sta.box:SetText("abc"); sta.box:GetScript("OnEditFocusLost")(sta.box)
+  T.Eq(WI.Current(st).changes.STA, 25, "not a number: unchanged"); T.Eq(sta.box:GetText(), "+25")
+  why = plain(page.why.fs:GetText())
+  T.Ok(why:find("Each on its own") and why:find("Effective health"), why)
+  -- the step
+  page.steps.buttons[1]:Click(); T.Eq(MB.whatIfStep, 1)
+  str.minus:Click(); T.Eq(WI.Current(st).changes.STR, 29)
+  page.steps.buttons[3]:Click()
+  -- recommended stats: ranked by your build's weighing; the slider tries another without changing it
+  MOCK.RunTimers()
+  local rec = WI.GetRecommend(ctx, WI.Current(st).changes, 10)
+  local ranked = WI.Rank(ctx, rec, ctx.mix)
+  T.Eq(#page.recTable.data, #ranked)
+  for i, r in ipairs(ranked) do T.Eq(page.recTable.data[i].key, r.key, "row " .. i) end
+  T.Ok(plain(page.recHead.fs:GetText()):find("verdict score", 1, true) and plain(page.weighLabel:GetText()):find("Weighing: ", 1, true))
+  T.Ok(plain(page.recLine.fs:GetText()):find("Best now:", 1, true), plain(page.recLine.fs:GetText()))
+  OUT("    " .. plain(page.recHead.fs:GetText())); OUT("    " .. plain(page.recLine.fs:GetText()))
+  for i = 1, 5 do local d = page.recTable.data[i]; OUT(string.format("      %s | %s | %s | %s", plain(d[1]), plain(d[2]), plain(d[3]), plain(d[4]))) end
+  T.Ok(page.slider, "the weighing slider")
+  local mixBefore = ctx.mix
+  MB.whatIfMix = 1; page.RefreshRecommend()
+  local tank = WI.Rank(ctx, rec, 1)
+  T.Eq(page.recTable.data[1].key, tank[1].key, "all survivability: re-ranked")
+  T.Ok(plain(page.recHead.fs:GetText()):find("tried here", 1, true)); T.Ok(plain(page.weighLabel:GetText()):find("0% damage, 100% survivability", 1, true))
+  T.Eq(ctx.mix, mixBefore, "your build's weighing unchanged"); T.Eq(ns.Bridge.Mix(), mixBefore)
+  page.mine:Click(); T.Eq(MB.whatIfMix, nil, "back to your build's")
+  -- a recommended stat clicked: added to the scenario
+  local top = page.recTable.data[1].key
+  local had = WI.Current(st).changes[top] or 0
+  page.recTable.rows[1]:Click()
+  T.Eq(WI.Current(st).changes[top], had + 10, "the recommended stat added")
+  MOCK.RunTimers()
+  -- scenarios: copy, rename, new, switch, reset, delete
+  local name = page.nameBox
+  name:SetText("Strength test"); name:GetScript("OnEditFocusLost")(name)
+  T.Eq(WI.Current(st).name, "Strength test")
+  page.scActions[2]:Click()
+  T.Eq(#st.list, 2); T.Eq(WI.Current(st).name, "Strength test copy"); T.Eq(WI.Current(st).changes.STR, 29)
+  page.scActions[1]:Click()
+  T.Eq(#st.list, 3); T.Eq(next(WI.Current(st).changes), nil, "new: empty")
+  T.Eq(#page.all.data, 3, "all scenarios compared")
+  page.all.rows[1]:Click()
+  T.Eq(WI.Current(st).id, st.list[1].id, "switched by clicking it")
+  page.scButtons[2]:Click(); T.Eq(WI.Current(st).id, st.list[2].id, "or its button")
+  page.scActions[3]:Click(); T.Eq(next(WI.Current(st).changes), nil, "reset")
+  page.scActions[4]:Click(); T.Eq(#st.list, 2, "deleted")
+  -- nothing of yours changed: stats, numbers, profile, engine data, Equip This!'s other saved data
+  T.Eq(Dump(ctx.state), before[1], "your stats"); T.Eq(Dump(ctx.base), before[2], "your numbers")
+  T.Eq(Dump(E.profile), before[3], "your character as read"); T.Eq(Dump(EquipThisEngineDB), before[4], "the engine's saved data (fights, learning)")
+  for k, v in pairs(dbBefore) do T.Eq(Dump(EquipThisDB[k]), v, "saved " .. k) end
+  -- saved: a reload reads the same scenarios
+  MB.wiStore = nil
+  local again = MB.WhatIfStore()
+  T.Eq(#again.list, 2); T.Eq(again.list[1].name, "Strength test")
+  -- no character read: nothing made up
+  local saved = E.profile
+  E.profile, E.evalContext = nil, nil
+  MB.Refresh()
+  T.Eq(#page.vs.data, 0); T.Eq(#page.recTable.data, 0); T.Ok(page.status.visible ~= false)
+  E.profile = saved; MB.Refresh()
+  T.Ok(#page.vs.data > 0, "back")
   T.Eq(E.errors.count, 0, "no engine errors")
 end)
 
