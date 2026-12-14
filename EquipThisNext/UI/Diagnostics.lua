@@ -281,8 +281,9 @@ function Diag.Model()
   local rot = ctx.rotation or {}
   f("rotation: %s", rot.source == "measured" and (rot.auto and "learned from your fights" or "learned from your fights (/eqn measure)")
     or rot.source == "none" and "your spells aren't counted until /eqn measure learns how you use them"
-    or rot.source == "logs" and string.format("from Warcraft Logs (%s players of %s, Classic Era raids): /eqn measure learns yours",
-      tostring(rot.players), rot.borrowed and (rot.borrowed .. ", your class's closest logged spec") or "your spec")
+    or rot.source == "logs" and string.format("from Warcraft Logs (%s players of %s, %s): /eqn measure learns yours",
+      tostring(rot.players), rot.borrowed and (rot.borrowed .. ", your class's closest logged spec") or "your spec",
+      ns.Evaluator.LogsWhere(rot))
     or "assumed (/eqn measure learns yours)")
   if rot.source == "measured" and (ctx.melee or ctx.ranged) and next(rot.rates or {}) then
     P("  (spells' casts a minute read high by the target's armor, which the model leaves out; that keeps their share of your damage, which is what the verdicts use, as in your fights)")

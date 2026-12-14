@@ -75,10 +75,14 @@ T.Test("M4c: PvP: no glancing blows, 5% dodge, armor like yours, burst opens wit
   local sus = 0
   for _, part in ipairs(p2.dpsInfo.parts) do sus = sus + part.dps * ((part.school == "Physical") and 0.76 or 1) end
   T.Near(pv.sustained, sus, 1e-9)
-  -- burst: Stormstrike used at once (6 s window, 8 s cooldown: once)
-  local ss
-  for _, part in ipairs(p2.dpsInfo.parts) do if part.name == "Stormstrike" then ss = part end end
-  T.Ok(pv.burst > 0 and pv.burst < pv.sustained * 6 + ss.perCast, "burst")
+  -- burst: Stormstrike used at once (6 s window, 8 s cooldown: once), and so is every other
+  -- ability with a cooldown (5.7.0: the logged rotation has Earth Shock too)
+  local opens = 0
+  for _, part in ipairs(p2.dpsInfo.parts) do
+    if part.cooldown and part.cooldown > 0 and part.perCast then opens = opens + (1 + math.floor(6 / part.cooldown)) * part.perCast end
+  end
+  T.Ok(opens > 0, "Stormstrike at least")
+  T.Ok(pv.burst > 0 and pv.burst < pv.sustained * 6 + opens, "burst")
   -- a use effect counts in full in a burst, its average in sustained
   local ring = p.equipment.slots[11]
   ring.modeled = { { kind = "useStat", stats = { AP = 200 }, duration = 20, cooldown = 120 } }

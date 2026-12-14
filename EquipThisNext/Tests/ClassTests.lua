@@ -30,7 +30,8 @@ for class, trees in pairs(FOREVER_SPECS) do
         if class == "WARRIOR" or class == "ROGUE" then T.Eq(wv("SP", "dps"), 0, "spell damage: nothing") end
       elseif kind == "ranged" then
         T.Ok(wv("AGI", "dps") > wv("STR", "dps"), "agility over strength")
-        T.Ok(wv("SP", "dps") < wv("AGI", "dps") / 10, "spell damage: next to nothing (Serpent Sting's share)")
+        OUT(string.format("    %s %s: SP %.3f AGI %.3f AP %.3f", class, tree, wv("SP", "dps"), wv("AGI", "dps"), wv("AP", "dps")))
+        T.Ok(wv("SP", "dps") < wv("AGI", "dps") / 4, "spell damage: well below agility (5.7.0: Serpent Sting is 13-22% of a Forever hunter's damage, counted at most as often as the logs cast it)")
       elseif kind == "caster" then
         T.Ok(wv("SP", "dps") > 0, "spell damage counts")
         T.Eq(wv("AP", "dps"), 0, "attack power: nothing")

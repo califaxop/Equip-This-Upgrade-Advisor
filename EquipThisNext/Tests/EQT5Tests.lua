@@ -62,7 +62,7 @@ T.Test("5.0: Equip This! loads with the engine inside; the tooltip line comes fr
   -- the order: what it's tried with, the numbers apart, the verdict for your build (labelled)
   T.Ok(tt.lines[1] and tt.lines[1]:find("Equip This!:") and tt.lines[1]:find("vs") and tt.lines[1]:find("Band of Sets"), "1: " .. tostring(tt.lines[1]))
   T.Ok(tt.lines[2] and tt.lines[2]:find("DPS") and not tt.lines[2]:find("EHP"), "2: the numbers (EHP +0.2 %: under 1 %, left out): " .. tostring(tt.lines[2]))
-  T.Ok(tt.lines[3] and (tt.lines[3]:find("Upgrade") or tt.lines[3]:find("Downgrade")) and tt.lines[3]:find("for your build %(75%% damage / 25%% survival%)"), "3: " .. tostring(tt.lines[3]))
+  T.Ok(tt.lines[3] and (tt.lines[3]:find("Upgrade") or tt.lines[3]:find("Downgrade") or tt.lines[3]:find("About the same")) and tt.lines[3]:find("for your build %(75%% damage / 25%% survival%)"), "3: " .. tostring(tt.lines[3]))
   IsShiftKeyDown = function() return true end
   local tt2 = MOCK.MakeTooltip("|cff0070dd|Hitem:1008::::::::42|h[Ring of Procs]|h|r"); function tt2:Show() end
   GameTooltip = tt2
@@ -447,22 +447,34 @@ T.Test("5.3.6: the Changelogs tab: its window lists each addon's latest 2 versio
   w.Fill()
 end)
 
-T.Test("5.4.0: Raid at 60: not picked = resistances as a whole; a raid = its schools and its bosses' swing", function()
+T.Test("5.7.0: Raid at 60: Forever's raids from its logs; not picked = the first one's swing, resistances as a whole", function()
   local ns = loadEQT(nil)
-  local B = ns.Bridge
+  local B, RD = ns.Bridge, ns.RAID_DATA
   MOCK.level = 60
+  T.Eq(RD.order[1], "bd", "The Barrow Deeps first")
+  for _, k in ipairs(RD.order) do
+    local r = RD[k]
+    T.Ok(B.RAIDS[k], k .. " offered")
+    T.Ok(r.tank > 0 and r.tank < 1 and r.other > 0 and r.other < 1, k .. ": magic shares")
+    T.Ok(r.other > r.tank, k .. ": tanks take more of their damage from melee")
+    T.Ok(r.swing and r.swing > 1000 and r.swing < 10000, k .. ": a boss's swing: " .. tostring(r.swing))
+    local sum = 0
+    for _, v in pairs(r.otherSchools) do sum = sum + v end
+    T.Ok(math.abs(sum - 1) < 0.03, k .. ": the schools add up: " .. sum)
+  end
   T.Eq(B.RaidChosen(), nil, "a new character: none picked")
-  T.Eq(B.Raid(), "naxx", "Naxxramas' numbers meanwhile")
+  T.Eq(B.Raid(), "bd", "The Barrow Deeps' numbers meanwhile")
   T.Eq(B.MagicSchools(), nil, "resistances counted as a whole")
-  T.Eq(B.BossSwing(), 6640)
-  B.SetRaid("mc")
-  T.Eq(B.MagicSchools().RES_FIRE, 0.64); T.Eq(B.BossSwing(), 2656)
+  T.Eq(B.BossSwing(), RD.bd.swing)
+  B.SetRaid("hyjal")
+  T.Eq(B.RaidChosen(), "hyjal")
+  T.Eq(B.MagicSchools().RES_NATURE, RD.hyjal.otherSchools.RES_NATURE); T.Eq(B.BossSwing(), RD.hyjal.swing)
   B.Sync()
   local db = ns.Engine and ns.Engine.db
-  T.Ok(db, "the engine's settings"); T.Eq(db.bossSwing, 2656); T.Eq(db.magicSchools.RES_FIRE, 0.64)
-  B.SetRaid("naxx")
-  T.Eq(B.RaidChosen(), "naxx", "Naxxramas picked is kept as picked")
-  T.Ok(B.MagicSchools().RES_NATURE > 0.4)
+  T.Ok(db, "the engine's settings"); T.Eq(db.bossSwing, RD.hyjal.swing); T.Eq(db.magicSchools.RES_NATURE, RD.hyjal.otherSchools.RES_NATURE)
+  -- a Classic raid picked before 5.7.0: not picked any more
+  ns.db.raids[ns.CharKey()] = "naxx"
+  T.Eq(B.RaidChosen(), nil, "Naxxramas: gone"); T.Eq(B.Raid(), "bd")
   B.SetRaid("none")
   T.Eq(B.RaidChosen(), nil); T.Eq(B.MagicSchools(), nil)
   MOCK.level = 42

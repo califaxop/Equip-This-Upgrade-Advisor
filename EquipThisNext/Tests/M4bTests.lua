@@ -75,7 +75,17 @@ T.Test("M4b: damage per cast: (amount + coef x spell damage) x hit x crit (x1.5)
   T.Near(S.PerCast(fs, s2, ctx) - S.PerCast(fs, s, ctx), 100 * (0.214 * (1 - miss / 100) * (1 + crit * 0.5) + 0.4 * (1 - miss / 100)), 1e-6)
 end)
 
-T.Test("M4b: an Enhancement shaman's spells aren't guessed: counted once /eqn measure has learned them", function()
+-- (5.7.0: Forever's logs have Enhancement and Elemental shamans: these two tests are about a spec
+-- the logs don't have, so they hide its entry)
+local function withoutLogs(key, fn)
+  local saved = ns.ROTATIONS[key]
+  ns.ROTATIONS[key] = nil
+  local ok, err = pcall(fn)
+  ns.ROTATIONS[key] = saved
+  if not ok then error(err, 0) end
+end
+
+T.Test("M4b: an Enhancement shaman's spells aren't guessed: counted once /eqn measure has learned them", function() withoutLogs("SHAMAN:Enhancement", function()
   local ctx = Ev.Context(fixture(), { targetOffset = 0 })
   T.Eq(ctx.rotation.source, "none")
   T.Eq(Ev.Weights(ctx).SP.dps or 0, 0, "spell damage: no value yet")
@@ -84,6 +94,20 @@ T.Test("M4b: an Enhancement shaman's spells aren't guessed: counted once /eqn me
   local said
   for _, r in ipairs(res.reasons) do if r:find("/eqn measure") then said = true end end
   T.Ok(said, "the reason says how to count them")
+end) end)
+
+T.Test("5.7.0: an Enhancement shaman's default rotation from Forever's logs: spells counted at most as often as cast", function()
+  local ctx = Ev.Context(fixture(), { targetOffset = 0 })
+  T.Eq(ctx.rotation.source, "logs")
+  local logs = ns.ROTATIONS["SHAMAN:Enhancement"]
+  local cpm = {}
+  for _, a in ipairs(logs.damage) do cpm[a.name] = a.cpm end
+  for name, r in pairs(ctx.rotation.rates) do
+    if cpm[name] then
+      T.Ok(r * 60 * ctx.rotation.uptime <= cpm[name] + 1e-6, string.format("%s: %.1f/min, logs %.1f", name, r * 60 * ctx.rotation.uptime, cpm[name]))
+    end
+  end
+  T.Ok(Ev.Weights(ctx).SP.dps > 0, "spell damage counts")
 end)
 
 T.Test("M4b: the rotation learned from the real 30-fight measurement", function()
@@ -114,7 +138,10 @@ end)
 T.Test("M4b: casters get a stated default rotation; healers get HPS", function()
   local p = fixture()
   p.talents.primaryTree = "Elemental"
+  local saved = ns.ROTATIONS["SHAMAN:Elemental"]
+  ns.ROTATIONS["SHAMAN:Elemental"] = nil
   local ctx = Ev.Context(p, { targetOffset = 0 })
+  ns.ROTATIONS["SHAMAN:Elemental"] = saved
   T.Eq(ctx.melee, false); T.Eq(ctx.rotation.source, "assumed")
   local r = ctx.rotation.rates
   T.Ok((r["Lightning Bolt"] or 0) > 0, "Lightning Bolt fills")

@@ -192,9 +192,14 @@ function Ev.LogsFor(ctx)
 end
 
 -- A default rotation from Warcraft Logs (Data/Rotations.lua: each ability's share of a spec's
--- damage and healing in Classic Era raids), turned into a measurement-like record and learned the
+-- damage and healing in WoW: Forever's raids; Classic Era's for specs those logs don't have yet), turned into a measurement-like record and learned the
 -- same way. Anchored on your own auto attack / Auto Shot when there is one; casters' and healers'
 -- rates are scaled so they're casting all of the time.
+-- where a logged rotation is from, for the reasons and /eqn model
+function Ev.LogsWhere(rot)
+  return rot and rot.classic and "Classic Era raids at 60: Forever's logs don't have your spec yet" or "WoW: Forever's raids"
+end
+
 function Ev.RotationFromLogs(ctx, logs)
   local anchor = ctx.ranged and "auto shot" or (ctx.melee and "auto attack" or nil)
   local parts = {}
@@ -204,10 +209,16 @@ function Ev.RotationFromLogs(ctx, logs)
   local dur, unit = 100, 1000
   if anchor and shareA > 0 and parts[anchor] then unit = parts[anchor].dps * dur / shareA end
   local rec = { duration = dur, parts = {}, other = {}, healing = {}, schools = {}, fromLogs = true }
+  -- (5.7.0) the casts per minute the logs saw: with an anchor, a spell is never counted as cast
+  -- more often than that (Forever's Serpent Sting and an Enhancement shaman's Lightning Bolt hit
+  -- 2 to 6 times harder than Blizzard's spell data says: their share / the spell data's damage
+  -- made far too many casts, and spell damage worth that much more)
+  if anchor and shareA > 0 then rec.cpm = {} end
   for _, a in ipairs(logs.damage or {}) do
     if a.name == anchor then rec.parts[#rec.parts + 1] = { name = anchor, measured = a.share * unit }
     else rec.other[#rec.other + 1] = { name = a.name, amount = a.share * unit } end
     rec.schools[a.name] = a.school
+    if rec.cpm and a.cpm then rec.cpm[a.name] = a.cpm end
   end
   for _, a in ipairs(logs.healing or {}) do rec.healing[a.name] = a.share * 1000 end
   local out = Ev.LearnRotation(ctx, rec)
@@ -223,7 +234,7 @@ function Ev.RotationFromLogs(ctx, logs)
       for _, ph in pairs(out.physical or {}) do ph.k = ph.k / busy end
     end
   end
-  out.source, out.players, out.fights = "logs", logs.players, logs.fights
+  out.source, out.players, out.fights, out.classic = "logs", logs.players, logs.fights, logs.classic
   return out
 end
 
@@ -300,6 +311,13 @@ function Ev.LearnRotation(ctx, rec)
     if amt and amt > 0 then
       local per = S.PerCast(sp, ctx.state, ctx)
       if per > 0 then out.rates[name] = amt / per / active end
+      -- (seals: their damage comes from your hits, not from casting them)
+      local cpm = rec.cpm and rec.cpm[name]
+      if cpm and out.rates[name] and not name:find("^Seal of") and out.rates[name] > cpm / 60 / up then
+        out.rates[name] = cpm / 60 / up
+        out.capped = out.capped or {}
+        out.capped[name] = true
+      end
     end
   end
   -- physical abilities the model has no per-cast numbers for (Mortal Strike, Sinister Strike,
@@ -970,7 +988,7 @@ function Ev.Compare(ctx, candidate)
   local rot = ctx.rotation or {}
   if rot.source == "none" then reasons[#reasons + 1] = "your spells aren't counted until /eqn measure learns how you use them"
   elseif rot.source == "assumed" and next(rot.rates or {}) then reasons[#reasons + 1] = "rotation assumed (/eqn measure learns yours)"
-  elseif rot.source == "logs" then reasons[#reasons + 1] = "rotation from Warcraft Logs (Classic Era raids at 60): /eqn measure learns yours" end
+  elseif rot.source == "logs" then reasons[#reasons + 1] = "rotation from Warcraft Logs (" .. Ev.LogsWhere(rot) .. "): /eqn measure learns yours" end
   if ctx.melee or next(rot.rates or {}) then
     -- (rage and energy only for the classes that use them: 5.3.0, a shaman was told about them)
     local class = ctx.profile.identity and ctx.profile.identity.class

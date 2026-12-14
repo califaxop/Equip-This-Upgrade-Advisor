@@ -156,6 +156,9 @@ T.Test("M4 in game (mock): Stormstrike and Windfury scanned; /eqn measure agains
   MOCK.Reset()
   MOCK.windfury = true
   local ns4 = LoadAddon()
+  -- (5.7.0: a fight split like the melee-only model: Forever's logged Enhancement rotation, with
+  -- its spells, left out here)
+  ns4.ROTATIONS["SHAMAN:Enhancement"] = nil
   for id in pairs(MOCK.ITEMS) do MOCK.cached[id] = true end
   MOCK.Fire("ADDON_LOADED", "EquipThisNext"); MOCK.Fire("PLAYER_LOGIN"); MOCK.Fire("PLAYER_ENTERING_WORLD"); MOCK.RunTimers()
   local A = ns4.profile.abilities

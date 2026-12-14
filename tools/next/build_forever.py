@@ -14,7 +14,7 @@ Only averages are written: no player, guild or report names.
 
   python tools/next/build_forever.py <fights.json> <csv folder>
 """
-import collections, csv, json, os, statistics, sys
+import collections, csv, json, os, re, statistics, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
@@ -58,6 +58,9 @@ def raid_of(f):
 # ---------------------------------------------------------------------------------------------
 # 1. Raid damage mixes and boss swings
 # ---------------------------------------------------------------------------------------------
+LANDED = (1, 2, 4, 5, 15)  # hit, crit, block, crit block, crushing (Warcraft Logs hitType)
+
+
 def raids(fights):
     per = {r: {"tank": [], "other": [], "swing": [], "kills": 0, "bosses": set()} for r in RAID_ORDER}
     for key, f in fights.items():
@@ -69,7 +72,21 @@ def raids(fights):
         R["bosses"].add(f["boss"])
         tanks = set(f.get("tanks") or [])
         acc = {"tank": collections.Counter(), "other": collections.Counter()}
-        swings = []
+        # melee events on the tanks (Warcraft Logs' tables carry no hit counts on Forever):
+        # unmitigatedAmount is the swing before armor and before any crit or crushing multiplier
+        bysrc = collections.defaultdict(list)
+        allsw = landed = 0
+        for src, tgt, ht, raw_amt in f.get("tk") or []:
+            if tgt not in tanks:
+                continue
+            allsw += 1
+            if ht in LANDED:
+                landed += 1
+                if raw_amt > 0:
+                    bysrc[src].append(raw_amt)
+        # a tank's dodged, parried and missed swings never show as damage: counted back in at
+        # the size of the ones that landed (the gear that avoids them is what EHP weighs)
+        back = allsw / landed if landed >= 10 else 1
         for e in f.get("taken") or []:
             if e.get("type") in ("Pet", "NPC"):
                 continue
@@ -78,20 +95,16 @@ def raids(fights):
                 if a["name"] in SELF:
                     continue
                 raw = (a.get("total") or 0) + (a.get("reduced") or 0) + (a.get("blocked") or 0) + (a.get("absorbed") or 0)
-                s = school(a.get("type"))
-                hits, uses = a.get("hits") or 0, a.get("uses") or 0
-                # a tank's dodged, parried and missed swings never show as damage: counted back in at
-                # the size of the ones that landed (the gear that avoids them is what EHP weighs)
-                if role == "tank" and s == "PHYS" and hits > 0 and uses > hits:
-                    raw = raw * uses / hits
-                acc[role][s] += raw
-                if role == "tank" and a["name"] == "Melee" and hits >= 10:
-                    swings.append(((a.get("total") or 0) + (a.get("reduced") or 0) + (a.get("blocked") or 0) + (a.get("absorbed") or 0)) / hits)
+                if role == "tank" and a["name"] == "Melee":
+                    raw *= back
+                acc[role][school(a.get("type"))] += raw
+        # the hardest-hitting enemy that swung at the tanks at least 10 times
+        meds = [statistics.median(v) for v in bysrc.values() if len(v) >= 10]
+        if meds:
+            R["swing"].append(max(meds))
         for role in ("tank", "other"):
             if sum(acc[role].values()) > 0:
                 R[role].append((f["boss"], acc[role]))
-        if swings:
-            R["swing"].append(max(swings))
     out = {}
     for r in RAID_ORDER:
         R = per[r]
@@ -259,6 +272,31 @@ def rotations(fights, W, source, path):
     import build_rotations
     sys.argv = ["build_rotations.py", path, W, "--source", source]
     build_rotations.main()
+    merge_classic()
+
+
+# specs Forever's logs don't have yet keep their Classic Era rotation (marked classic = true, and
+# said so in game), from the last Classic build kept in tools/next/data/rotations_classic.lua
+def blocks(text):
+    return {m.group(1): m.group(0) for m in re.finditer(r'(?ms)^  \["([^"]+)"\] = \{.*?^  \},\n', text)}
+
+
+def merge_classic():
+    here = os.path.dirname(os.path.abspath(__file__))
+    rot = os.path.join(here, "..", "..", "EquipThisNext", "Data", "Rotations.lua")
+    new = open(rot).read()
+    have = blocks(new)
+    old = blocks(open(os.path.join(here, "data", "rotations_classic.lua")).read())
+    add = []
+    for k, b in sorted(old.items()):
+        if k not in have:
+            add.append(b.replace("] = { players", "] = { classic = true, players", 1))
+            print("kept Classic's rotation:", k)
+    if add:
+        i = new.rindex("}\n")
+        new = new[:i] + "".join(add) + new[i:]
+        new = new.replace("-- Used until /eqn measure", "-- Specs the logs don't have yet keep Classic Era's (classic = true).\n-- Used until /eqn measure", 1)
+        open(rot, "w").write(new)
 
 
 def main():
