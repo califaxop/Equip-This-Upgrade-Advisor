@@ -161,8 +161,8 @@ end
 -- Raid at 60 (5.7.0): WoW: Forever's own raids (The Barrow Deeps, Hyjal Summit, Onyxia's Lair), measured
 -- on Warcraft Logs' Forever site (RaidData.lua, tools/next/build_forever.py): how much of what hits you
 -- is magic and of which schools (tanks and everyone else), and how hard its bosses swing (the median
--- boss's raw melee hit on its tank, before armor). Classic's raids (Molten Core to Naxxramas) aren't
--- open on Forever yet: a character that had one picked counts as not picked. While leveling the
+-- hardest hitter's raw melee swing on its tanks, before armor). Classic's raids (Molten Core to
+-- Naxxramas) were dropped in 5.7.0: a character that had one picked counts as not picked. While leveling the
 -- engine's 20% is used, split evenly. Not picked: the first raid's magic share and swing, the magic
 -- split evenly over the schools (resistances count as a whole until you say where you raid).
 ---------------------------------------------------------------------------

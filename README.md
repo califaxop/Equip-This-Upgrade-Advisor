@@ -53,7 +53,7 @@ Equip This! gets better with real fights from every class. Tick "Help improve Eq
 - A brand-new character starts from a default rotation; it becomes yours after about 10 fights.
 
 ## Credits
-Forever's own game tables (spells, items, enchants, proc rates, threat), via [wago.tools](https://wago.tools). Default rotations, raid damage mixes and server-kept proc rates: [Warcraft Logs](https://www.warcraftlogs.com), from WoW Classic (Era) 40-player raids, not Forever's own: Forever's versions may differ, and your own fights replace the rotations.
+Forever's own game tables (spells, items, enchants, proc rates, threat), via [wago.tools](https://wago.tools). Default rotations, raid damage mixes, boss swings, common raid builds and healers' overhealing: [Warcraft Logs for WoW: Forever](https://forever.warcraftlogs.com), recent public kills in The Barrow Deeps, Hyjal Summit and Onyxia's Lair (averages only: no player, guild or report names). Specs with no Forever logs yet keep Classic Era's rotation. Your own fights replace the rotations.
 
 ## Updates
 New versions come out every **Wednesday at 12:00 UTC** (8 PM Philippine time, 8 AM US Eastern). Urgent fixes ship sooner.
@@ -62,6 +62,7 @@ New versions come out every **Wednesday at 12:00 UTC** (8 PM Philippine time, 8 
 Found a bug, have feedback or want a feature? Click **Bugs & Feedback** at the top right of the settings window (or type `/eqt bug`): it gives you the form's link and, for a bug, a line to paste into it with everything we need. Or [open an issue](https://github.com/califaxop/Equip-This-Upgrade-Advisor/issues/new/choose) directly: there's a short form for each.
 
 ## Recent changes
+- **5.7.0:** We've switched Raid at 60 to Forever's own raids (The Barrow Deeps, Hyjal Summit, Onyxia's Lair), measured on Forever's Warcraft Logs, and rebuilt the default rotations from them, healers included. Model Breakdown's Overview now puts your talents and enchants next to other raiders' of your spec, and shows how much your spec overheals. Fixed: a hunter's Serpent Sting and an Enhancement shaman's Lightning Bolt made spell damage look worth far more than it is.
 - **5.6.1:** We've fixed items that go in your weapon slot but have no weapon damage (like the Torch of Retribution quest item) being judged as if you kept your current weapon's damage: they now count as no weapon, so they show as the big downgrade they are.
 - **5.6.0:** We've added build presets you can link to Equipment Manager sets (the gear icon on a set opens a small Build Presets window to create, edit, delete and pick them): putting the set on switches Equip This! to its preset, so a tank set is judged for tanking and a healing set for healing. A spec picked in the settings no longer carries over to other classes.
 - **5.5.0:** We've added Model Breakdown to your character panel: Overview, DPS, Healing, Survivability, Stat Weights, Recommended Stats, What-If (stats and gear you don't wear, in scenarios) and Methodology, with where every number comes from. Your build's weighing slider is on its Overview.

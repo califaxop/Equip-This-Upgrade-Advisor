@@ -2,12 +2,14 @@
 -- first, in players' words ("We've fixed...", "We've added..."). Updated with each release.
 local _, ns = ...
 ns.Suite.Changes("Equip This!", {
+  { "5.7.0", {
+    "We've switched Raid at 60 to WoW: Forever's own raids: The Barrow Deeps, Hyjal Summit and Onyxia's Lair. How much of what hits you is magic, its schools and how hard the bosses swing are now measured on Forever's own Warcraft Logs from recent public raid kills. If you had a Classic raid picked, pick one of these.",
+    "We've rebuilt the default rotations (used until Equip This! learns yours) from those Forever raid kills, healers included. Specs with no Forever logs yet keep Classic's, and say so.",
+    "We've added \"Your build next to other raiders'\" to Model Breakdown's Overview: the talents at least half of your spec's raiders take that you don't (or take fewer ranks of), and the enchant most of them use in each slot. It's for you to judge: it changes no number.",
+    "We've fixed spells that hit harder on Forever than Blizzard's spell data says (a hunter's Serpent Sting, an Enhancement shaman's Lightning Bolt) being counted as cast far more often than players cast them, which made spell damage look worth much more for those specs.",
+    "We've shown how much of your spec's healing is overhealing in Forever's raids (Model Breakdown and the tooltips' assumptions). All of your healing still counts, so no verdict changes.",
+  } },
   { "5.6.1", {
     "We've fixed items that go in your weapon slot but have no weapon damage (like the Torch of Retribution quest item) being judged as if you kept your current weapon's damage: they now count as no weapon, so they show as the big downgrade they are.",
-  } },
-  { "5.6.0", {
-    "We've added build presets you can link to sets in Blizzard's Equipment Manager: click the gear icon on a set, then \"Equip This! build\", and pick a preset in the small Build Presets window. Putting that set on switches Equip This! to it, so a tank set is judged for tanking and a healing set for healing.",
-    "We've added a Build Presets window, like Proc This!'s list: \"+ New preset\", \"Edit\" (name, spec, build, weighing, tanking) and \"Delete\". Open it from a set's gear icon, or from Settings, Your Build, \"Manage presets...\".",
-    "We've fixed a spec picked in the settings carrying over to characters of other classes: there it now counts as Auto.",
   } },
 })
