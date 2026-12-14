@@ -233,9 +233,14 @@ T.Test("5.3: hovering I tank says it's for tanking in a spec that isn't a tankin
   GameTooltip = setmetatable({ AddLine = function(_, t) text[#text + 1] = t end }, { __index = function() return function() end end })
   row.scripts.OnEnter(row)
   T.Ok(table.concat(text, " "):find("isn't a tanking one", 1, true), "not a tanking spec: " .. table.concat(text, " "))
+  -- (Protection isn't a shaman tree: the spec setting is kept for all characters, so another class's tree counts as Auto)
   ns.db.spec = "Protection"
+  T.Eq(ns.Bridge.SpecChoice(), "auto", "another class's tree: Auto")
+  local uc = UnitClass
+  UnitClass = function() return "Warrior", "WARRIOR", 1 end
   text = {}; row.scripts.OnEnter(row)
   T.Ok(table.concat(text, " "):find("always scored as a tank", 1, true), "Protection: " .. table.concat(text, " "))
+  UnitClass = uc
   ns.db.spec = "auto"
   GameTooltip = GT
 end)

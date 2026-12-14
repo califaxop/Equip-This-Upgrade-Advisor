@@ -115,7 +115,7 @@ local function PageSpec(_, R)
   local opts = { { "auto", "Auto: from my talents" } }
   for _, t in ipairs(B.TREES[ns.Class()] or {}) do opts[#opts + 1] = { t, t } end
   local now
-  R:Selector("Spec", 300, opts, S("spec"), function() Changed(); R.Refresh() end, "Auto uses the talent tree you've put the most points in.")
+  R:Selector("Spec", 300, opts, { function() return B.SpecChoice() end, function(v) ns.db.spec = v end }, function() Changed(); R.Refresh() end, "Auto uses the talent tree you've put the most points in.")
   now = R:Note("")
   R:Track({ Refresh = function() now:SetText(Now()) end })
 end
@@ -179,6 +179,40 @@ local function PageBuild(_, R)
     "For healers and casters: how long your mana has to keep you casting, in one fight (a boss fight: about 3 minutes).\n\nOver that time you can spend your mana pool plus what you regain while casting. If your spells would cost more, Equip This! counts them as cast that much less, so Intellect (a bigger pool), Spirit and mana regeneration (mp5) are worth more. Longer fights make regeneration worth more than Intellect.\n\nNot used once Equip This! has learned how you fight from your own fights: those already show what your mana let you cast.")
   R:Button("Start again", "Reset build", 110, function() B.ResetBuild(); changed() end,
     "Back to Auto: Leveling until the level cap, then Damage (tanks: Tanking).")
+  -- presets, linked to Equipment Manager sets (Presets.lua)
+  local P = ns.Presets
+  R:Section("Presets")
+  R:Note("Save your build as a preset, then link it to an equipment set: on your character panel, open Equipment Manager, click the gear icon on a set and pick the preset under \"Equip This! build\" (or \"Use my current build\"). Putting that set on switches Equip This! to the preset.")
+  local sel
+  local opts = {}
+  local function Fill()
+    for k in pairs(opts) do opts[k] = nil end
+    for _, p in ipairs(P.Store().list) do opts[#opts + 1] = { p.name, p.name } end
+    if #opts == 0 then opts[1] = { "", "None saved yet" } end
+    if not (sel and P.Find(sel)) then sel = opts[1][1] end
+  end
+  Fill()
+  R:Selector("Preset", 260, opts, { function() Fill(); return sel end, function(v) sel = v end }, function() R.Refresh() end,
+    "Your saved presets (this character's).")
+  local about = R:Note("")
+  R:Track({ Refresh = function()
+    Fill()
+    local p = sel and P.Find(sel)
+    if not p then about:SetText("No presets yet: set your build above, then Save current build."); return end
+    local sets = P.SetsOf(p.name)
+    about:SetText(P.Describe(p) .. ". " .. (#sets > 0 and ("Linked to: " .. table.concat(sets, ", ") .. ".") or "Not linked to a set yet."))
+  end })
+  R:Button("Save current build", "Save", 96, function()
+    sel = P.Save(P.FreeName(B.ScoringLabel())).name
+    R.Refresh()
+  end, "Saves your build as it is now (spec, build, weighing, tanking) as a new preset.")
+  R:Button("Use this preset now", "Apply", 96, function()
+    local p = sel and P.Find(sel)
+    if p then P.Use(p); R.Refresh() end
+  end, "Switches your build to this preset now, whatever you're wearing.")
+  R:Button("Delete this preset", "Delete", 96, function()
+    if sel and P.Find(sel) then P.Delete(sel); sel = nil; R.Refresh() end
+  end, "Deletes the preset and unlinks it from its sets. Your build stays as it is.")
 end
 
 local function PageFights(_, R)

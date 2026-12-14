@@ -21,8 +21,16 @@ B.TREES = {
 -- Your spec and build
 ---------------------------------------------------------------------------
 -- the tree in use: your setting, or the one your talents have most points in
+-- (the spec setting is kept for all your characters: another class's tree counts as Auto)
+function B.SpecChoice()
+  local s = ns.db.spec
+  if type(s) ~= "string" or s == "auto" then return "auto" end
+  for _, t in ipairs(B.TREES[ns.Class()] or {}) do if t == s then return s end end
+  return "auto"
+end
 function B.Tree()
-  if ns.db.spec and ns.db.spec ~= "auto" then return ns.db.spec end
+  local s = B.SpecChoice()
+  if s ~= "auto" then return s end
   local p = E() and E().profile
   return p and p.talents and p.talents.primaryTree or nil
 end

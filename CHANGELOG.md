@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.0
+
+- We've added build presets you can link to sets in Blizzard's Equipment Manager: click the gear icon on a set and pick a preset under "Equip This! build" (or "Use my current build"). Putting that set on switches Equip This! to it, so a tank set is judged for tanking and a healing set for healing.
+- We've added a Presets part to Settings, Your Build: save, use and delete your presets, and see which sets use each.
+- We've fixed a spec picked in the settings carrying over to characters of other classes: there it now counts as Auto.
+
 ## 5.5.0
 
 - We've added Model Breakdown to your character panel (its own tab at the side): how Equip This! sees your character, section by section: Overview, DPS, Healing, Survivability, Stat Weights, Recommended Stats, What-If and Methodology.

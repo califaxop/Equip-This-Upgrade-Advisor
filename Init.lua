@@ -25,6 +25,7 @@ ev:SetScript("OnEvent", function(_, event, arg1)
     ns.Display.HookTooltips()
     ns.Display.HookRewards()
     ns.Welcome.Start()
+    ns.Presets.Start()
     -- sharing: the reminder's link opens the export window
     local FR = ns.Engine and ns.Engine.FightRecorder
     if FR then

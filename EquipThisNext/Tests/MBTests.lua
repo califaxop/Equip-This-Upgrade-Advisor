@@ -1265,6 +1265,106 @@ T.Test("5.5.0 M9: the whole tab used end to end changes nothing of yours but Wha
   MOCK.BAGS, ChatFrameUtil = {}, nil
 end)
 
+T.Test("5.5.0: build presets linked to Equipment Manager sets: the set's menu, applied when the set goes on", function()
+  -- Blizzard's Equipment Manager and menu, as Forever has them (C_EquipmentSet, Menu.ModifyMenu)
+  local sets = { [1] = { name = "Tank", worn = false, n = 17 }, [2] = { name = "DPS", worn = true, n = 17 } }
+  C_EquipmentSet = {
+    GetEquipmentSetIDs = function() local t = {} for id in pairs(sets) do t[#t + 1] = id end table.sort(t) return t end,
+    GetEquipmentSetInfo = function(id) local x = sets[id]; if not x then return nil end return x.name, 0, id, x.worn, x.n end,
+  }
+  local modify = {}
+  Menu = { ModifyMenu = function(tag, fn) modify[tag] = fn end }
+  local focus
+  GetMouseFoci = function() return { focus } end
+  local ns = loadEQT()
+  local P, B = ns.Presets, ns.Bridge
+  T.Ok(modify.MENU_PAPERDOLL_FRAME, "the set menu is added to")
+  local said = {}
+  local print0 = ns.Print
+  ns.Print = function(m) said[#said + 1] = m end
+  -- a menu recorder: the entries the menu would show
+  local function Open(setID)
+    local root = { items = {} }
+    local function item(kind, text, a, b)
+      local it = { kind = kind, text = text, a = a, b = b }
+      function it.SetTooltip(_, f) it.tip = f end
+      root.items[#root.items + 1] = it
+      return it
+    end
+    function root.CreateDivider() return item("divider") end
+    function root.CreateTitle(_, t) return item("title", t) end
+    function root.CreateRadio(_, t, is, set) return item("radio", t, is, set) end
+    function root.CreateButton(_, t, f) return item("button", t, f) end
+    local btn = { setID = setID }
+    focus = { GetParent = function() return btn end }   -- (the gear icon, on the set's button)
+    modify.MENU_PAPERDOLL_FRAME(nil, root)
+    local by = {}
+    for _, it in ipairs(root.items) do if it.text then by[it.text] = it end end
+    return root, by
+  end
+  -- the "New Set" button (no set): nothing added
+  local r0 = Open(nil); T.Eq(#r0.items, 0, "no set under the mouse: nothing added")
+  -- a fresh character: only None and Use my current build
+  local _, m = Open(1)
+  T.Ok(m["Equip This! build"] and m["None (don't change)"] and m["Use my current build"])
+  T.Ok(m["None (don't change)"].a(), "None to start with")
+  -- tanking build saved for the Tank set from its menu
+  B.SetBuild("survival"); B.SetTank(true)
+  m["Use my current build"].a()
+  T.Ok(P.Find("Tank"), "a preset named after the set")
+  T.Eq(P.Store().sets[1], "Tank")
+  T.Ok(P.Describe(P.Find("Tank")):find("Tanking", 1, true), P.Describe(P.Find("Tank")))
+  -- a damage preset saved in Settings' way, linked to the DPS set (worn): applied at once
+  B.SetTank(false); B.SetBuild("damage")
+  local dps = P.Save(P.FreeName(B.ScoringLabel()))
+  B.SetBuild("balanced")
+  local _, m2 = Open(2)
+  T.Ok(m2[dps.name] and m2.Tank, "the presets are listed")
+  m2[dps.name].b()
+  T.Eq(B.Build(), "damage", "linked to the set you're wearing: used now")
+  T.Ok(m2[dps.name].a() and not m2.Tank.a(), "its radio is the one ticked")
+  -- the Tank set put on (Equipment Manager's swap): tanking
+  sets[1].worn, sets[2].worn = true, false
+  MOCK.Fire("EQUIPMENT_SWAP_FINISHED", true, 1); MOCK.Fire("PLAYER_EQUIPMENT_CHANGED"); MOCK.RunTimers()
+  T.Eq(B.Build(), "survival"); T.Ok(B.IsTank(), "tanking")
+  T.Ok(said[#said]:find("wearing \"Tank\"", 1, true), said[#said])
+  -- a change made afterwards stays (not put back at every equipment change)
+  B.SetBuild("balanced")
+  MOCK.Fire("PLAYER_EQUIPMENT_CHANGED"); MOCK.RunTimers()
+  T.Eq(B.Build(), "balanced", "your own change stays while you wear the same set")
+  -- the DPS set put on piece by piece (no swap event): applied once it's all on
+  sets[1].worn, sets[2].worn = false, false
+  MOCK.Fire("PLAYER_EQUIPMENT_CHANGED"); MOCK.RunTimers()
+  T.Eq(B.Build(), "balanced", "half on: nothing yet")
+  sets[2].worn = true
+  MOCK.Fire("PLAYER_EQUIPMENT_CHANGED"); MOCK.RunTimers()
+  T.Eq(B.Build(), "damage"); T.Ok(not B.IsTank())
+  -- None unlinks; a set with no preset changes nothing
+  local _, m3 = Open(2)
+  m3["None (don't change)"].b()
+  T.Eq(P.Store().sets[2], nil)
+  B.SetBuild("leveling")
+  sets[1].worn, sets[2].worn = false, true
+  MOCK.Fire("EQUIPMENT_SWAP_FINISHED", true, 2); MOCK.RunTimers()
+  T.Eq(B.Build(), "leveling", "an unlinked set: your build as it was")
+  -- a deleted set: its link dropped; a deleted preset: unlinked
+  sets[1] = nil
+  MOCK.Fire("EQUIPMENT_SETS_CHANGED")
+  T.Eq(P.Store().sets[1], nil, "the set's gone: so is its link")
+  P.Store().sets[2] = dps.name
+  P.Delete(dps.name)
+  T.Eq(P.Store().sets[2], nil); T.Eq(P.Find(dps.name), nil)
+  -- kept per character
+  local key = ns.CharKey()
+  T.Ok(ns.db.presets[key] and ns.db.presets[key].list, "under this character")
+  -- no Equipment Manager or menu: nothing breaks
+  C_EquipmentSet, Menu, GetMouseFoci = nil, nil, nil
+  T.Eq(P.WornSet(), nil); P.Check(); P.Prune()
+  local ok = pcall(function() local ns2 = loadEQT(); ns2.Presets.Check() end)
+  T.Ok(ok, "without them: no errors")
+  ns.Print = print0
+end)
+
 -- (put the plain mock back for the files after this)
 CreateFrame = baseCreateFrame or CreateFrame
 hooksecurefunc = function() end
