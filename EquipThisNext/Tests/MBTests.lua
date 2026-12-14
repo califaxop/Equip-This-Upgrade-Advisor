@@ -1145,6 +1145,126 @@ T.Test("5.5.0 M8: Methodology: each calculation, how an item is judged, an item 
   ChatFrameUtil = nil
 end)
 
+-- milestone 9: final validation
+local function Dump(v, seen, depth)
+  seen, depth = seen or {}, depth or 0
+  local t = type(v)
+  if t == "number" then return string.format("%.17g", v) end
+  if t ~= "table" then return t == "function" and "fn" or tostring(v) end
+  if seen[v] then return "<loop>" end
+  if depth > 14 then return "<deep>" end
+  seen[v] = true
+  local keys = {}
+  for k in pairs(v) do keys[#keys + 1] = k end
+  table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+  local out = {}
+  for _, k in ipairs(keys) do out[#out + 1] = tostring(k) .. "=" .. Dump(v[k], seen, depth + 1) end
+  seen[v] = nil
+  return "{" .. table.concat(out, ",") .. "}"
+end
+T.Test("5.5.0 M9: every class and spec, every section: built and refreshed, no errors, no frames made, nothing changed", function()
+  local ns = loadEQT()
+  local MB, E = ns.ModelBreakdown, ns.Engine
+  local Ev, MI, WI = E.Evaluator, E.ModelInspector, E.WhatIf
+  OpenPanel(); ClickTab(MB.tab)
+  for _, sec in ipairs(MB.SECTIONS) do MB.Select(sec.key) end   -- (every page made once)
+  local RING = { link = "item:1", itemID = 1, name = "Test Ring", loaded = true, equipLoc = "INVTYPE_FINGER", classID = 4, subclassID = 0,
+    canUse = true, effects = {}, modeled = {}, stats = { ITEM_MOD_STAMINA_SHORT = 10, ITEM_MOD_STRENGTH_SHORT = 10, ITEM_MOD_AGILITY_SHORT = 10,
+      ITEM_MOD_INTELLECT_SHORT = 10, ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = 10 } }
+  local saved, savedCtx = E.profile, E.evalContext
+  local n0, specs, worst, worstName = made, 0, 0, ""
+  local st = MB.WhatIfStore()
+  WI.SetChange(st, nil, "STR", 20); WI.SetChange(st, nil, "STA", 15)
+  local nPass1
+  for pass = 1, 2 do
+  if pass == 2 then nPass1 = made end
+  for class, trees in pairs(FOREVER_SPECS) do
+    for _, tree in ipairs(trees) do
+      local p = MakeClassProfile(E, class, tree)
+      local ctx = Ev.Context(p, { targetOffset = 3, maxLevel = 60, mix = 0.25 })
+      local before = Dump(ctx)
+      E.profile, E.evalContext = p, ctx
+      local t0 = os.clock()
+      for _, sec in ipairs(MB.SECTIONS) do
+        MB.Select(sec.key)
+        MOCK.RunTimers()
+      end
+      local dt = (os.clock() - t0) * 1000
+      if dt > worst then worst, worstName = dt, class .. " " .. tree end
+      local snap = MB.Snapshot()
+      T.Ok(snap.ok, class .. " " .. tree .. ": read")
+      T.Ok(#MB.pages.method.calc.data >= 4, class .. " " .. tree .. ": calculations")
+      T.Ok(#MB.pages.recommend.table.data == #Ev.WEIGHT_STATS, class .. " " .. tree .. ": every stat ranked")
+      T.Ok(#MB.pages.whatif.vs.data > 0, class .. " " .. tree .. ": What-If worked out")
+      local v = MI.Verdict(ctx, Ev.Compare(ctx, RING))
+      T.Eq(v.status, "ok", class .. " " .. tree .. ": a ring's verdict")
+      T.Ok(MB.BreakdownText(v, "x", nil):find("Score:", 1, true))
+      T.Eq(Dump(ctx), before, class .. " " .. tree .. ": its context unchanged")
+      if pass == 1 then specs = specs + 1 end
+    end
+  end
+  end
+  E.profile, E.evalContext = saved, savedCtx
+  MB.Refresh()
+  T.Ok(made - n0 <= 40, "a few rows more for the specs with more abilities: " .. (made - n0))
+  T.Eq(made, nPass1, "and none the second time round: rows are kept and reused")
+  T.Eq(E.errors.count, 0, "no engine errors")
+  OUT(string.format("    %d specs; all eight sections worked out from scratch in at most %.0f ms (%s), offline", specs, worst, worstName))
+end)
+
+T.Test("5.5.0 M9: the whole tab used end to end changes nothing of yours but What-If's own scenarios", function()
+  ChatFrameUtil = { InsertLink = function() return false end }
+  MOCK.BAGS = { [1] = "|cff0070dd|Hitem:1010::::::::42|h[Blade of Bags]|h|r" }
+  local ns = loadEQT()
+  local MB, E = ns.ModelBreakdown, ns.Engine
+  local ctx = E.Context()
+  local function snapshot()
+    local db = {}
+    for k, v in pairs(EquipThisDB) do if k ~= "whatif" and k ~= "welcome" then db[#db + 1] = k .. "=" .. Dump(v) end end
+    table.sort(db)
+    return { Dump(ctx.state), Dump(ctx.base), Dump(ctx.profile), Dump(E.profile), Dump(EquipThisEngineDB), table.concat(db, ";"), tostring(E.Context()) }
+  end
+  local before = snapshot()
+  OpenPanel(); ClickTab(MB.tab)
+  -- every section, every part opened
+  for _, sec in ipairs(MB.SECTIONS) do
+    MB.Select(sec.key)
+    for _, part in ipairs(MB.pages[sec.key].parts) do part.SetOpen(true) end
+  end
+  -- every row's detail opened
+  for _, sec in ipairs(MB.SECTIONS) do
+    MB.Select(sec.key)
+    for _, b in pairs(MB.pages[sec.key]) do
+      if type(b) == "table" and b.rows and b.data then for i = 1, #b.data do if b.rows[i] and not b.data[i].onClick then b.rows[i]:Click() end end end
+    end
+  end
+  -- Stat Weights' steps, Recommended's weighing tried (not saved)
+  MB.Select("weights"); for _, btn in ipairs(MB.pages.weights.steps and MB.pages.weights.steps.buttons or {}) do btn:Click() end
+  MB.Select("recommend"); MB.recommendMix = 0.8; MB.pages.recommend.Refresh(); MB.pages.recommend.mine:Click()
+  -- What-If: stats, equipment, compare, scenarios
+  MB.Select("whatif")
+  local wp, st = MB.pages.whatif, MB.WhatIfStore()
+  for _, r in ipairs(wp.editRows) do r.plus:Click() end
+  MOCK.RunTimers()
+  wp.bags.rows[1]:Click()
+  wp.scActions[2]:Click(); wp.refBtn:Click(); MOCK.RunTimers()
+  -- Methodology: an item taken apart and tried in What-If
+  MB.Select("method")
+  MOCK.ITEMS[9401] = { "Ring of Ends", "INVTYPE_FINGER", 4, 0, 3, 45, nil, { ITEM_MOD_STAMINA_SHORT = 9 } }
+  MOCK.cached[9401] = true
+  MB.pages.method.Show("|cff1eff00|Hitem:9401::::::::42|h[Ring of Ends]|h|r")
+  MB.pages.method.toWhatIfBtn:Click()
+  MOCK.RunTimers()
+  -- closed and opened again
+  CharacterFrame:Hide(); OpenPanel(); ClickTab(MB.tab); MOCK.RunTimers()
+  local after = snapshot()
+  local what = { "your stats", "your numbers", "your character as read (the context's)", "your character as read", "the engine's saved data (fights, learning)", "Equip This!'s other saved data", "the evaluation context (not rebuilt)" }
+  for i = 1, #before do T.Eq(after[i], before[i], what[i]) end
+  T.Ok(#st.list >= 3, "What-If's own scenarios kept")
+  T.Eq(E.errors.count, 0, "no engine errors")
+  MOCK.BAGS, ChatFrameUtil = {}, nil
+end)
+
 -- (put the plain mock back for the files after this)
 CreateFrame = baseCreateFrame or CreateFrame
 hooksecurefunc = function() end

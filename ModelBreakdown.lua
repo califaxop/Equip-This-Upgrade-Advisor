@@ -2179,8 +2179,11 @@ function MB.CalcRows(snap, ctx)
     "an average of the hits you take, not a fight: no heals, no burst, no spikes.")
   local plan = snap.manaPlan
   if plan and plan.status and plan.status ~= "na" then
-    add("mana", "Mana", (plan.label and (WHITE .. plan.label .. "|r")) or "", MB.SourceTag("Game data") .. ", " .. MB.SourceTag(snap.rotation.class or "Assumed"),
-      MB.ManaStages(plan), nil, plan.why or (plan.limit and string.format("spells cast at %d%% of the rotation's rate", math.floor(plan.limit * 100 + 0.5))),
+    -- (the state in the name, which has room: "Partially sustainable" doesn't fit a number's column;
+    -- the number: how much of the rotation's rate your mana allows)
+    local col = (plan.status == "sustainable" and "|cff33dd55") or (plan.status == "unsustainable" and "|cffff5544") or (plan.status == "partial" and WARN) or DIM
+    add("mana", "Mana: " .. col .. (plan.label or "?") .. "|r", plan.limit and string.format("%d%%", math.floor(plan.limit * 100 + 0.5)) or (DIM .. "-|r"), MB.SourceTag("Game data") .. ", " .. MB.SourceTag(snap.rotation.class or "Assumed"),
+      MB.ManaStages(plan), nil, plan.why or (plan.limit and string.format("%s: spells cast at %d%% of the rotation's rate (the number in Yours)", plan.label or "", math.floor(plan.limit * 100 + 0.5))),
       "the fight's length is a setting (/eqn fight); drinking between fights isn't counted.")
   end
   add("weights", "Stat weights", DIM .. "per point|r", DIM .. "as the numbers they move|r", {

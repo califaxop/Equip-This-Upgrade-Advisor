@@ -22,6 +22,12 @@ Equip This! isn't a list of stat weights. It tries every item on your own charac
 - **Quest rewards:** the best choice for your build glows ("Upgrade for your build"). No upgrade among them? The one that sells for most gets a coin ("Best Vendor Price").
 - **All classes and specs:** melee, hunters (ranged), casters, healers and tanks.
 
+## See how it works it out
+- **Model Breakdown, on your character panel.** A tab of its own at the side of the panel: your damage, healing, threat and effective health, ability by ability, with where every number comes from (measured, learned from your fights, Blizzard's data, inferred or assumed).
+- **Stat Weights and Recommended Stats:** what a few more points of each stat are worth to you, and the stats that raise your build's score the most. Your build's weighing slider is on the Overview too.
+- **What-If:** try more or less of any stat, or gear you don't wear (drop or shift-click an item, or pick one from your bags), in up to 8 scenarios per character, and see exactly why the numbers change. Your real character is never touched.
+- **Methodology:** the formulas behind each number, how a tooltip verdict is reached, and any item taken apart step by step.
+
 ## Help make it better (optional)
 Equip This! gets better with real fights from every class. Tick "Help improve Equip This!" in `/eqt` to keep anonymous fight logs: your class, spec, level, each fight's length, your damage and healing per spell, and Equip This!'s own estimate. Never your name, realm, guild, other players or IDs, and nothing leaves the game on its own. "Submit fight logs" (or `/eqt report`) gives you the form's link and your logs to paste into it, and shows exactly what's in them; at most twice a week (after Wednesday's maintenance and on Sunday), with 25 or more new fights waiting, a line in chat reminds you. "I reported this" clears them, so the next export holds only new fights; logs you don't submit are cleared when you log in again, so they never pile up.
 
@@ -35,6 +41,7 @@ Equip This! gets better with real fights from every class. Tick "Help improve Eq
 |---|---|
 | `/eqt` (or `/equipthis`) | Open settings |
 | `/eqt item <item>` | The full working for an item (shift-click it into the command) |
+| `/eqt breakdown [section]` | Model Breakdown on your character panel (open the panel first) |
 | `/eqt model` | Your character as Equip This! sees it: damage parts, rotation, threat, PvP, effective health |
 | `/eqt report` | Submit your fight logs (with "Help improve Equip This!" ticked) |
 | `/eqt bug` | Bugs & feedback: the form's link and a line to paste into it |
@@ -54,6 +61,7 @@ New versions come out every **Wednesday at 12:00 UTC** (8 PM Philippine time, 8 
 Found a bug, have feedback or want a feature? Click **Bugs & Feedback** at the top right of the settings window (or type `/eqt bug`): it gives you the form's link and, for a bug, a line to paste into it with everything we need. Or [open an issue](https://github.com/califaxop/Equip-This-Upgrade-Advisor/issues/new/choose) directly: there's a short form for each.
 
 ## Recent changes
+- **5.5.0:** We've added Model Breakdown to your character panel: Overview, DPS, Healing, Survivability, Stat Weights, Recommended Stats, What-If (stats and gear you don't wear, in scenarios) and Methodology, with where every number comes from. Your build's weighing slider is on its Overview.
 - **5.4.4:** We've fixed the addon's description at the top of the settings window running under the search box when several of our addons are installed: it now stops short of it, in a smaller font on two lines when it's long.
 - **5.4.3:** We've called Blizzard's damage meter, tables and character sheet Blizzard's in the settings and chat, rather than "the game's".
 - **5.4.2:** Item procs, weapon imbues and spell data refreshed from Blizzard's tables (build 71346): Seal and Judgement of Fury's new damage, Holy Shock's new healing and Righteous Fury's new threat (+80%) now count.

@@ -269,3 +269,12 @@ client UI source (Blizzard_UIPanels_Game/Camelot). It records what the later mil
     - An item shift-clicked (only when its part is open): the tooltip's own lines; the score equal to the tooltip's verdict; "What decided it"; into What-If with the same score there.
     - An equipped item said; a loading item shown once its data came.
     - The assumptions list; nothing without a character.
+
+## Milestone 9: Final validation (5.5.0)
+- **Fixes:** Methodology's mana row put its state in the Yours column, where "Unsustainable" was cut off. The state now sits in the name ("Mana: Unsustainable", coloured), and Yours shows the share of the rotation's rate your mana allows (42%).
+- **Tests added** (267 in all, offline):
+  - **Every class and spec (27):** with the live tab, all eight sections are built and refreshed for each, and Methodology's calculations, every stat ranked, What-If and a ring's verdict all work out. Each context is unchanged, there are no engine errors, and a second pass makes no frames (rows are kept and reused).
+  - **End to end:** every section, every part opened, every row's detail opened, Stat Weights' steps, a weighing tried on Recommended Stats, What-If stats and gear and compare and copy, a Methodology item sent to What-If, the panel closed and opened again. Your stats, numbers, character as read, the engine's saved data, Equip This!'s other saved data and the evaluation context are all unchanged; only What-If's scenarios are kept.
+- **Performance (offline, Lua 5.1):** all eight sections worked out from scratch for one character in at most 14 ms (Enhancement Shaman, the heaviest). Tooltip comparisons are unchanged (at most 0.64 ms, the benchmark). No OnUpdate; What-If waits 0.25 s after the last change and the weighing slider 0.3 s; each section's rows are made once.
+- **Compatibility:** load-order and second-copy tests as in milestone 1. Shift-click uses guarded post-hooks on `ChatFrameUtil.InsertLink` / `ChatEdit_InsertLink` only (no replaced globals).
+- **Version:** 5.5.0 (toc, Changes.lua with 5.5.0 and 5.4.4, CHANGELOG.md, README: a "See how it works it out" section, `/eqt breakdown` in the commands, Recent changes).
