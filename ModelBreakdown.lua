@@ -632,7 +632,7 @@ end
 -- what the default rotation is, in a few words
 function MB.DefaultName(d)
   if d.source == "logs" then return "the default from Warcraft Logs" end
-  if d.source == "none" then return "the default, without your spells" end
+  if d.source == "none" then return "the default, which leaves out your spells" end
   return "the default: abilities on cooldown, the best spells back to back"
 end
 
@@ -675,12 +675,13 @@ local function TotalText(snap, key)
   return table.concat(lines, "\n")
 end
 
--- "How often you use them": your rotation next to the default one
+-- "How often you use them": your rotation next to the default one, for one metric's abilities
+-- ("dps": the DPS page's; heals are on the Healing page)
 local ROTATION_KINDS = { spell = true, heal = true, strike = true, physical = true }
-function MB.RotationRows(snap)
+function MB.RotationRows(snap, which)
   local out = {}
   local d = snap.default
-  for _, key in ipairs({ "dps", "hps" }) do
+  for _, key in ipairs({ which or "dps" }) do
     for _, r in ipairs(snap.abilities and snap.abilities[key] or {}) do
       if ROTATION_KINDS[r.kind] then
         local def = d and d.perMin[r.name]
@@ -735,14 +736,18 @@ function MB.BuildDPS(page)
     page.table.SetRows(rows)
     page.table.visible, page.none.visible = #rows > 0, #rows == 0
     page.learn.SetText(LearningText(snap))
-    local rot = MB.RotationRows(snap)
+    local rot = MB.RotationRows(snap, "dps")
     page.rotTable.SetRows(rot)
     page.rotTable.visible = #rot > 0
     local note
     if #rot == 0 then
       note = DIM .. "Your damage comes from auto attacks and procs only: nothing here depends on how you play.|r"
     elseif snap.default then
-      note = DIM .. "Yours and " .. MB.DefaultName(snap.default) .. ": uses a minute of fighting. -: only its damage share is known (the meter counts damage, not casts), or the default doesn't use it.|r"
+      local d = snap.default
+      local what = d.source == "none" and "your spells aren't counted then, only weapon strikes used on cooldown"
+        or (d.source == "logs" and "Warcraft Logs' rotation for your spec" or "abilities on cooldown, the best spells back to back")
+      note = DIM .. "Yours: uses a minute of fighting, learned from your fights. Default: what's used before your rotation is learned (" .. what ..
+        "). -: the default doesn't use it, or only its damage share is known (the meter counts damage, not casts).|r"
     else
       note = DIM .. "This is the default rotation (" .. (snap.rotation.note or "") .. "). Once Equip This! has learned yours, the default is shown next to it.|r"
     end

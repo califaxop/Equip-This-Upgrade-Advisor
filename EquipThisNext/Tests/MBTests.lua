@@ -582,6 +582,12 @@ T.Test("5.5.0 M3: DPS: a row per ability with the inspector's numbers; a row ope
     local found
     for _, r in ipairs(page.rotTable.data) do if r[1] == MB.PartName(spell) then found = r end end
     T.Ok(found and found[2] == "3.0" and found[4] == "Learned", spell .. " at 3 a minute, learned")
+    -- damage abilities only: heals are on the Healing page
+    local heals = {}
+    for _, r in ipairs(snap.abilities.hps) do heals[MB.PartName(r.name)] = true end
+    for _, r in ipairs(page.rotTable.data) do T.Ok(not heals[r[1]], r[1] .. ": a heal on the DPS page") end
+    local hrot = MB.RotationRows({ abilities = { dps = {}, hps = { { name = "Healing Wave", kind = "heal", perMin = 2, source = "Learned" } } } }, "dps")
+    T.Eq(#hrot, 0, "no heal rows in the DPS table")
     OUT("    learned: " .. plain(page.total.fs:GetText()):gsub("\n", " / "))
     E.db.rotation = nil; E.evalContext = nil; MB.Refresh()
   else
