@@ -128,3 +128,23 @@ client UI source (Blizzard_UIPanels_Game/Camelot). It records what the later mil
   - `InspectorTests`: for all 27 specs (98 rows), per cast × a minute ÷ 60 = the row's value (spells: times the mana cut), rows add up to the total, and the context is unchanged. The auto attack's steps are the model's own table.
   - Also in `InspectorTests`: the default comparison equals `Performance` with the default rotation, `Performance` on a copy of the stats equals the original, and all mana statuses and the warrior N/A.
   - `MBTests`: rows match the inspector, a row opens and closes with no frames made, the learned-vs-default table, the Healing page with overhealing and mana, step formatting, and every spec's rows rendered as text.
+
+## Milestone 4: Survivability
+- **Engine change (additive; results unchanged):** `SurvivalModel.EHP`'s info now also carries numbers it already worked out: the attacker's level, your defense, armor and K, the raw swing, the share of a blocked hit you still take (`blockedTaken`), block value, the magic share, and each school's part of the magic and the share of it you take.
+- **Inspector:** `Survival(ctx, base)` returns the EHP, health and info (copies) and a `before` record. Its `impacts` cover each `MI.DEFENSIVE` change: +10 Stamina, +10 Defense, +1% Dodge, +1% Parry, +1% Block, +10 Block Value, +100 Armor, +10 Fire Resistance, +10 Nature Resistance.
+  - Each impact is `SurvivalModel.EHP(StatEngine.Apply(state, delta, talents), ctx)`, the same path as the stat weights, on Apply's copy.
+  - Only point and % stats are used (what Forever's gear has), so no rating conversion is needed.
+  - Parry is N/A with no parry on the sheet; Block and Block Value are N/A without a shield. Those show "N/A" with a reason, never 0.
+  - Below the level cap: the leveling magic share (20%, split evenly), no raid's numbers; the raid's mix and boss swing only at the cap, as the Bridge already does.
+- **UI** (three parts):
+  - **Effective health:** the value, what "Prevented" means with your numbers, the magic share and its source, bars for the melee, spell and total share you take, and the inputs with their sources.
+  - **Defenses:** the attack table against a level N enemy (bars adding to 100%), armor and its reduction with its source, block value against the enemy's swing, parry and shield notes, defense, and per-school resistances (yours, the school's share of all damage, the share you take).
+  - **What each stat adds:** Change, EHP, +EHP, %. A row opens to show what moved, from the model's own before and after: health (with Stamina's per-point value), each table entry, armor reduction, the blocked-hit share, each school's share taken, and the total share and EHP.
+- **Tests:**
+  - `InspectorTests`, on the level 42 Shaman:
+    - EHP = health / share taken, and the share is the melee/spell mix; the table adds up to 100%.
+    - Stamina adds only health (10 × the sheet's per point), and each impact equals `SurvivalModel.EHP` on Apply's copy.
+    - More defense never lowers EHP; armor, fire resistance and defense move the right numbers.
+    - N/A without a shield or parry; a shield case for block and block value; copies; and Unknown with no EHP.
+  - `InspectorTests`, wider: all 27 specs unchanged and never lower, and the raid at 60 (its magic share, its schools only, the boss swing, nature resistance worth 0 against a fire and shadow raid).
+  - `MBTests`: the page text, table bars, defenses, resistances, inputs, impact rows matching the inspector, why-text for Stamina and Defense, no frames made, and nothing shown without a character.

@@ -79,15 +79,21 @@ function S.EHP(state, ctx)
   -- the magic's schools: the raid's (ctx.magicSchools: { RES_FIRE = part, ... }), else split evenly
   local spell = 0
   local function cut(k) local r = state.res and state.res[k] or 0; return 1 - math.min(0.75, 0.75 * math.max(0, r) / (5 * a)) end
+  -- (schools: each school's part of the magic and the share of it you take, for the Model Breakdown)
+  local schools = {}
   if type(ctx.magicSchools) == "table" and next(ctx.magicSchools) then
     local sum = 0
     for k, part in pairs(ctx.magicSchools) do spell = spell + part * cut(k); sum = sum + part end
     if sum > 0 then spell = spell / sum end
+    for k, part in pairs(ctx.magicSchools) do schools[k] = { part = sum > 0 and part / sum or 0, taken = cut(k) } end
   else
     for _, k in ipairs(S.SCHOOLS) do spell = spell + cut(k) / #S.SCHOOLS end
+    for _, k in ipairs(S.SCHOOLS) do schools[k] = { part = 1 / #S.SCHOOLS, taken = cut(k) } end
   end
   local m = ctx.magicShare or S.MAGIC_SHARE
   local taken = (1 - m) * melee + m * spell
   return state.health / taken, { taken = taken, melee = melee, spell = spell, armorReduction = dr, assumedK = assumedK,
-    table = { miss = miss, dodge = dodge, parry = parry, block = block, crit = crit, crush = crush, hit = hit } }
+    table = { miss = miss, dodge = dodge, parry = parry, block = block, crit = crit, crush = crush, hit = hit },
+    attacker = a, defense = D, armorK = K, swingRaw = raw, blockedTaken = blocked, blockValue = state.blockValue or 0,
+    magicShare = m, schools = schools, armor = state.armor or 0 }
 end

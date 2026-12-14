@@ -328,8 +328,8 @@ T.Test("5.5.0: seven sections; each page is made once and kept", function()
   T.Eq(made, n, "no frames made on switching, refreshing or reopening")
   T.Eq(MB.current, "method", "reopens on the section you left")
   -- every section's parts start with the first open (Methodology: the sources and its first part;
-  -- DPS: the total and the abilities; Healing: all three)
-  local OPEN = { method = 2, dps = 2, healing = 3 }
+  -- DPS: the total and the abilities; Healing and Survivability: all three)
+  local OPEN = { method = 2, dps = 2, healing = 3, survival = 3 }
   for _, s in ipairs(MB.SECTIONS) do
     local p = MB.pages[s.key]
     T.Ok(#p.parts >= 2, s.key .. " has parts")
@@ -670,6 +670,56 @@ T.Test("5.5.0 M3: a step's value and an ability's calculation as text", function
     end
   end
   OUT("    " .. n .. " rows' calculations")
+end)
+
+T.Test("5.5.0 M4: Survivability: effective health, the attack table, defenses and what each stat adds", function()
+  local ns, cf = loadEQT()
+  local MB, MI, E = ns.ModelBreakdown, ns.Engine.ModelInspector, ns.Engine
+  OpenPanel(); ClickTab(MB.tab)
+  MB.Select("survival")
+  local page = MB.pages.survival
+  local snap = MI.Get()
+  local sv = snap.survival
+  T.Eq(sv.state, "ok")
+  local total = plain(page.total.fs:GetText())
+  T.Ok(total:find(MB.Num(sv.value), 1, true) and total:find("Prevented") and total:find("default while leveling"), total)
+  for line in total:gmatch("[^\n]+") do OUT("    " .. line) end
+  -- the attack table: bars adding up to 100%
+  local sum = 0
+  for _, b in ipairs(page.tableBars.data) do sum = sum + b.frac; OUT("      " .. b.label .. " " .. b.text) end
+  T.Near(sum, 1, 1e-9, "the table's bars: 100%")
+  T.Eq(page.tableBars.data[#page.tableBars.data].label, "Normal hit")
+  T.Ok(plain(page.defense.fs:GetText()):find("Armor: "), "armor")
+  for line in plain(page.defense.fs:GetText()):gmatch("[^\n]+") do OUT("    " .. line) end
+  T.Eq(#page.resTable.data, 5, "five schools while leveling")
+  T.Ok(#page.inputs.data >= 5, "the inputs with their sources")
+  -- what each stat adds: a line each, the inspector's numbers; N/A said, not 0
+  local rows = page.impacts.data
+  T.Eq(#rows, #MI.DEFENSIVE)
+  for i, imp in ipairs(sv.impacts) do
+    if imp.state == "ok" then T.Eq(rows[i][2], MB.Num(imp.ehp)); T.Eq(rows[i][3], string.format("%+.1f", imp.diff))
+    else T.Ok(plain(rows[i][2]) == "N/A" or plain(rows[i][2]) == "Unknown", imp.key) end
+    OUT(string.format("    %s | %s | %s | %s", rows[i][1], plain(rows[i][2]), rows[i][3], rows[i][4]))
+  end
+  -- a click shows why
+  local n = made
+  page.impacts.rows[1]:Click()
+  local why = plain(page.impacts.rows[1].detail:GetText())
+  T.Ok(why:find("Health: ") and why:find("a point of Stamina") and why:find("Effective health = health / that share"), why)
+  for line in why:gmatch("[^\n]+") do OUT("      " .. line) end
+  page.impacts.rows[2]:Click()
+  local why2 = plain(page.impacts.rows[2].detail:GetText())
+  T.Ok(why2:find("Misses you:") and not why2:find("Health:"), why2)
+  for line in why2:gmatch("[^\n]+") do OUT("      " .. line) end
+  T.Eq(made, n, "no frames made")
+  -- no character read: nothing made up
+  local saved = E.profile
+  E.profile, E.evalContext = nil, nil
+  MB.Refresh()
+  T.Eq(page.impacts.visible, false, "no stat lines without a character"); T.Ok(page.status.visible ~= false)
+  E.profile = saved; MB.Refresh()
+  T.Ok(page.impacts.visible ~= false, "back")
+  T.Eq(E.errors.count, 0, "no engine errors")
 end)
 
 -- (put the plain mock back for the files after this)

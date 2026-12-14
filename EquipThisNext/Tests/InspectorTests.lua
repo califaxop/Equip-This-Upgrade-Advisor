@@ -276,6 +276,112 @@ T.Test("MB M3: mana: sustainable, partially, unsustainable, insufficient; none f
   T.Eq(u.limit, b.limit); T.Eq(u.available, b.available)
 end)
 
+-- M4: survivability
+T.Test("MB M4: effective health, its defenses and what each defensive stat adds (level 42 Shaman)", function()
+  local ctx = Ev.Context(fixture(), { targetOffset = 3 })
+  local before = Dump(ctx)
+  local sv = MI.Snapshot(ctx).survival
+  T.Eq(Dump(ctx), before, "context unchanged")
+  T.Eq(sv.state, "ok"); T.Eq(sv.value, ctx.base.ehp, "EHP = the evaluator's")
+  local i = sv.info
+  T.Near(sv.value, sv.health / i.taken, 1e-9, "health / share taken")
+  T.Near(i.taken, (1 - i.magicShare) * i.melee + i.magicShare * i.spell, 1e-12, "melee and spells, by the magic share")
+  T.Eq(i.magicShare, ns.SurvivalModel.MAGIC_SHARE, "below 60: the leveling share, no raid's")
+  T.Ok(sv.leveling, "leveling")
+  local parts = 0
+  for _, sc in pairs(i.schools) do parts = parts + sc.part; T.Near(sc.part, 0.2, 1e-12, "schools split evenly while leveling") end
+  T.Near(parts, 1, 1e-12)
+  local t = i.table
+  T.Near(t.miss + t.dodge + t.parry + t.block + t.crit + t.crush + t.hit, 100, 1e-9, "the attack table adds up to 100%")
+  T.Eq(i.attacker, ctx.state.level + 3)
+  local by = {}
+  for _, imp in ipairs(sv.impacts) do by[imp.key] = imp; OUT(string.format("    %s: %s%s", imp.label, imp.state,
+    imp.state == "ok" and string.format(" %+.1f EHP (%+.2f%%)", imp.diff, imp.pct) or (" - " .. tostring(imp.why)))) end
+  -- Stamina: health only (the share taken doesn't move): + health gained / share taken
+  local st = by.STA
+  st.before = sv.before
+  T.Near(st.after.health - st.before.health, 10 * ctx.state.slope.hpPerSTA, 1e-9, "10 Stamina's health: the sheet's per point")
+  T.Near(st.after.taken, st.before.taken, 1e-12, "Stamina doesn't change the share")
+  T.Near(st.diff, (st.after.health - st.before.health) / st.before.taken, 1e-6)
+  T.Near(st.pct, st.diff / sv.value * 100, 1e-9)
+  -- each one: the survival model on Apply's copy, exactly
+  for _, d in ipairs(MI.DEFENSIVE) do
+    local imp = by[d.key]
+    if imp.state == "ok" then
+      local want = ns.SurvivalModel.EHP(ns.StatEngine.Apply(ctx.state, d.delta, ctx.talents), ctx)
+      T.Eq(imp.ehp, want, d.key .. ": SurvivalModel.EHP on the changed stats")
+      T.Ok(imp.diff >= 0, d.key .. ": more defense never lowers EHP")
+    else
+      T.Ok(imp.why and imp.ehp == nil, d.key .. ": says why, no number")
+    end
+  end
+  T.Ok(by.ARMOR.after.armorReduction > sv.before.armorReduction, "armor cuts more")
+  T.Ok(by.RES_FIRE.after.schools.RES_FIRE.taken < sv.before.schools.RES_FIRE.taken, "fire resistance: less fire taken")
+  T.Near(by.RES_FIRE.after.melee, sv.before.melee, 1e-12, "resistance doesn't touch melee")
+  T.Ok(by.DEFENSE.after.table.miss > sv.before.table.miss, "defense: more misses")
+  -- with a shield: block and block value count
+  local st2 = MI.Copy(ctx.state)
+  st2.hasShield, st2.block, st2.blockValue = true, 5, 30
+  local e2, i2 = ns.SurvivalModel.EHP(st2, ctx)
+  local fake = setmetatable({ state = st2 }, { __index = ctx })
+  local sh = MI.Survival(fake, { ehp = e2, ehpInfo = i2 })
+  local sb = {}
+  for _, imp in ipairs(sh.impacts) do sb[imp.key] = imp end
+  T.Eq(sb.BLOCK.state, "ok"); T.Ok(sb.BLOCK.diff > 0, "block chance adds")
+  T.Eq(sb.BLOCK_VALUE.state, "ok"); T.Ok(sb.BLOCK_VALUE.after.blockedTaken < sh.before.blockedTaken, "block value: a blocked hit does less")
+  T.Ok(sh.before.table.block > 0, "blocks on the table")
+  OUT(string.format("    with a shield: +1%% block %+.1f EHP, +10 block value %+.1f EHP", sb.BLOCK.diff, sb.BLOCK_VALUE.diff))
+  -- no shield: block N/A; no parry on the sheet: parry N/A
+  if not ctx.state.hasShield then T.Eq(by.BLOCK.state, "na"); T.Eq(by.BLOCK_VALUE.state, "na") end
+  if (ctx.state.parry or 0) <= 0 then T.Eq(by.PARRY.state, "na") end
+  -- copies
+  st.after.table.hit = -1
+  T.Ok(ctx.base.ehpInfo.table.hit >= 0, "a copy")
+  -- no EHP: unknown, with why, no impacts made up
+  local none = MI.Survival(ctx, { why = { ehp = "no health on the sheet" } })
+  T.Eq(none.state, "unknown"); T.Eq(none.value, nil); T.Eq(none.impacts, nil)
+end)
+
+T.Test("MB M4: every class and spec: survivability's numbers, with a shield and parry where there are", function()
+  local n, shield, parry = 0, 0, 0
+  for class, trees in pairs(FOREVER_SPECS) do
+    for _, tree in ipairs(trees) do
+      local ctx = Ev.Context(MakeClassProfile(ns, class, tree), { targetOffset = 3, maxLevel = 60 })
+      local before = Dump(ctx)
+      local sv = MI.Snapshot(ctx).survival
+      local what = class .. " " .. tree
+      T.Eq(Dump(ctx), before, what .. ": context unchanged")
+      if ctx.base.ehp then
+        T.Eq(sv.value, ctx.base.ehp, what)
+        for _, imp in ipairs(sv.impacts) do
+          if imp.state == "ok" then
+            T.Ok(imp.diff >= -1e-9, what .. " " .. imp.key .. " never lowers EHP")
+            if imp.key == "BLOCK_VALUE" then shield = shield + 1 end
+            if imp.key == "PARRY" then parry = parry + 1 end
+          end
+        end
+        n = n + 1
+      else
+        T.Eq(sv.state, "unknown", what)
+      end
+    end
+  end
+  OUT(string.format("    %d specs; block value counted for %d (a shield), parry for %d", n, shield, parry))
+end)
+
+T.Test("MB M4: at the level cap with a raid chosen: the raid's magic share and schools, said", function()
+  local ctx = Ev.Context(MakeClassProfile(ns, "WARRIOR", "Protection"), { targetOffset = 3, maxLevel = 60, magicShare = 0.3,
+    magicSchools = { RES_FIRE = 3, RES_SHADOW = 1 }, bossSwing = 2000 })
+  local sv = MI.Snapshot(ctx).survival
+  T.Eq(sv.info.magicShare, 0.3); T.Ok(not sv.leveling)
+  T.Near(sv.info.schools.RES_FIRE.part, 0.75, 1e-12); T.Near(sv.info.schools.RES_SHADOW.part, 0.25, 1e-12)
+  T.Eq(sv.info.schools.RES_NATURE, nil, "a school the raid doesn't use: not in it")
+  T.Eq(sv.info.swingRaw, 2000, "the raid's boss swing")
+  local nat
+  for _, imp in ipairs(sv.impacts) do if imp.key == "RES_NATURE" then nat = imp end end
+  T.Near(nat.diff, 0, 1e-9, "nature resistance: worth nothing against this raid")
+end)
+
 T.Test("MB M2: Get keeps one snapshot per evaluation context; a rebuilt context, a new one", function()
   MOCK.Reset()
   local ns2 = LoadAddon()

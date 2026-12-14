@@ -417,6 +417,60 @@ function MI.Mana(ctx, base)
 end
 
 ---------------------------------------------------------------------------
+-- Survivability (milestone 4): effective health, the defenses behind it, and what a few points of
+-- each defensive stat add. Each change is SurvivalModel.EHP on StatEngine.Apply's copy of your
+-- stats (the same path as the stat weights), so nothing of yours is changed. Only stats given as
+-- points or % (what Forever's gear has) are used: no rating conversions.
+---------------------------------------------------------------------------
+MI.DEFENSIVE = {
+  { key = "STA", label = "+10 Stamina", delta = { STA = 10 } },
+  { key = "DEFENSE", label = "+10 Defense", delta = { DEFENSE_SKILL = 10 } },
+  { key = "DODGE", label = "+1% Dodge", delta = { DODGE_PCT = 1 } },
+  { key = "PARRY", label = "+1% Parry", delta = { PARRY_PCT = 1 }, need = "parry" },
+  { key = "BLOCK", label = "+1% Block", delta = { BLOCK_PCT = 1 }, need = "shield" },
+  { key = "BLOCK_VALUE", label = "+10 Block Value", delta = { BLOCK_VALUE = 10 }, need = "shield" },
+  { key = "ARMOR", label = "+100 Armor", delta = { ARMOR = 100 } },
+  { key = "RES_FIRE", label = "+10 Fire Resistance", delta = { RES_FIRE = 10 } },
+  { key = "RES_NATURE", label = "+10 Nature Resistance", delta = { RES_NATURE = 10 } },
+}
+
+-- the parts of an EHP result a page shows (copies)
+local function EhpParts(value, info, state)
+  return { value = value, health = state.health, taken = info.taken, melee = info.melee, spell = info.spell,
+    table = Copy(info.table), armorReduction = info.armorReduction, blockedTaken = info.blockedTaken, schools = Copy(info.schools) }
+end
+
+function MI.Survival(ctx, base)
+  local e, info = base.ehp, base.ehpInfo
+  if not e then return { state = "unknown", why = base.why and base.why.ehp or "not worked out" } end
+  local s = ctx.state
+  local out = { state = "ok", value = e, health = s.health, info = Copy(info), tank = ctx.tank or false,
+    canParry = (s.parry or 0) > 0, hasShield = s.hasShield or false, res = Copy(s.res), hpPerSTA = s.slope and s.slope.hpPerSTA,
+    leveling = ctx.magicShare == nil, impacts = {} }
+  out.before = EhpParts(e, info, s)
+  for _, d in ipairs(MI.DEFENSIVE) do
+    local imp = { key = d.key, label = d.label }
+    if d.need == "parry" and not out.canParry then
+      imp.state, imp.why = "na", "you can't parry (no parry on your character sheet)"
+    elseif d.need == "shield" and not out.hasShield then
+      imp.state, imp.why = "na", "you have no shield equipped: you don't block"
+    else
+      local s2 = ns.StatEngine.Apply(s, d.delta, ctx.talents)
+      local e2, i2 = ns.SurvivalModel.EHP(s2, ctx)
+      if e2 then
+        imp.state, imp.ehp, imp.diff = "ok", e2, e2 - e
+        imp.pct = (e2 - e) / e * 100
+        imp.after = EhpParts(e2, i2, s2)
+      else
+        imp.state, imp.why = "unknown", tostring(i2)
+      end
+    end
+    out.impacts[#out.impacts + 1] = imp
+  end
+  return out
+end
+
+---------------------------------------------------------------------------
 -- The character
 ---------------------------------------------------------------------------
 local function Character(ctx)
@@ -477,6 +531,7 @@ function MI.Snapshot(ctx)
   snap.abilities = { dps = MI.Abilities(ctx, base, "dps"), hps = MI.Abilities(ctx, base, "hps") }
   snap.default = MI.Default(ctx)
   snap.manaPlan = MI.Mana(ctx, base)
+  snap.survival = MI.Survival(ctx, base)
   for _, k in ipairs(snap.order) do snap.metrics[k] = Metric(ctx, k, base, incomplete) end
   return snap
 end

@@ -64,6 +64,7 @@ for i, s in ipairs(MB.SECTIONS) do s.index = i; BY_KEY[s.key] = s end
 BY_KEY.overview.build = function(page) MB.BuildOverview(page) end
 BY_KEY.dps.build = function(page) MB.BuildDPS(page) end
 BY_KEY.healing.build = function(page) MB.BuildHealing(page) end
+BY_KEY.survival.build = function(page) MB.BuildSurvival(page) end
 
 -- Where a number comes from (Methodology, and a tag next to each number in later builds)
 MB.SOURCES = {
@@ -833,6 +834,169 @@ function MB.BuildHealing(page)
     page.manaPart.visible = m.status ~= "na"
     page.mana.SetText(MB.ManaText(snap))
     page.manaTable.SetRows(MB.ManaRows(snap))
+  end
+end
+
+---------------------------------------------------------------------------
+-- Survivability (milestone 4): effective health, the defenses behind it, what each stat adds
+---------------------------------------------------------------------------
+local TABLE_ROWS = {
+  { "miss", "Misses you" }, { "dodge", "You dodge" }, { "parry", "You parry" }, { "block", "You block" },
+  { "crit", "Critical hit (double damage)" }, { "crush", "Crushing blow (150% damage)" }, { "hit", "Normal hit" },
+}
+local AVOID_COLOR, HIT_COLOR = { 0.35, 0.55, 0.85 }, { 0.75, 0.2, 0.2 }
+local SCHOOL_NAME = { RES_FIRE = "Fire", RES_FROST = "Frost", RES_NATURE = "Nature", RES_SHADOW = "Shadow", RES_ARCANE = "Arcane", RES_HOLY = "Holy" }
+local SCHOOL_ORDER = { "RES_FIRE", "RES_FROST", "RES_NATURE", "RES_SHADOW", "RES_ARCANE", "RES_HOLY" }
+
+-- the attack table as bars
+function MB.TableBars(t)
+  local out = {}
+  for _, r in ipairs(TABLE_ROWS) do
+    local v = t[r[1]] or 0
+    if v > 0 or r[1] == "hit" or r[1] == "miss" or r[1] == "dodge" then
+      local bad = r[1] == "crit" or r[1] == "crush" or r[1] == "hit"
+      out[#out + 1] = { label = r[2], frac = v / 100, text = string.format("%.1f%%", v), color = bad and HIT_COLOR or AVOID_COLOR }
+    end
+  end
+  return out
+end
+
+local function P1(v) return string.format("%.1f%%", (v or 0) * 100) end
+
+-- why a defensive stat changes your effective health: the numbers that moved
+function MB.ImpactText(sv, imp)
+  if imp.state ~= "ok" then return DIM .. (imp.state == "na" and "Not applicable: " or "Unknown: ") .. (imp.why or "") .. ".|r" end
+  local b, a = sv.before, imp.after
+  local lines = {}
+  local function changed(x, y, eps) return x and y and math.abs(x - y) > (eps or 1e-9) end
+  if changed(b.health, a.health, 0.01) then
+    local per = imp.key == "STA" and sv.hpPerSTA
+    lines[#lines + 1] = string.format("Health: %s -> %s%s", Num(b.health), Num(a.health),
+      per and (DIM .. string.format(" (%.1f a point of Stamina: your character sheet)", per) .. "|r") or "")
+  end
+  for _, r in ipairs(TABLE_ROWS) do
+    local x, y = b.table[r[1]] or 0, a.table[r[1]] or 0
+    if changed(x, y, 0.0005) then lines[#lines + 1] = string.format("%s: %.2f%% -> %.2f%%", r[2], x, y) end
+  end
+  if changed(b.armorReduction, a.armorReduction) then
+    lines[#lines + 1] = string.format("Armor cuts melee damage by %s -> %s", P1(b.armorReduction), P1(a.armorReduction))
+  end
+  if changed(b.blockedTaken, a.blockedTaken) then
+    lines[#lines + 1] = string.format("A blocked hit still does %s -> %s of its damage", P1(b.blockedTaken), P1(a.blockedTaken))
+  end
+  for _, k in ipairs(SCHOOL_ORDER) do
+    local x, y = b.schools and b.schools[k], a.schools and a.schools[k]
+    if x and y and changed(x.taken, y.taken) then
+      lines[#lines + 1] = string.format("%s spells: you take %s -> %s of them %s", SCHOOL_NAME[k], P1(x.taken), P1(y.taken),
+        DIM .. string.format("(%s is %s of all the damage you're modelled to take)", SCHOOL_NAME[k], P1(x.part * sv.info.magicShare)) .. "|r")
+    end
+  end
+  if #lines == 0 then lines[#lines + 1] = DIM .. "Nothing in the model moves: it's worth nothing here.|r" end
+  lines[#lines + 1] = string.format("You take %s -> %s of all damage. Effective health = health / that share: %s -> %s.",
+    P1(b.taken), P1(a.taken), Num(b.value), Num(a.value))
+  return table.concat(lines, "\n")
+end
+
+function MB.ImpactRows(sv)
+  local out = {}
+  for _, imp in ipairs(sv.impacts or {}) do
+    if imp.state == "ok" then
+      out[#out + 1] = { imp.label, Num(imp.ehp), string.format("%+.1f", imp.diff), string.format("%+.2f%%", imp.pct), key = imp.key,
+        detail = MB.ImpactText(sv, imp), colors = { [3] = imp.diff > 0.05 and { 0.3, 0.9, 0.4 } or nil } }
+    else
+      out[#out + 1] = { imp.label, DIM .. (imp.state == "na" and "N/A" or "Unknown") .. "|r", "", "", key = imp.key, detail = MB.ImpactText(sv, imp) }
+    end
+  end
+  return out
+end
+
+local function EhpText(snap)
+  local sv, m = snap.survival, snap.metrics.ehp
+  local value, color = MB.Value(m)
+  local lines = { GOLD .. "Effective health|r:  " .. color .. value .. "|r" }
+  if sv.state ~= "ok" then
+    lines[#lines + 1] = WARN .. "Unknown: " .. (sv.why or "") .. ".|r"
+    return table.concat(lines, "\n")
+  end
+  lines[#lines + 1] = DIM .. m.explain .. "|r"
+  lines[#lines + 1] = MB.PreventedText(m)
+  local i = sv.info
+  lines[#lines + 1] = string.format("Spells are %s of the damage you're modelled to take%s.", P1(i.magicShare),
+    sv.leveling and " (the default while leveling: a raid's mix only counts at the level cap)" or " (your raid's)")
+  if m.incomplete then lines[#lines + 1] = WARN .. "Incomplete: " .. m.incomplete .. ".|r" end
+  return table.concat(lines, "\n")
+end
+
+local function DefenseText(sv)
+  local i = sv.info
+  local lines = {}
+  lines[#lines + 1] = string.format("Armor: %s cuts melee damage by %s. %s", Num(i.armor), P1(i.armorReduction),
+    i.assumedK and (MB.SourceTag("Inferred") .. DIM .. " - Classic's armor formula for a level " .. i.attacker .. " attacker|r")
+      or (MB.SourceTag("Game data") .. DIM .. " - Blizzard's armor effectiveness, read in game|r"))
+  if sv.hasShield then
+    lines[#lines + 1] = string.format("Block value: %s off a blocked hit. An enemy's swing of %s (%s after armor): a blocked hit still does %s of it.",
+      Num(i.blockValue), Num(i.swingRaw), Num(i.swingRaw * (1 - i.armorReduction)), P1(i.blockedTaken))
+  else
+    lines[#lines + 1] = DIM .. "No shield equipped: you don't block.|r"
+  end
+  if not sv.canParry then lines[#lines + 1] = DIM .. "No parry on your character sheet: you can't parry.|r" end
+  lines[#lines + 1] = string.format("Defense: %d against a level %d attacker (weapon skill %d). Each point over its skill: 0.04%% more misses, dodges, parries and blocks, 0.04%% fewer crits.",
+    i.defense, i.attacker, i.attacker * 5)
+  return table.concat(lines, "\n")
+end
+
+function MB.ResRows(sv)
+  local rows = {}
+  for _, k in ipairs(SCHOOL_ORDER) do
+    local sc = sv.info.schools and sv.info.schools[k]
+    if sc then
+      rows[#rows + 1] = { SCHOOL_NAME[k], tostring(math.floor((sv.res and sv.res[k] or 0) + 0.5)), P1(sc.part * sv.info.magicShare), P1(sc.taken) }
+    end
+  end
+  return rows
+end
+
+function MB.BuildSurvival(page)
+  page.status = B.Text(page.col, ""); page.status.visible = false
+  local p1 = Part(page, 1, "Effective health", true).body
+  page.total = B.Text(p1, "")
+  page.takeBars = B.Bars(p1, 132)
+  page.inputs = B.Table(p1, { { "Input", 0 }, { "Source", 72 } })
+  local p2 = Part(page, 2, "Defenses", true).body
+  page.tableHead = B.Text(p2, "")
+  page.tableBars = B.Bars(p2, 150)
+  page.defense = B.Text(p2, "")
+  page.resTable = B.Table(p2, { { "Resistance", 0 }, { "Yours", 44, "RIGHT" }, { "Of all damage", 80, "RIGHT" }, { "You take", 60, "RIGHT" } })
+  page.resNote = B.Text(p2, DIM .. "Resistance cuts a spell by 75% x resistance / (5 x the attacker's level) on average, at most 75% (Classic's rule; Inferred).|r")
+  local p3 = Part(page, 3, "What each stat adds", true).body
+  page.impacts = B.Table(p3, { { "Change", 0 }, { "EHP", 56, "RIGHT" }, { "+EHP", 52, "RIGHT" }, { "%", 52, "RIGHT" } }, "survival/why")
+  B.Text(p3, DIM .. "Each line is that change alone, on top of your current gear, against the same enemies. They don't add up exactly. Click a line to see why it changes your effective health.|r")
+  function page.Refresh()
+    local snap = MB.Snapshot()
+    MB.UpdateGlance(snap)
+    local sv = snap.ok and snap.survival
+    if not snap.ok then NotRead(page, snap) else page.status.visible = false end
+    local ok = sv and sv.state == "ok"
+    page.total.SetText(snap.ok and EhpText(snap) or "")
+    for _, k in ipairs({ "takeBars", "inputs", "tableHead", "tableBars", "defense", "resTable", "resNote", "impacts" }) do page[k].visible = ok and true or false end
+    if not ok then return end
+    local i = sv.info
+    page.takeBars.SetBars({
+      { label = "Melee damage you take", frac = math.min(1, i.melee), text = P1(i.melee), color = TAKEN_COLOR },
+      { label = "Spell damage you take", frac = math.min(1, i.spell), text = P1(i.spell), color = TAKEN_COLOR },
+      { label = "All damage you take", frac = math.min(1, i.taken), text = P1(i.taken), color = TAKEN_COLOR },
+    })
+    local rows = {}
+    for _, inp in ipairs(snap.metrics.ehp.inputs or {}) do
+      rows[#rows + 1] = { inp.what .. (inp.note and ("\n" .. DIM .. inp.note .. "|r") or ""), inp.source, colors = { [2] = SOURCE_COLOR[inp.source] } }
+    end
+    page.inputs.SetRows(rows)
+    page.tableHead.SetText(string.format("A level %d enemy's melee attacks on you %s:", i.attacker,
+      DIM .. "(miss and crit: Blizzard's paper doll; dodge, parry, block: your sheet, moved for its level)|r"))
+    page.tableBars.SetBars(MB.TableBars(i.table))
+    page.defense.SetText(DefenseText(sv))
+    page.resTable.SetRows(MB.ResRows(sv))
+    page.impacts.SetRows(MB.ImpactRows(sv))
   end
 end
 
