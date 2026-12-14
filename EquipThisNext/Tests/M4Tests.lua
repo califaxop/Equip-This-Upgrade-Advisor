@@ -222,3 +222,25 @@ T.Test("0.4.2: wearing an untrained weapon: the baseline is at your trained skil
     canUse = true, effects = {}, modeled = {}, stats = { ITEM_MOD_STRENGTH_SHORT = 5 } }
   for _, n in ipairs(Ev.Compare(ctx, ring).best.notes) do T.Ok(not n:find("trained"), "no skill note on a ring") end
 end)
+
+T.Test("5.6.1: a two-hand item without weapon damage (Torch of Retribution) is no weapon: your swings go, not your old weapon kept", function()
+  local p = withAbilities(fixture(), true)
+  local ctx = Ev.Context(p, { targetOffset = 0 })
+  -- as Blizzard's tooltip shows it: Quest Item, Unique, Two-Hand, a Use line, no damage or speed
+  local torch = { link = "item:10515", itemID = 10515, name = "Torch of Retribution", loaded = true, equipLoc = "INVTYPE_2HWEAPON",
+    classID = 12, subclassID = 0, canUse = true, effects = { "Use: Use on a Sentry Brazier." }, modeled = {}, stats = {} }
+  local o = Ev.Compare(ctx, torch).best
+  T.Eq(o.status, "ok", "compared")
+  T.Ok(o.dps and o.dps < -50, "most of your damage goes with the weapon: " .. tostring(o.dps))
+  local weapon, note
+  for _, part in ipairs(o.parts) do if part.stat == "WEAPON" then weapon = part end end
+  T.Ok(weapon and weapon.dps < -50, "the weapon part shows it: " .. tostring(weapon and weapon.dps))
+  for _, n in ipairs(o.notes) do if n:find("no weapon damage") then note = true end end
+  T.Ok(note, "says why"); OUT(string.format("    torch: DPS %+.1f%%, weapon part %+.1f%%", o.dps, weapon.dps))
+  -- a real two-hander still keeps its own swing (and no such note)
+  local mace = { link = "item:2", itemID = 2, name = "Other Mace", loaded = true, equipLoc = "INVTYPE_2HWEAPON", classID = 2, subclassID = 5,
+    canUse = true, effects = {}, modeled = {}, stats = { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 35.6 }, weapon = { dps = 35.6, speed = 3.6 } }
+  local m = Ev.Compare(ctx, mace).best
+  T.Ok(m.dps > -50, "a real weapon: " .. m.dps)
+  for _, n in ipairs(m.notes) do T.Ok(not n:find("no weapon damage"), "no note on a real weapon") end
+end)

@@ -527,6 +527,8 @@ function Ev.Performance(state, ctx)
         if d2 then d, info = d2, info2; info.procStats = avg end
       end
     end
+    -- no weapon in the main hand (none, or one without weapon damage): no melee damage at all
+    if not d and state.noWeapon and not state.form then d, info = 0, { parts = {}, noWeapon = true } end
     out.dps, out.dpsInfo = d, info
     if not d then out.why.dps = info end
   end
@@ -767,7 +769,15 @@ function Ev.Evaluate(ctx, changes, label, notes, extra)
     local mhItem = changes[16] == nil and eq[16] or changes[16] or nil
     local ohItem = changes[17] == nil and eq[17] or changes[17] or nil
     weapons = { mh = weaponOf(mhItem) or false, oh = weaponOf(ohItem) or false, shield = isShield(ohItem) and true or false }
-    if not weapons.mh then weapons.mh = nil end
+    -- a new main hand without weapon damage (a quest torch...) is no weapon: your swings go, not
+    -- your old weapon kept (5.6.1). Unchanged main hand: the worn one, as read
+    if not weapons.mh and changes[16] == nil then weapons.mh = nil end
+    if weapons.mh == false and changes[16] and ctx.melee then
+      local n = {}
+      for _, x in ipairs(notes or {}) do n[#n + 1] = x end
+      notes = n
+      notes[#notes + 1] = "no weapon damage: your melee swings aren't counted"
+    end
   end
   if changes[18] ~= nil and ctx.ranged then
     weapons = weapons or {}
@@ -786,7 +796,6 @@ function Ev.Evaluate(ctx, changes, label, notes, extra)
   for _, e in ipairs(Ev.EffectsOf(newItems)) do effects[#effects + 1] = e; effectsChange = true end
   local s = ns.StatEngine.Apply(ctx.state, delta, ctx.talents, weapons)
   s.effects = effects
-  if weapons and weapons.mh == nil and changes[16] == false then s.swing, s.speed = nil, nil end
   s.effects = effects
   local p = Ev.Performance(s, ctx)
   local untrainedNote

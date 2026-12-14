@@ -297,7 +297,8 @@ function SE.Apply(state, delta, talents, weapons)
   s.regenCast = (state.regenCast or 0) + g("MP5") / 5 + g("SPI") * (state.slope.regenPerSPI or 0)    -- (attack speed % from a proc or use effect, averaged)      -- (the survival model counts block only with a shield)
   if weapons then
     -- a weapon change: main hand, off-hand (false = none), shield
-    s.mh = weapons.mh or state.mh
+    -- (mh = false: a main hand with no weapon damage, or none: no weapon swings at all)
+    if weapons.mh == false then s.mh, s.noWeapon = nil, true else s.mh = weapons.mh or state.mh end
     if weapons.oh == false then s.oh = nil elseif weapons.oh then s.oh = weapons.oh else s.oh = state.oh end
     if weapons.shield ~= nil then s.hasShield = weapons.shield end
     if state.form then

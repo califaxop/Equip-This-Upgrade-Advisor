@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.6.1
+
+- We've fixed items that go in your weapon slot but have no weapon damage (like the Torch of Retribution quest item) being judged as if you kept your current weapon's damage: they now count as no weapon, so they show as the big downgrade they are.
+
 ## 5.6.0
 
 - We've added build presets you can link to sets in Blizzard's Equipment Manager: click the gear icon on a set, then "Equip This! build", and pick a preset in the small Build Presets window. Putting that set on switches Equip This! to it, so a tank set is judged for tanking and a healing set for healing.
