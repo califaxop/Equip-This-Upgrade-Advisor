@@ -29,11 +29,14 @@ function R.DPS(state, ctx)
   local per = (t.hit + t.crit * R.CRIT_MULT) / 100
   local speedMult = 1 + (state.rangedHaste or 0) / 100
   local dps = state.rangedSwing / state.rangedSpeed * per * speedMult
-  local parts = { { name = "auto shot", dps = dps, school = "Physical" } }
+  local parts = { { name = "auto shot", dps = dps, school = "Physical",
+    calc = { kind = "autoShot", swing = state.rangedSwing, speed = state.rangedSpeed, haste = state.rangedHaste or 0, speedMult = speedMult,
+      table = t, perSwing = per, perHit = state.rangedSwing * per, perMin = speedMult / state.rangedSpeed * 60 } } }
   for name, ph in pairs(ctx.rotation and ctx.rotation.physical or {}) do
     if ph.ranged then
-      local d = ph.k * ns.Evaluator.PhysicalScale(state, ctx, true)
-      parts[#parts + 1] = { name = name, dps = d, school = "Physical" }
+      local scale = ns.Evaluator.PhysicalScale(state, ctx, true)
+      local d = ph.k * scale
+      parts[#parts + 1] = { name = name, dps = d, school = "Physical", calc = { kind = "physical", k = ph.k, scale = scale, ranged = true } }
       dps = dps + d
     end
   end

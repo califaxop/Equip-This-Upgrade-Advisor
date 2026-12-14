@@ -327,11 +327,13 @@ T.Test("5.5.0: seven sections; each page is made once and kept", function()
   cf:Hide(); OpenPanel(); ClickTab(MB.tab)
   T.Eq(made, n, "no frames made on switching, refreshing or reopening")
   T.Eq(MB.current, "method", "reopens on the section you left")
-  -- every section's parts start with the first open
+  -- every section's parts start with the first open (Methodology: the sources and its first part;
+  -- DPS: the total and the abilities; Healing: all three)
+  local OPEN = { method = 2, dps = 2, healing = 3 }
   for _, s in ipairs(MB.SECTIONS) do
     local p = MB.pages[s.key]
     T.Ok(#p.parts >= 2, s.key .. " has parts")
-    local first = s.sources and 2 or 1    -- (Methodology: the sources, then its first part, both open)
+    local first = OPEN[s.key] or 1
     for i, part in ipairs(p.parts) do T.Eq(part.IsOpen(), i <= first, s.key .. " part " .. i .. " open") end
   end
   T.Ok(MB.pages.method.sources, "Methodology: the source classes")
@@ -529,6 +531,139 @@ T.Test("5.5.0 M2: the page reads the numbers again when they change, only while 
   -- the settings synced (build, raid, spec): the context starts over, the page follows
   ns.Bridge.Sync(); MOCK.RunTimers()
   T.Eq(MI.builds, b + 3)
+end)
+
+local function plain(t) return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+
+T.Test("5.5.0 M3: DPS: a row per ability with the inspector's numbers; a row opens on its calculation", function()
+  local ns, cf = loadEQT()
+  local MB, MI, E = ns.ModelBreakdown, ns.Engine.ModelInspector, ns.Engine
+  OpenPanel(); ClickTab(MB.tab)
+  MB.Select("dps")
+  local page = MB.pages.dps
+  local snap = MI.Get()
+  T.Ok(snap.ok, tostring(snap.why))
+  local rows = page.table.data
+  T.Ok(#rows > 0, "rows"); T.Eq(#rows, #snap.abilities.dps, "a row per ability")
+  for i, r in ipairs(snap.abilities.dps) do
+    T.Eq(rows[i].key, r.name); T.Eq(rows[i][1], MB.PartName(r.name)); T.Eq(rows[i][4], MB.Num(r.value, 1), r.name .. "'s DPS")
+    T.Eq(rows[i][6], r.source, r.name .. "'s source")
+    OUT(string.format("    %s | %s | %s | %s | %s | %s", plain(rows[i][1]), plain(rows[i][2]), plain(rows[i][3]), rows[i][4], rows[i][5], rows[i][6]))
+  end
+  T.Ok(page.total.fs:GetText():find(MB.Num(snap.metrics.dps.value, 1), 1, true), "the total")
+  -- a row opens on a click: its calculation under it; another click closes it; no frames made
+  local r1 = page.table.rows[1]
+  T.Ok(r1 and r1:IsShown(), "the first row shows")
+  local n = made
+  r1:Click()
+  T.Ok(MB.expanded["dps/calc/" .. rows[1].key], "remembered open")
+  local text = r1.detail:GetText() or ""
+  T.Ok(r1.detail:IsShown() and text:find("How:") and text:find("Game data"), text)
+  for line in plain(text):gmatch("[^\n]+") do OUT("      " .. line) end
+  T.Ok(plain(r1.cells[1]:GetText()):find("^%- "), "marked open")
+  r1:Click()
+  T.Ok(not r1.detail:IsShown() and plain(r1.cells[1]:GetText()):find("^%+ "), "closed again")
+  T.Eq(made, n, "no frames made opening and closing a row")
+  -- how often: the default rotation's text while nothing is learned
+  T.Ok(page.rotNote.fs:GetText() ~= "", "how often: said")
+  -- a learned rotation: shown next to the default one
+  local ctx = E.Context()
+  local spell
+  for name, sp in pairs(ctx.spells or {}) do if sp.kind == "damage" and not spell then spell = name end end
+  if spell then
+    local key = E.Evaluator.RotationKey(E.profile)
+    E.db.rotation = { [key] = { source = "measured", auto = true, fights = 14, uptime = 0.6, rates = { [spell] = 0.05 }, strikes = {} } }
+    E.evalContext = nil
+    MB.Refresh()
+    snap = MI.Get()
+    T.Eq(snap.rotation.class, "Learned")
+    T.Ok(snap.default, "a default to compare with")
+    T.Ok(page.total.fs:GetText():find("Without what it learned"), page.total.fs:GetText())
+    local found
+    for _, r in ipairs(page.rotTable.data) do if r[1] == MB.PartName(spell) then found = r end end
+    T.Ok(found and found[2] == "3.0" and found[4] == "Learned", spell .. " at 3 a minute, learned")
+    OUT("    learned: " .. plain(page.total.fs:GetText()):gsub("\n", " / "))
+    E.db.rotation = nil; E.evalContext = nil; MB.Refresh()
+  else
+    OUT("    (no damage spells read on this character: the learned rotation isn't checked here)")
+  end
+  T.Eq(E.errors.count, 0, "no engine errors")
+end)
+
+T.Test("5.5.0 M3: Healing: theoretical, overhealing unavailable; mana for those who use it", function()
+  local ns, cf = loadEQT()
+  local MB, MI, E = ns.ModelBreakdown, ns.Engine.ModelInspector, ns.Engine
+  OpenPanel(); ClickTab(MB.tab)
+  MB.Select("healing")
+  local page = MB.pages.healing
+  local snap = MI.Get()
+  local h = snap.metrics.hps
+  T.Eq(#page.table.data, #snap.abilities.hps, "a row per heal")
+  if h.state == "ok" then T.Ok(page.overheal.visible ~= false and page.overheal.fs:GetText():find("Unavailable"), "overhealing: unavailable")
+  else T.Ok(page.none.fs:GetText():find(h.state == "na" and "Not applicable" or "Unknown"), page.none.fs:GetText()) end
+  local m = snap.manaPlan
+  OUT("    mana: " .. tostring(m.status) .. "; " .. plain(page.mana.fs:GetText()):gsub("\n", " / "))
+  T.Eq(page.manaPart.visible ~= false, m.status ~= "na", "the mana part for mana users only")
+  T.Ok(page.mana.fs:GetText():find(m.label or "You don't use mana", 1, true), "its status")
+  for _, r in ipairs(page.manaTable.data) do OUT("      " .. r[1] .. ": " .. r[2] .. " (" .. r[3] .. ")") end
+  -- heals in the rotation: rows with their calculation, mana per cast
+  local ctx = E.Context()
+  local heal
+  for name, sp in pairs(ctx.spells or {}) do if sp.kind == "heal" and (sp.mana or 0) > 0 and not heal then heal = name end end
+  if heal then
+    local key = E.Evaluator.RotationKey(E.profile)
+    E.db.rotation = { [key] = { source = "measured", auto = true, fights = 12, uptime = 1, rates = { [heal] = 0.2 }, strikes = {} } }
+    E.evalContext = nil
+    MB.Refresh()
+    snap = MI.Get()
+    T.Eq(snap.metrics.hps.state, "ok")
+    T.Eq(page.table.data[1].key, heal); T.Eq(page.table.data[1][3], "12.0", "12 casts a minute")
+    page.table.rows[1]:Click()
+    local text = plain(page.table.rows[1].detail:GetText())
+    T.Ok(text:find("Mana a cast") and text:find("per point of mana") and text:find("healing power"), text)
+    T.Ok(page.overheal.fs:GetText():find("Unavailable"), "overhealing said")
+    m = snap.manaPlan
+    T.Ok(m.status == "sustainable" or m.status == "partial" or m.status == "unsustainable" or m.status == "insufficient", tostring(m.status))
+    OUT("    with " .. heal .. ": mana " .. tostring(m.status) .. "; " .. plain(page.mana.fs:GetText()):gsub("\n", " / "))
+    E.db.rotation = nil; E.evalContext = nil; MB.Refresh()
+  else
+    OUT("    (no heals with a mana cost read on this character: heal rows aren't checked here)")
+  end
+  T.Eq(E.errors.count, 0, "no engine errors")
+end)
+
+T.Test("5.5.0 M3: a step's value and an ability's calculation as text", function()
+  local ns = loadEQT()
+  local MB = ns.ModelBreakdown
+  T.Eq(MB.StepValue(12.345, "%"), "12.3%"); T.Eq(MB.StepValue(2.6, "s"), "2.6 s"); T.Eq(MB.StepValue(3, "s"), "3 s")
+  T.Eq(MB.StepValue(17.24, "/min"), "17.2 a minute"); T.Eq(MB.StepValue(0.4286, "x"), "0.429")
+  T.Eq(MB.StepValue(1234.6, ""), "1,235"); T.Eq(MB.StepValue(42.26, ""), "42.3")
+  T.Ok(MB.StepValue(nil, "%"):find("not known"), "nil: not known, never 0")
+  local r = { name = "Lightning Bolt", steps = { { what = "Base damage", value = 200, unit = "", source = "Game data", note = "Blizzard's spell data" } },
+    formula = "damage a cast = base x ..." }
+  local t = plain(MB.CalcText(r, { perMin = { ["Lightning Bolt"] = 4 }, value = { ["Lightning Bolt"] = 30 } }))
+  T.Ok(t:find("Base damage: 200  Game data %- Blizzard's spell data") and t:find("How: damage a cast") and t:find("30.0 a second, 4.0 a minute"), t)
+  T.Ok(plain(MB.CalcText(r, { perMin = {}, value = {} })):find("not used"), "the default doesn't use it")
+  -- an ability without a cast count (its damage share only): a dash, not 0
+  local rows = MB.AbilityRows({ { name = "Mortal Strike", value = 40, share = 0.3, source = "Assumed", steps = {} } })
+  T.Eq(plain(rows[1][2]), "-"); T.Eq(plain(rows[1][3]), "-"); T.Eq(rows[1][4], "40.0")
+  -- every class and spec: rows, calculations and mana text without an error
+  local E, n = ns.Engine, 0
+  for class, trees in pairs(FOREVER_SPECS) do
+    for _, tree in ipairs(trees) do
+      local ctx = E.Evaluator.Context(MakeClassProfile(E, class, tree), { targetOffset = 3, maxLevel = 60 })
+      local snap = E.ModelInspector.Snapshot(ctx)
+      for _, key in ipairs({ "dps", "hps" }) do
+        for _, row in ipairs(MB.AbilityRows(snap.abilities[key], snap.default)) do
+          T.Ok(row.detail ~= "" and not row.detail:find("nil"), class .. " " .. tree .. " " .. row.key)
+          n = n + 1
+        end
+      end
+      T.Ok(MB.ManaText(snap) ~= "", class .. " " .. tree .. ": mana")
+      MB.ManaRows(snap); MB.RotationRows(snap)
+    end
+  end
+  OUT("    " .. n .. " rows' calculations")
 end)
 
 -- (put the plain mock back for the files after this)

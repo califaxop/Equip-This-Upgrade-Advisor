@@ -502,6 +502,18 @@ function Ev.Context(profile, settings)
   return ctx
 end
 
+-- Mana over a fight (milestone 6): you can spend your pool plus what you regain while casting, over
+-- ctx.fightLength seconds (else Ev.FIGHT_LENGTH); a rotation that costs more is cast that much less
+-- (limit). cost: mana a second. oom: seconds of nonstop casting before you run dry (nil: never).
+function Ev.ManaBudget(state, ctx, cost)
+  if not (cost and cost > 0 and state.manaMax and state.manaMax > 0) then return nil end
+  local T = ctx.fightLength or Ev.FIGHT_LENGTH
+  local regen = state.regenCast or 0
+  local avail = state.manaMax / T + regen
+  return { cost = cost, available = avail, limit = math.min(1, avail / cost), fight = T, pool = state.manaMax, regen = regen,
+    oom = cost > regen and state.manaMax / (cost - regen) or nil }
+end
+
 function Ev.Performance(state, ctx)
   local out = { why = {} }
   if ctx.melee then
@@ -540,10 +552,10 @@ function Ev.Performance(state, ctx)
     -- rotation measured in your own fights: you cast that much there (regen and drinking between
     -- fights included)
     local measured = ctx.rotation and ctx.rotation.source == "measured"
-    if mana > 0 and state.manaMax and state.manaMax > 0 and not measured then
-      local T = ctx.fightLength or Ev.FIGHT_LENGTH
-      local avail = state.manaMax / T + (state.regenCast or 0)
-      local limit = math.min(1, avail / mana)
+    out.spellMana = mana
+    local budget = not measured and Ev.ManaBudget(state, ctx, mana)
+    if budget then
+      local limit = budget.limit
       if limit < 1 then
         sd, sh = sd * limit, sh * limit
         for _, p in ipairs(sparts) do
@@ -551,7 +563,7 @@ function Ev.Performance(state, ctx)
           if p.hps then p.hps = p.hps * limit end
         end
       end
-      out.manaInfo = { cost = mana, available = avail, limit = limit, fight = T }
+      out.manaInfo = budget
     end
     if sd > 0 then
       out.dpsInfo = out.dpsInfo or { parts = {} }

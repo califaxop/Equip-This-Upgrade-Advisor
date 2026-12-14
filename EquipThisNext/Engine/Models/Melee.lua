@@ -128,7 +128,11 @@ function M.DPS(state, ctx)
     speedMult = speedMult * (1 + f.haste * flurryUp)
   end
   local dps = state.swing / state.speed * perSwing * speedMult
-  local parts = { { name = "auto attack", dps = dps, school = "Physical" } }
+  -- (calc on each part: the numbers it was worked out from, for the Model Breakdown; not used here)
+  local parts = { { name = "auto attack", dps = dps, school = "Physical",
+    calc = { kind = "auto", swing = state.swing, speed = state.speed, haste = state.haste or 0, speedMult = speedMult,
+      flurry = flurryUp, flurryHaste = f and f.haste or 0, table = t, perSwing = perSwing,
+      perHit = state.swing * perSwing, perMin = speedMult / state.speed * 60 } } }
   local landed = { mh = speedMult / state.speed * (t.hit + t.glance + t.crit) / 100, oh = 0 }
   local ohDps
   if dw and state.oh.speed and state.oh.speed > 0 then
@@ -138,7 +142,10 @@ function M.DPS(state, ctx)
     local ohSwing = (state.oh.dps + (state.AP or 0) / 14) * state.oh.speed * M.OFFHAND_DAMAGE
     ohDps = ohSwing / state.oh.speed * (to.hit + to.glance * (1 - to.glancePenalty) + to.crit * M.CRIT_MULT) / 100 * speedMult
     dps = dps + ohDps
-    parts[#parts + 1] = { name = "off-hand", dps = ohDps, school = "Physical" }
+    local ohPer = (to.hit + to.glance * (1 - to.glancePenalty) + to.crit * M.CRIT_MULT) / 100
+    parts[#parts + 1] = { name = "off-hand", dps = ohDps, school = "Physical",
+      calc = { kind = "offhand", swing = ohSwing, speed = state.oh.speed, speedMult = speedMult, skill = ohSkill, table = to,
+        perSwing = ohPer, perHit = ohSwing * ohPer, perMin = speedMult / state.oh.speed * 60, share = M.OFFHAND_DAMAGE } }
     landed.oh = speedMult / state.oh.speed * (to.hit + to.glance + to.crit) / 100
   end
   local assumed = {}
@@ -155,7 +162,9 @@ function M.DPS(state, ctx)
       -- how often: learned from your fights (/eqn measure: shocks share the global cooldown), else on cooldown
       local casts = learned[st.name] or 1 / st.cooldown
       local d = casts * state.swing * st.weaponPct / 100 * (1 + (abilityPct[st.name] or 0) / 100) * (y.hit + y.crit * M.CRIT_MULT) / 100
-      parts[#parts + 1] = { name = st.name, dps = d, rate = casts, perMin = casts * 60, school = "Physical", cooldown = st.cooldown, perCast = d / casts }
+      parts[#parts + 1] = { name = st.name, dps = d, rate = casts, perMin = casts * 60, school = "Physical", cooldown = st.cooldown, perCast = d / casts,
+        calc = { kind = "strike", swing = state.swing, weaponPct = st.weaponPct, bonusPct = abilityPct[st.name] or 0, table = y,
+          learned = learned[st.name] ~= nil } }
       dps = dps + d
       landed.mh = landed.mh + casts * (y.hit + y.crit) / 100
     end
@@ -163,8 +172,9 @@ function M.DPS(state, ctx)
   -- physical abilities learned from your fights or the logs (Mortal Strike, Sinister Strike...)
   for name, ph in pairs(ctx.rotation and ctx.rotation.physical or {}) do
     if not ph.ranged then
-      local d = ph.k * ns.Evaluator.PhysicalScale(state, ctx, false, name)
-      parts[#parts + 1] = { name = name, dps = d, school = "Physical" }
+      local scale = ns.Evaluator.PhysicalScale(state, ctx, false, name)
+      local d = ph.k * scale
+      parts[#parts + 1] = { name = name, dps = d, school = "Physical", calc = { kind = "physical", k = ph.k, scale = scale } }
       dps = dps + d
     end
   end
@@ -174,7 +184,9 @@ function M.DPS(state, ctx)
     local lambda = M.ProcRate({ chance = imb.chance, icd = imb.icd }, landed.mh, state.speed)
     local per = (state.swing + (imb.ap or 0) / SE_AP_PER_DPS() * state.speed) * perSwing
     local d = lambda * (imb.attacks or 1) * per
-    parts[#parts + 1] = { name = imb.name or "Windfury", dps = d, procsPerMin = lambda * 60, school = "Physical" }
+    parts[#parts + 1] = { name = imb.name or "Windfury", dps = d, procsPerMin = lambda * 60, school = "Physical",
+      calc = { kind = "windfury", chance = imb.chance, icd = imb.icd or 0, attacks = imb.attacks or 1, ap = imb.ap or 0,
+        hitsPerMin = landed.mh * 60, perHit = per, perProc = per * (imb.attacks or 1) } }
     dps = dps + d
   end
   -- item procs: damage and extra attacks
@@ -190,7 +202,9 @@ function M.DPS(state, ctx)
         d = lambda * (e.attacks or 1) * state.swing * perSwing
       end
       parts[#parts + 1] = { name = e.item or "item proc", dps = d, procsPerMin = lambda * 60, rateSource = e.rate and e.rate.source,
-        school = e.kind == "procDamage" and e.school or "Physical" }
+        school = e.kind == "procDamage" and e.school or "Physical",
+        calc = { kind = e.kind, avg = e.avg, attacks = e.attacks or 1, rate = e.rate, hitsPerMin = hits * 60,
+          perProc = lambda > 0 and d / lambda or nil, spellMiss = e.kind == "procDamage" and ns.SpellModel.Miss(state, ctx) or nil } }
       if e.rate and e.rate.source == "assumed" then assumed[#assumed + 1] = (e.item or "an item") .. "'s proc rate" end
       dps = dps + d
     end

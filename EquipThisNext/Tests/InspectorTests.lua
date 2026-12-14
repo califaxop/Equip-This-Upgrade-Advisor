@@ -165,6 +165,117 @@ T.Test("MB M2: where the numbers come from, and learning, from the saved fight d
   T.Ok(text:find("default while leveling") and not text:find("raid"), text)
 end)
 
+-- M3: ability by ability
+local function checkRows(what, rows, total, limit)
+  local s = 0
+  for i, r in ipairs(rows) do
+    s = s + r.value
+    if i > 1 then T.Ok(r.value <= rows[i - 1].value, what .. ": largest first") end
+    T.Ok(r.source, what .. " " .. r.name .. ": a source"); T.Ok(#r.steps > 0, what .. " " .. r.name .. ": steps")
+    T.Ok(r.kind ~= "other", what .. " " .. r.name .. ": a calculation recorded")
+    if r.perCast and r.perMin then
+      -- the table's own numbers give its DPS (spells: less when mana runs short)
+      local expect = r.perCast * r.perMin / 60 * ((r.kind == "spell" or r.kind == "heal") and (limit or 1) or 1)
+      T.Near(r.value, expect, 1e-6 * math.max(1, r.value), what .. " " .. r.name .. ": per cast x a minute = its DPS")
+    end
+  end
+  if total then T.Near(s, total, 1e-6, what .. ": rows add up to the total") end
+end
+
+T.Test("MB M3: ability rows: per cast x a minute = DPS, every class and spec; reading changes nothing", function()
+  local n = 0
+  for class, trees in pairs(FOREVER_SPECS) do
+    for _, tree in ipairs(trees) do
+      local ctx = Ev.Context(MakeClassProfile(ns, class, tree), { targetOffset = 3, maxLevel = 60 })
+      local before = Dump(ctx)
+      local snap = MI.Snapshot(ctx)
+      local what = class .. " " .. tree
+      local limit = ctx.base.manaInfo and ctx.base.manaInfo.limit
+      checkRows(what .. " dps", snap.abilities.dps, ctx.base.dps, limit)
+      checkRows(what .. " hps", snap.abilities.hps, ctx.base.hps, limit)
+      T.Ok(snap.manaPlan and snap.manaPlan.status, what .. ": mana status")
+      T.Eq(Dump(ctx), before, what .. ": context unchanged")
+      n = n + #snap.abilities.dps + #snap.abilities.hps
+    end
+  end
+  OUT("    " .. n .. " rows")
+  -- the level 42 Shaman: auto attack's steps are the model's own numbers
+  local ctx = Ev.Context(fixture(), { targetOffset = 3 })
+  local snap = MI.Snapshot(ctx)
+  local auto
+  for _, r in ipairs(snap.abilities.dps) do if r.name == "auto attack" then auto = r end end
+  T.Ok(auto, "auto attack row")
+  local c = ctx.base.dpsInfo.parts[1].calc
+  T.Eq(auto.perCast, c.perHit); T.Eq(auto.perMin, c.perMin)
+  local hit = 0
+  for _, st in ipairs(auto.steps) do if st.what == "Normal hits" then hit = st.value end end
+  T.Eq(hit, ctx.base.dpsInfo.table.hit, "the attack table's")
+  for _, r in ipairs(snap.abilities.dps) do
+    OUT(string.format("    %s: %.1f dps, %s a cast, %s a minute (%s)", r.name, r.value, r.perCast and string.format("%.1f", r.perCast) or "-",
+      r.perMin and string.format("%.1f", r.perMin) or "-", r.source))
+  end
+  -- the steps are copies
+  auto.steps[1].value = -1
+  T.Ok(ctx.base.dpsInfo.parts[1].calc.swing > 0, "a copy")
+end)
+
+T.Test("MB M3: a learned rotation is shown next to the default one, worked out on a copy", function()
+  local p = fixture()
+  local key = Ev.RotationKey(p)
+  local rot = { source = "measured", auto = true, fights = 14, uptime = 0.6,
+    rates = { ["Lightning Bolt"] = 0.05, ["Earth Shock"] = 0.02, ["Healing Wave"] = 0.01 }, strikes = {} }
+  local ctx = Ev.Context(p, { targetOffset = 3, rotation = { [key] = rot } })
+  T.Eq(ctx.rotation.source, "measured")
+  local before = Dump(ctx)
+  local snap = MI.Snapshot(ctx)
+  T.Eq(Dump(ctx), before, "context unchanged")
+  local d = snap.default
+  T.Ok(d, "a default to compare with")
+  local alt = setmetatable({ rotation = Ev.Rotation(ctx, nil) }, { __index = ctx })
+  local want = Ev.Performance(MI.Copy(ctx.state), alt)
+  T.Eq(d.dps, want.dps, "the default's DPS: the evaluator's"); T.Eq(d.class, (MI.RotationSource(alt.rotation)))
+  -- the learned spells' rows: Learned, with its casts a minute
+  for _, r in ipairs(snap.abilities.dps) do
+    if r.name == "Lightning Bolt" then T.Eq(r.source, "Learned"); T.Near(r.perMin, 3, 1e-9) end
+  end
+  -- a copy of the stats gives the same numbers as the real ones
+  T.Eq(Ev.Performance(MI.Copy(ctx.state), ctx).dps, ctx.base.dps, "Performance on a copy = on yours")
+  -- the default rotation itself: nothing to compare with
+  T.Eq(MI.Snapshot(Ev.Context(fixture(), { targetOffset = 3 })).default, nil)
+  -- mana for a measured rotation: not cut (you cast that much in your fights), still rated
+  -- (this fixture has no mana pool on its sheet: not known, rather than "no mana")
+  local m = snap.manaPlan
+  T.Eq(m.status, "insufficient"); T.Ok(m.why:find("pool"), m.why)
+  local p2 = fixture()
+  p2.stats.values["manaMax.value"] = 2400
+  local ctx2 = Ev.Context(p2, { targetOffset = 3, rotation = { [key] = rot } })
+  local m2 = MI.Snapshot(ctx2).manaPlan
+  T.Ok(m2.measured and m2.status ~= "na" and m2.status ~= "insufficient" and m2.label, tostring(m2.status))
+  T.Eq(ctx2.base.manaInfo, nil, "a measured rotation isn't cut for mana")
+end)
+
+T.Test("MB M3: mana: sustainable, partially, unsustainable, insufficient; none for no mana", function()
+  local ctx = Ev.Context(fixture(), { targetOffset = 3 })
+  local function plan(cost, regen, pool, source)
+    local fake = setmetatable({ state = setmetatable({ manaMax = pool, regenCast = regen }, { __index = ctx.state }),
+      rotation = { source = source or "assumed" }, fightLength = 180 }, { __index = ctx })
+    return MI.Mana(fake, { spellMana = cost })
+  end
+  T.Eq(plan(5, 6, 3000).status, "sustainable", "regen covers it")
+  local p = plan(20, 5, 3000)   -- 3000 / 15 = 200 s >= 180
+  T.Eq(p.status, "partial"); T.Near(p.oom, 200, 1e-9); T.Eq(p.limit, 1)
+  local u = plan(40, 5, 3000)   -- 3000 / 35 = 86 s
+  T.Eq(u.status, "unsustainable"); T.Ok(u.limit < 1); T.Eq(u.label, "Unsustainable")
+  T.Eq(plan(40, 5, 3000, "none").status, "insufficient")
+  T.Eq(plan(0, 5, 3000).status, "sustainable", "no spells: nothing to run out of")
+  T.Eq(plan(10, 5, 0).status, "insufficient", "a shaman, no pool read: not known")
+  local warrior = Ev.Context(MakeClassProfile(ns, "WARRIOR", "Arms"), { targetOffset = 3, maxLevel = 60 })
+  T.Eq(MI.Mana(warrior, warrior.base).status, "na", "a warrior: no mana")
+  -- the same budget as the evaluator's
+  local b = Ev.ManaBudget({ manaMax = 3000, regenCast = 5 }, { fightLength = 180 }, 40)
+  T.Eq(u.limit, b.limit); T.Eq(u.available, b.available)
+end)
+
 T.Test("MB M2: Get keeps one snapshot per evaluation context; a rebuilt context, a new one", function()
   MOCK.Reset()
   local ns2 = LoadAddon()

@@ -95,3 +95,36 @@ client UI source (Blizzard_UIPanels_Game/Camelot). It records what the later mil
   - `InspectorTests.lua` checks the four numbers against `Performance` and EHP against `Survival.EHP`, on the level 42 Shaman fixture and all 27 class specs.
   - It also checks that parts add up to totals and shares to 100%, that nothing is mutated (deep dumps of the context, profile and saved data), the value states, the learning statuses, and the cache.
   - `MBTests.lua` checks the page and At a glance against the inspector, the leveling EHP inputs, that refreshing creates no frames, the Incomplete state, and refresh only while open.
+
+## Milestone 3: DPS, Healing and mana
+- **Engine changes (additive; no result changes):**
+  - Each model part now carries a `calc` record of the numbers it was worked out from: swing, speed, the attack table, Flurry, weapon %, item bonus, proc chance or rate, and landed hits a minute. This covers `Melee.DPS` (auto attack, off-hand, strikes, physical abilities, Windfury, item procs) and `Ranged.DPS` (Auto Shot, physical).
+  - `SpellModel.PerCast(sp, state, ctx, out)` fills `out` with the power, crit, landing share, and direct and over-time parts it summed. The formula is the same one.
+  - `Evaluator.ManaBudget(state, ctx, cost)` is Performance's mana formula, moved out unchanged (pool / fight length + regen while casting). It also gives `oom`, the seconds of nonstop casting before the pool runs dry.
+  - `Performance` now keeps `spellMana`, the rotation's mana a second.
+- **Inspector:**
+  - `Abilities(ctx, base, key)` gives one row per part: its value, share, per cast, a minute, source, the steps (what, value, unit, source, note) and the formula in words.
+  - `Default(ctx)` applies when the rotation is learned or measured. It runs the same `Performance` with `Evaluator.Rotation(ctx, nil)` on a copy of your stats in a context that reads through to yours, so nothing of yours is written. It returns the default's DPS, HPS and each ability's a-minute and value.
+  - `Mana(ctx, base)` gives the mana status:
+    - **Sustainable:** regen covers the cost, or no spells cost mana.
+    - **Partially sustainable:** you run dry, but only after the fight length.
+    - **Unsustainable:** you run dry before the fight ends.
+    - **Insufficient data:** your spells aren't counted yet, or a mana class has no pool read.
+    - Warriors and rogues get N/A.
+- **Sources per ability:**
+  - **Auto attacks:** Game data (the weapon's speed).
+  - **Strikes:** Learned or Measured once learned; Assumed (on cooldown) before.
+  - **Spells and physical abilities:** the rotation's source.
+  - **Windfury:** Game data.
+  - **Item procs:** Game data, or Assumed (Warcraft Logs or once a minute).
+  - **Physical abilities:** no cast count (the meter counts damage, not casts), so "a cast" and "a min" show "-", never 0.
+- **Overhealing:** Blizzard's damage meter (C_DamageMeter, DamageMeterCombatSpell) has no overhealing field, only overkill for damage. So effective healing is shown as Unavailable, and HPS is labelled theoretical.
+- **Mana for learned rotations:** `Performance` doesn't cut a measured rotation for mana, because you cast that much in your fights. The Mana part still rates it, and says why it isn't cut.
+- **UI:**
+  - `B.Table(col, columns, id)` rows with a `detail` open and close on a click. Their open state is kept for the session, and no frames are made when they open.
+  - **DPS:** Total (sources, how often, the default comparison, any mana cut); Abilities (Ability, A cast, A min, DPS, Share, Source); How often you use them (learning status, then Yours vs Default).
+  - **Healing:** Total plus the overhealing line; Spells; Mana (status, explanation, and an Input, Value, Source table). The Mana part is hidden for classes without mana.
+- **Tests:**
+  - `InspectorTests`: for all 27 specs (98 rows), per cast × a minute ÷ 60 = the row's value (spells: times the mana cut), rows add up to the total, and the context is unchanged. The auto attack's steps are the model's own table.
+  - Also in `InspectorTests`: the default comparison equals `Performance` with the default rotation, `Performance` on a copy of the stats equals the original, and all mana statuses and the warrior N/A.
+  - `MBTests`: rows match the inspector, a row opens and closes with no frames made, the learned-vs-default table, the Healing page with overhealing and mana, step formatting, and every spec's rows rendered as text.

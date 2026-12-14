@@ -20,16 +20,18 @@ function S.Miss(state, ctx)
   return math.max(S.MIN_MISS, S.MISS[off] - (state.spellHit or 0))
 end
 
--- average damage or healing of one cast in this state
-function S.PerCast(sp, state, ctx)
+-- average damage or healing of one cast in this state. out (optional): filled with the parts of the
+-- sum (power, crit, land, direct, dot), for the Model Breakdown
+function S.PerCast(sp, state, ctx, out)
   local school = sp.school and state.spBySchool and state.spBySchool[sp.school:upper()]
   local power = sp.kind == "heal" and (state.HEAL or 0) or (school or state.SP or 0)
   local crit = math.max(0, math.min(100, state.spellCrit or 0)) / 100
   local land = sp.kind == "heal" and 1 or (1 - S.Miss(state, ctx) / 100)
-  local total = 0
-  if sp.direct then total = total + (sp.direct.avg + sp.direct.coef * power) * land * (1 + crit * (S.CRIT_MULT - 1)) end
-  if sp.dot then total = total + (sp.dot.total + sp.dot.coef * power) * land end
-  return total
+  local direct, dot = 0, 0
+  if sp.direct then direct = (sp.direct.avg + sp.direct.coef * power) * land * (1 + crit * (S.CRIT_MULT - 1)) end
+  if sp.dot then dot = (sp.dot.total + sp.dot.coef * power) * land end
+  if out then out.power, out.crit, out.land, out.direct, out.dot, out.schoolPower = power, crit, land, direct, dot, school ~= nil end
+  return direct + dot
 end
 
 -- rates: { [name] = casts per second }. -> dps, hps, parts = { { name, dps | hps, perCast, perMin } }, manaPerSec

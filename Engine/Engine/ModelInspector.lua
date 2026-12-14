@@ -225,6 +225,199 @@ local function Metric(ctx, key, base, incomplete)
 end
 
 ---------------------------------------------------------------------------
+-- Ability by ability (DPS and Healing sections): each part's numbers and how it was worked out,
+-- from the numbers the models used (each part's calc, SpellModel.PerCast's breakdown). Steps are
+-- { what, value, unit, source, note }; unit: "" | "%" | "s" | "/min" | "x". No step changes a result.
+---------------------------------------------------------------------------
+local function TableSteps(add, t, ctx, glancing)
+  local tableSrc = (ctx.enemyDodge or ctx.enemyParry) and SRC.game or SRC.inferred
+  add("Miss", t.miss, "%", SRC.game, "Blizzard's paper doll table, less your hit")
+  add("Dodged", t.dodge, "%", tableSrc)
+  if (t.parry or 0) > 0 then add("Parried (you face it)", t.parry, "%", tableSrc) end
+  if glancing and (t.glance or 0) > 0 then
+    add("Glancing blows", t.glance, "%", t.assumedGlancing and SRC.assumed or SRC.game)
+    add("Glancing damage lost", (t.glancePenalty or 0) * 100, "%", t.assumedGlancing and SRC.assumed or SRC.game)
+  end
+  add("Critical hits (double damage)", t.crit, "%", SRC.game, "your crit, less 0.04% a point of the enemy's defense over your skill")
+  add("Normal hits", t.hit, "%", SRC.inferred, "what's left")
+end
+
+local KIND_OF = { auto = "auto", offhand = "auto", autoShot = "auto", strike = "strike", physical = "physical",
+  windfury = "proc", procDamage = "proc", procExtra = "proc" }
+
+-- one row: { name, key, value, share, kind, perCast, perMin, source, note, steps, formula }
+local function AbilityRow(ctx, base, p, key, sum)
+  local r = { name = p.name, value = p[key] or 0, steps = {} }
+  r.share = sum and sum > 0 and r.value / sum or nil
+  local function add(what, value, unit, source, note)
+    r.steps[#r.steps + 1] = { what = what, value = value, unit = unit or "", source = source, note = note }
+  end
+  local rotSrc, rotNote = MI.RotationSource(ctx.rotation)
+  local c = p.calc
+  local sp = not c and ctx.spells and ctx.spells[p.name]
+  if c and (c.kind == "auto" or c.kind == "offhand" or c.kind == "autoShot") then
+    r.kind, r.perCast, r.perMin = "auto", c.perHit, c.perMin
+    r.source, r.note = SRC.game, "your weapon's speed"
+    add(c.kind == "offhand" and "Average off-hand hit (half damage)" or (c.kind == "autoShot" and "Average shot (weapon, ranged attack power, ammo)" or
+      "Average swing (weapon and attack power)"), c.swing, "", SRC.game, "your character sheet" .. (c.kind == "offhand" and "" or ", with gear's procs averaged in"))
+    add(c.kind == "autoShot" and "Weapon speed" or "Weapon speed", c.speed, "s", SRC.game)
+    if (c.haste or 0) ~= 0 then add("Attack speed bonus", c.haste, "%", SRC.game) end
+    if (c.flurry or 0) > 0 then
+      add("Flurry's speed bonus", (c.flurryHaste or 0) * 100, "%", SRC.game, "your talent")
+      add("Swings Flurry speeds up", c.flurry * 100, "%", SRC.inferred, "a crit in your last 3 swings")
+    end
+    add(c.kind == "autoShot" and "Shots a minute" or "Swings a minute", c.perMin, "/min", SRC.inferred, "60 / speed x speed bonuses")
+    TableSteps(add, c.table, ctx, c.kind ~= "autoShot")
+    add("Average damage after the table", c.perHit, "", SRC.inferred)
+    r.formula = c.kind == "autoShot" and "damage a shot = shot x (hit + 2 x crit); DPS = damage a shot x shots a minute / 60"
+      or "damage a swing = swing x (hit + glancing x (1 - lost) + 2 x crit); DPS = damage a swing x swings a minute / 60"
+  elseif c and c.kind == "strike" then
+    r.kind, r.perCast, r.perMin = "strike", p.perCast, p.perMin
+    if c.learned then r.source, r.note = rotSrc, rotNote
+    else r.source, r.note = SRC.assumed, string.format("used on cooldown (every %s s)", tostring(p.cooldown)) end
+    add("Average swing", c.swing, "", SRC.game, "your character sheet")
+    add("Weapon damage", c.weaponPct, "%", SRC.game, "the ability's description")
+    if (c.bonusPct or 0) ~= 0 then add("Bonus from your items", c.bonusPct, "%", SRC.game, "item tooltips") end
+    TableSteps(add, c.table, ctx, false)
+    add("Damage a use", p.perCast, "", SRC.inferred)
+    add("Uses a minute", p.perMin, "/min", r.source, r.note)
+    r.formula = "damage a use = swing x weapon damage x (1 + bonus) x (hit + 2 x crit); no glancing blows"
+  elseif c and c.kind == "physical" then
+    r.kind, r.source, r.note = "physical", rotSrc, rotNote
+    add(c.ranged and "Damage scale: ranged weapon and attack power" or "Damage scale: weapon and attack power", c.scale, "", SRC.inferred,
+      "(weapon DPS + attack power / 14) x a normalized speed x (hit + 2 x crit)")
+    add("Its share of your damage, per point of that scale", c.k, "x", rotSrc, rotNote)
+    add("How often you use it", nil, "", SRC.unavailable, "the damage meter gives damage, not casts: only its share is known")
+    r.formula = "DPS = share x damage scale: it grows with your weapon and attack power"
+  elseif c and (c.kind == "windfury" or c.kind == "procDamage" or c.kind == "procExtra") then
+    r.kind, r.perCast, r.perMin = "proc", c.perProc, p.procsPerMin
+    local rate = c.rate or {}
+    if c.kind == "windfury" then
+      r.source, r.note = SRC.game, "its chance and internal cooldown"
+      add("Chance on a main-hand hit", c.chance, "%", SRC.game, "the imbue's description")
+      if (c.icd or 0) > 0 then add("Internal cooldown", c.icd, "s", SRC.game) end
+      add("Extra attacks", c.attacks, "", SRC.game)
+      if (c.ap or 0) > 0 then add("Attack power bonus on them", c.ap, "", SRC.game) end
+      add("Main-hand hits a minute (landed)", c.hitsPerMin, "/min", SRC.inferred, "swings and strikes that land")
+      add("Damage an extra attack", c.perHit, "", SRC.inferred, "an average swing with the bonus, after the table")
+    else
+      local rs = p.rateSource
+      r.source = rs == "game data" and SRC.game or SRC.assumed
+      r.note = rs == "game data" and "the item's own proc rate" or (rs == "measured" and "measured on Warcraft Logs (other players' fights)"
+        or "not known for this item: once a minute assumed")
+      if rate.chance then add("Chance on hit", rate.chance, "%", r.source, r.note)
+      elseif rate.ppm then add("Procs a minute (at a 100% hit rate)", rate.ppm, "/min", r.source, r.note) end
+      if (rate.icd or 0) > 0 then add("Internal cooldown", rate.icd, "s", SRC.game) end
+      add("Hits a minute (landed)", c.hitsPerMin, "/min", SRC.inferred)
+      if c.kind == "procDamage" then
+        add("Damage a proc (tooltip)", c.avg, "", SRC.game, "the item's tooltip")
+        if c.spellMiss then add("Spell miss", c.spellMiss, "%", SRC.inferred, "it's a spell: your spell hit counts") end
+      else
+        add("Extra attacks", c.attacks, "", SRC.game, "the item's tooltip")
+      end
+    end
+    add("Procs a minute", p.procsPerMin, "/min", r.source)
+    r.formula = "procs a minute = landed hits a minute x chance (less while on internal cooldown); DPS = procs x damage a proc / 60"
+  elseif sp then
+    r.kind, r.perCast, r.perMin = sp.kind == "heal" and "heal" or "spell", p.perCast, p.perMin
+    r.source, r.note = rotSrc, rotNote
+    local b = {}
+    ns.SpellModel.PerCast(sp, ctx.state, ctx, b)
+    local heal = sp.kind == "heal"
+    local power = heal and "healing power" or (b.schoolPower and ((sp.school or "") .. " spell damage") or "spell damage")
+    if sp.direct then
+      add(heal and "Base heal" or "Base damage", sp.direct.avg, "", SRC.game, "Blizzard's spell data")
+      add("Coefficient (share of " .. power .. ")", sp.direct.coef, "x", SRC.game, "Blizzard's spell data")
+    end
+    if sp.dot then
+      add(heal and "Heal over time (all ticks)" or "Damage over time (all ticks)", sp.dot.total, "", SRC.game, "Blizzard's spell data")
+      add("Its coefficient", sp.dot.coef, "x", SRC.game)
+    end
+    add("Your " .. power, b.power, "", SRC.game, "your character sheet")
+    if not heal then add("Spell miss", (1 - (b.land or 1)) * 100, "%", SRC.assumed, "Classic's table, less your spell hit") end
+    if sp.direct then add("Spell crit (150% damage)", (b.crit or 0) * 100, "%", SRC.game, "your character sheet") end
+    add(heal and "Healing a cast" or "Damage a cast", p.perCast, "", SRC.inferred)
+    if (sp.cast or 0) > 0 then add("Cast time", sp.cast, "s", SRC.game) end
+    if (sp.cooldown or 0) > 0 then add("Cooldown", sp.cooldown, "s", SRC.game) end
+    if (sp.mana or 0) > 0 then
+      add("Mana a cast", sp.mana, "", SRC.game)
+      add((heal and "Healing" or "Damage") .. " per point of mana", p.perCast / sp.mana, "", SRC.inferred)
+    end
+    add("Casts a minute", p.perMin, "/min", rotSrc, rotNote)
+    local limit = base.manaInfo and base.manaInfo.limit
+    if limit and limit < 1 then add("Mana runs short: cast this share as often", limit * 100, "%", SRC.inferred, "see Mana") end
+    r.formula = heal and "healing a cast = (base + coefficient x healing power) x (1 + crit x 0.5), + heal over time"
+      or "damage a cast = (base + coefficient x spell damage) x (1 - miss) x (1 + crit x 0.5), + damage over time x (1 - miss)"
+  else
+    r.kind, r.source, r.note = "other", SRC.unavailable, "no calculation recorded"
+  end
+  return r
+end
+
+-- rows for "dps" or "hps", largest first
+function MI.Abilities(ctx, base, key)
+  local info
+  if key == "hps" then info = base.hpsInfo else info = base.dpsInfo end
+  if not (info and info.parts) then return {} end
+  local sum = 0
+  for _, p in ipairs(info.parts) do sum = sum + (p[key] or 0) end
+  local rows = {}
+  for _, p in ipairs(info.parts) do rows[#rows + 1] = AbilityRow(ctx, base, p, key, sum) end
+  table.sort(rows, function(a, b) return a.value > b.value end)
+  return rows
+end
+
+-- The default rotation's numbers (what you'd get without your fights), for a rotation learned or
+-- measured: the same evaluator on a copy of your character (its own context and stats, so nothing
+-- of yours is touched). nil when the rotation already is the default.
+function MI.Default(ctx)
+  local rot = ctx.rotation or {}
+  if rot.source ~= "measured" then return nil end
+  local Ev = ns.Evaluator
+  local alt = setmetatable({ rotation = Ev.Rotation(ctx, nil) }, { __index = ctx })
+  local b = Ev.Performance(Copy(ctx.state), alt)
+  local out = { dps = b.dps, hps = b.hps, perMin = {}, value = {} }
+  out.class, out.note = MI.RotationSource(alt.rotation)
+  out.source = alt.rotation.source
+  for _, p in ipairs(b.dpsInfo and b.dpsInfo.parts or {}) do out.perMin[p.name], out.value[p.name] = p.perMin or p.procsPerMin, p.dps end
+  for _, p in ipairs(b.hpsInfo and b.hpsInfo.parts or {}) do out.perMin[p.name], out.value[p.name] = p.perMin, p.hps end
+  return out
+end
+
+-- Mana: does your rotation's casting last? status: "na" (no mana) | "sustainable" | "partial" |
+-- "unsustainable" | "insufficient"
+MI.MANA_STATUS = { sustainable = "Sustainable", partial = "Partially sustainable", unsustainable = "Unsustainable",
+  insufficient = "Insufficient data" }
+MI.NO_MANA = { WARRIOR = true, ROGUE = true }
+function MI.Mana(ctx, base)
+  local s = ctx.state or {}
+  if not (s.manaMax and s.manaMax > 0) then
+    -- a class with mana (all but warriors and rogues) whose pool wasn't read: not known, not "no mana"
+    local class = ctx.profile and ctx.profile.identity and ctx.profile.identity.class
+    if class and not MI.NO_MANA[class] then
+      return { status = "insufficient", label = MI.MANA_STATUS.insufficient, why = "your mana pool wasn't read from the character sheet" }
+    end
+    return { status = "na", why = "you don't use mana" }
+  end
+  local rot = ctx.rotation or {}
+  local out = { pool = s.manaMax, regen = s.regenCast or 0, measured = rot.source == "measured",
+    fight = ctx.fightLength or ns.Evaluator.FIGHT_LENGTH, fightSet = ctx.fightLength ~= nil }
+  if rot.source == "none" then
+    out.status, out.why = "insufficient", "your spells aren't counted until Equip This! learns how you use them"
+  elseif not base.spellMana or base.spellMana <= 0 then
+    out.status, out.cost, out.why = "sustainable", 0, "your rotation casts no spells that cost mana"
+  else
+    local b = ns.Evaluator.ManaBudget(s, ctx, base.spellMana)
+    out.cost, out.available, out.limit, out.oom = b.cost, b.available, b.limit, b.oom
+    if not b.oom then out.status = "sustainable"
+    elseif b.oom >= b.fight then out.status = "partial"
+    else out.status = "unsustainable" end
+  end
+  out.label = MI.MANA_STATUS[out.status]
+  return out
+end
+
+---------------------------------------------------------------------------
 -- The character
 ---------------------------------------------------------------------------
 local function Character(ctx)
@@ -282,6 +475,9 @@ function MI.Snapshot(ctx)
     skillNote = ctx.skillNote, resSick = ctx.resSick or false,
   }
   snap.rotation.class, snap.rotation.note = MI.RotationSource(ctx.rotation)
+  snap.abilities = { dps = MI.Abilities(ctx, base, "dps"), hps = MI.Abilities(ctx, base, "hps") }
+  snap.default = MI.Default(ctx)
+  snap.manaPlan = MI.Mana(ctx, base)
   for _, k in ipairs(snap.order) do snap.metrics[k] = Metric(ctx, k, base, incomplete) end
   return snap
 end

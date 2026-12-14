@@ -62,6 +62,8 @@ MB.SECTIONS = {
 local BY_KEY = {}
 for i, s in ipairs(MB.SECTIONS) do s.index = i; BY_KEY[s.key] = s end
 BY_KEY.overview.build = function(page) MB.BuildOverview(page) end
+BY_KEY.dps.build = function(page) MB.BuildDPS(page) end
+BY_KEY.healing.build = function(page) MB.BuildHealing(page) end
 
 -- Where a number comes from (Methodology, and a tag next to each number in later builds)
 MB.SOURCES = {
@@ -184,7 +186,9 @@ end
 
 -- a table. columns: { { title, width (0: what's left), justify }, ... }. SetRows(rows): each row is
 -- { cell, cell, ..., colors = { [column] = {r,g,b} } }. Row frames are kept and reused.
-function B.Table(col, columns)
+-- id (optional): rows with a .detail (and a .key) open and close on a click, showing the detail
+-- under them (remembered for the session, like the parts)
+function B.Table(col, columns, id)
   local f = CreateFrame("Frame", nil, col.frame)
   local heads = {}
   for i, c in ipairs(columns) do
@@ -196,9 +200,21 @@ function B.Table(col, columns)
   local function Row(i)
     local r = b.rows[i]
     if r then return r end
-    r = CreateFrame("Frame", nil, f)
+    r = CreateFrame(id and "Button" or "Frame", nil, f)
     r.stripe = r:CreateTexture(nil, "BACKGROUND")
     r.stripe:SetAllPoints(); r.stripe:SetColorTexture(1, 1, 1, 0.04)
+    if id then
+      local hl = r:CreateTexture(nil, "HIGHLIGHT")
+      hl:SetAllPoints(); hl:SetColorTexture(1, 0.82, 0, 0.08)
+      r.detail = Font(r, "GameFontHighlightSmall"); r.detail:SetJustifyV("TOP")
+      r:SetScript("OnClick", function()
+        local d = b.data[r.index]
+        if not (d and d.detail) then return end
+        local k = id .. "/" .. tostring(d.key)
+        MB.expanded[k] = not MB.expanded[k]
+        MB.Relayout()
+      end)
+    end
     r.cells = {}
     for c, def in ipairs(columns) do
       local fs = Font(r, "GameFontHighlightSmall")
@@ -222,13 +238,25 @@ function B.Table(col, columns)
     local y = 16
     for i, data in ipairs(b.data) do
       local r = Row(i)
+      r.index = i
       local rh = 14
+      local open = id and data.detail and MB.expanded[id .. "/" .. tostring(data.key)]
       for c, fs in ipairs(r.cells) do
         fs:ClearAllPoints(); fs:SetPoint("TOPLEFT", r, "TOPLEFT", xs[c], -2); fs:SetWidth(ws[c])
-        fs:SetText(data[c] ~= nil and tostring(data[c]) or "")
+        local text = data[c] ~= nil and tostring(data[c]) or ""
+        if c == 1 and id and data.detail then text = "|cffffd100" .. (open and "-" or "+") .. "|r " .. text end
+        fs:SetText(text)
         local color = data.colors and data.colors[c]
         if color then fs:SetTextColor(color[1], color[2], color[3]) else fs:SetTextColor(1, 1, 1) end
         rh = math.max(rh, math.ceil(fs:GetStringHeight() or 12) + 4)
+      end
+      if r.detail then
+        r.detail:SetShown(open and true or false)
+        if open then
+          r.detail:ClearAllPoints(); r.detail:SetPoint("TOPLEFT", r, "TOPLEFT", 12, -rh); r.detail:SetWidth(w - 16)
+          r.detail:SetText(data.detail)
+          rh = rh + math.ceil(r.detail:GetStringHeight() or 12) + 8
+        end
       end
       r:ClearAllPoints(); r:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -y); r:SetSize(w, rh)
       r.stripe:SetShown(i % 2 == 1)
@@ -547,6 +575,259 @@ function MB.BuildOverview(page)
     page.srcTable.SetRows(SourceRows(snap))
     page.learnText.SetText(LearningText(snap))
     TopCharts(page, snap)
+  end
+end
+
+---------------------------------------------------------------------------
+-- DPS and Healing (milestone 3): ability by ability, each row opening on its calculation
+---------------------------------------------------------------------------
+local GOOD, BAD = "|cff40d040", "|cffff4040"
+
+-- a step's value as shown
+function MB.StepValue(v, unit)
+  if v == nil then return DIM .. "not known|r" end
+  if unit == "%" then return string.format("%.1f%%", v) end
+  if unit == "s" then return (string.format("%.2f", v):gsub("%.?0+$", "")) .. " s" end
+  if unit == "/min" then return string.format("%.1f a minute", v) end
+  if unit == "x" then return string.format("%.3f", v) end
+  return Num(v, math.abs(v) >= 100 and 0 or 1)
+end
+
+-- an ability's calculation, as the text under its row
+function MB.CalcText(r, default)
+  local lines = {}
+  for _, st in ipairs(r.steps or {}) do
+    local line = st.what .. ": " .. WHITE .. MB.StepValue(st.value, st.unit) .. "|r"
+    if st.source then line = line .. "  " .. MB.SourceTag(st.source) end
+    if st.note then line = line .. DIM .. " - " .. st.note .. "|r" end
+    lines[#lines + 1] = line
+  end
+  if r.formula then lines[#lines + 1] = GOLD .. "How: |r" .. r.formula end
+  if default then
+    local per, val = default.perMin[r.name], default.value[r.name]
+    if val then
+      lines[#lines + 1] = DIM .. string.format("Without your fights (the default): %s%s.", Num(val, 1) .. " a second",
+        per and string.format(", %.1f a minute", per) or "") .. "|r"
+    else
+      lines[#lines + 1] = DIM .. "Without your fights (the default): not used.|r"
+    end
+  end
+  return table.concat(lines, "\n")
+end
+
+local function PerCastText(v) return v and Num(v, v >= 100 and 0 or 1) or (DIM .. "-|r") end
+local function PerMinText(v) return v and string.format("%.1f", v) or (DIM .. "-|r") end
+
+-- the rows of an ability table
+function MB.AbilityRows(rows, default)
+  local out = {}
+  for _, r in ipairs(rows or {}) do
+    out[#out + 1] = { MB.PartName(r.name), PerCastText(r.perCast), PerMinText(r.perMin), Num(r.value, 1),
+      r.share and MB.Pct(r.share) or "", r.source or "", key = r.name, detail = MB.CalcText(r, default),
+      colors = { [6] = SOURCE_COLOR[r.source] } }
+  end
+  return out
+end
+
+-- what the default rotation is, in a few words
+function MB.DefaultName(d)
+  if d.source == "logs" then return "the default from Warcraft Logs" end
+  if d.source == "none" then return "the default, without your spells" end
+  return "the default: abilities on cooldown, the best spells back to back"
+end
+
+-- one line comparing your number with the default rotation's
+local function DefaultLine(snap, key, label)
+  local d = snap.default
+  local m = snap.metrics[key]
+  if not (d and m and m.state == "ok") then return nil end
+  local v = d[key]
+  if type(v) ~= "number" then return DIM .. "Without what it learned from your fights: no " .. label .. " in the default rotation.|r" end
+  local diff = m.value > 0 and (v - m.value) / m.value * 100 or 0
+  return string.format("Without what it learned from your fights (%s): %s%s|r (%s%.0f%%).", MB.DefaultName(d),
+    WHITE, Num(v, 1), diff >= 0 and "+" or "", diff)
+end
+
+local function TotalText(snap, key)
+  local m = snap.metrics[key]
+  local value, color = MB.Value(m)
+  local lines = { GOLD .. m.label .. "|r:  " .. color .. value .. "|r" }
+  if m.state ~= "ok" then
+    lines[#lines + 1] = (m.state == "na" and DIM .. "Not applicable: " or WARN .. "Unknown: ") .. (m.why or "") .. ".|r"
+    return table.concat(lines, "\n")
+  end
+  lines[#lines + 1] = DIM .. m.explain .. "|r"
+  local tags = {}
+  for _, src in ipairs(m.sources or {}) do tags[#tags + 1] = MB.SourceTag(src) end
+  if #tags > 0 then lines[#lines + 1] = "From: " .. table.concat(tags, ", ") end
+  local r = snap.rotation
+  lines[#lines + 1] = "How often you use your abilities: " .. MB.SourceTag(r.class or "Unavailable") .. (r.note and (DIM .. " - " .. r.note .. "|r") or "")
+  local dl = DefaultLine(snap, key, key == "hps" and "healing" or "damage")
+  if dl then lines[#lines + 1] = dl end
+  if r.source == "none" and key == "dps" then
+    lines[#lines + 1] = WARN .. "Your spells aren't in this yet: Equip This! counts them once it has learned how you use them.|r"
+  end
+  local mana = snap.mana
+  if mana and mana.limit and mana.limit < 1 then
+    lines[#lines + 1] = WARN .. string.format("Mana runs short: your spells are cast %d%% as often (Healing, Mana).", mana.limit * 100 + 0.5) .. "|r"
+  end
+  if m.incomplete then lines[#lines + 1] = WARN .. "Incomplete: " .. m.incomplete .. ".|r" end
+  return table.concat(lines, "\n")
+end
+
+-- "How often you use them": your rotation next to the default one
+local ROTATION_KINDS = { spell = true, heal = true, strike = true, physical = true }
+function MB.RotationRows(snap)
+  local out = {}
+  local d = snap.default
+  for _, key in ipairs({ "dps", "hps" }) do
+    for _, r in ipairs(snap.abilities and snap.abilities[key] or {}) do
+      if ROTATION_KINDS[r.kind] then
+        local def = d and d.perMin[r.name]
+        out[#out + 1] = { MB.PartName(r.name), PerMinText(r.perMin), d and (def and string.format("%.1f", def) or (DIM .. "-|r")) or "",
+          r.source or "", colors = { [4] = SOURCE_COLOR[r.source] } }
+      end
+    end
+  end
+  return out
+end
+
+local function Part(page, i, title, open)
+  local e = B.Expandable(page.col, page.key .. "/" .. i, title, open)
+  page.parts[#page.parts + 1] = e
+  return e
+end
+
+local ABILITY_COLUMNS = { { "Ability", 0 }, { "A cast", 46, "RIGHT" }, { "A min", 38, "RIGHT" }, { "DPS", 44, "RIGHT" },
+  { "Share", 34, "RIGHT" }, { "Source", 58 } }
+local HEAL_COLUMNS = { { "Spell", 0 }, { "A cast", 46, "RIGHT" }, { "A min", 38, "RIGHT" }, { "HPS", 44, "RIGHT" },
+  { "Share", 34, "RIGHT" }, { "Source", 58 } }
+
+-- shared: the page's "not read yet" state
+local function NotRead(page, snap)
+  page.status.visible = true
+  page.status.SetText(WARN .. (snap.state == "incomplete" and "Incomplete: " or "Unknown: ") .. (snap.why or "") .. ".|r")
+end
+
+function MB.BuildDPS(page)
+  page.status = B.Text(page.col, ""); page.status.visible = false
+  page.total = B.Text(Part(page, 1, "Total", true).body, "")
+  local ab = Part(page, 2, "Abilities", true).body
+  page.table = B.Table(ab, ABILITY_COLUMNS, "dps/calc")
+  page.none = B.Text(ab, DIM .. "No damage worked out yet.|r")
+  B.Text(ab, DIM .. "A cast: average damage a use (a swing, a cast, a proc). A min: uses a minute of fighting. Click a row to see how it's worked out.|r")
+  local often = Part(page, 3, "How often you use them").body
+  page.learn = B.Text(often, "")
+  page.rotTable = B.Table(often, { { "Ability", 0 }, { "Yours", 50, "RIGHT" }, { "Default", 50, "RIGHT" }, { "Source", 58 } })
+  page.rotNote = B.Text(often, "")
+  function page.Refresh()
+    local snap = MB.Snapshot()
+    MB.UpdateGlance(snap)
+    if not snap.ok then
+      NotRead(page, snap)
+      page.total.SetText(""); page.table.SetRows({}); page.rotTable.SetRows({}); page.learn.SetText(""); page.rotNote.SetText("")
+      page.none.visible = true
+      return
+    end
+    page.status.visible = false
+    page.total.SetText(TotalText(snap, "dps"))
+    local rows = MB.AbilityRows(snap.abilities.dps, snap.default)
+    page.table.SetRows(rows)
+    page.table.visible, page.none.visible = #rows > 0, #rows == 0
+    page.learn.SetText(LearningText(snap))
+    local rot = MB.RotationRows(snap)
+    page.rotTable.SetRows(rot)
+    page.rotTable.visible = #rot > 0
+    local note
+    if #rot == 0 then
+      note = DIM .. "Your damage comes from auto attacks and procs only: nothing here depends on how you play.|r"
+    elseif snap.default then
+      note = DIM .. "Yours and " .. MB.DefaultName(snap.default) .. ": uses a minute of fighting. -: only its damage share is known (the meter counts damage, not casts), or the default doesn't use it.|r"
+    else
+      note = DIM .. "This is the default rotation (" .. (snap.rotation.note or "") .. "). Once Equip This! has learned yours, the default is shown next to it.|r"
+    end
+    page.rotNote.SetText(note)
+  end
+end
+
+function MB.ManaText(snap)
+  local m = snap.manaPlan or {}
+  if m.status == "na" then return DIM .. "You don't use mana.|r" end
+  local color = ({ sustainable = GOOD, partial = GOLD, unsustainable = BAD })[m.status] or WARN
+  local lines = { "Mana: " .. color .. (m.label or "?") .. "|r" }
+  local fight = string.format("%d s", m.fight or 180)
+  if m.status == "insufficient" then
+    lines[#lines + 1] = DIM .. "Not enough to go on: " .. (m.why or "") .. ".|r"
+  elseif m.status == "sustainable" then
+    if (m.cost or 0) <= 0 then lines[#lines + 1] = DIM .. (m.why or "your rotation casts no spells that cost mana") .. ": nothing to run out of.|r"
+    else lines[#lines + 1] = string.format("Your regeneration while casting (%s a second) covers what your rotation costs (%s a second): you don't run out.",
+      Num(m.regen, 1), Num(m.cost, 1)) end
+  elseif m.status == "partial" then
+    lines[#lines + 1] = string.format("You'd run dry after about %d s of casting nonstop: longer than the fight Equip This! assumes (%s), so your whole rotation counts. Longer fights would run short.",
+      m.oom + 0.5, fight)
+  else
+    if m.measured then
+      lines[#lines + 1] = string.format("By these numbers you'd run dry after about %d s of casting nonstop, before a %s fight ends. Your rotation was learned from what you really cast in your fights (regeneration and drinking between them included), so it isn't cut.",
+        m.oom + 0.5, fight)
+    else
+      lines[#lines + 1] = string.format("You'd run dry after about %d s of casting nonstop, before the fight ends (%s): the model casts your spells %d%% as often, so the mana lasts.",
+        m.oom + 0.5, fight, (m.limit or 1) * 100 + 0.5)
+    end
+  end
+  return table.concat(lines, "\n")
+end
+
+function MB.ManaRows(snap)
+  local m = snap.manaPlan or {}
+  if m.status == "na" or m.pool == nil then return {} end
+  local rows = {
+    { "Mana pool", Num(m.pool), "Game data" },
+    { "Regeneration while casting", Num(m.regen, 1) .. " a second", "Game data" },
+  }
+  if m.cost then rows[#rows + 1] = { "What your rotation costs", Num(m.cost, 1) .. " a second", "Inferred" } end
+  rows[#rows + 1] = { "Fight length (/eqn fight <seconds>)", string.format("%d s", m.fight or 180), "Assumed" }
+  if m.cost and m.cost > 0 then rows[#rows + 1] = { "Runs dry after", m.oom and string.format("%d s", m.oom + 0.5) or "never", "Inferred" } end
+  if m.limit and m.limit < 1 and not m.measured then rows[#rows + 1] = { "Spells cast", string.format("%d%% as often", m.limit * 100 + 0.5), "Inferred" } end
+  for _, r in ipairs(rows) do r.colors = { [3] = SOURCE_COLOR[r[3]] } end
+  return rows
+end
+
+local OVERHEAL = "Effective healing (after overhealing): " .. MB.SourceTag("Unavailable") ..
+  DIM .. " - Blizzard's damage meter gives Equip This! no overhealing figure, so it can't tell which heals were wasted. The numbers here are theoretical: every point of healing counts.|r"
+
+function MB.BuildHealing(page)
+  page.status = B.Text(page.col, ""); page.status.visible = false
+  local tot = Part(page, 1, "Total", true).body
+  page.total = B.Text(tot, "")
+  page.overheal = B.Text(tot, OVERHEAL)
+  local sp = Part(page, 2, "Spells", true).body
+  page.table = B.Table(sp, HEAL_COLUMNS, "hps/calc")
+  page.none = B.Text(sp, "")
+  page.hint = B.Text(sp, DIM .. "A cast: average healing a cast. A min: casts a minute. Click a row to see how it's worked out.|r")
+  page.manaPart = Part(page, 3, "Mana", true)
+  page.mana = B.Text(page.manaPart.body, "")
+  page.manaTable = B.Table(page.manaPart.body, { { "Input", 0 }, { "Value", 84, "RIGHT" }, { "Source", 58 } })
+  function page.Refresh()
+    local snap = MB.Snapshot()
+    MB.UpdateGlance(snap)
+    if not snap.ok then
+      NotRead(page, snap)
+      page.total.SetText(""); page.table.SetRows({}); page.mana.SetText(""); page.manaTable.SetRows({})
+      return
+    end
+    page.status.visible = false
+    local h = snap.metrics.hps
+    page.total.SetText(TotalText(snap, "hps"))
+    page.overheal.visible = h.state == "ok"
+    local rows = MB.AbilityRows(snap.abilities.hps, snap.default)
+    page.table.SetRows(rows)
+    page.table.visible, page.hint.visible, page.none.visible = #rows > 0, #rows > 0, #rows == 0
+    page.none.SetText(DIM .. (h.state == "ok" and "Your rotation has no heals." or ((h.state == "na" and "Not applicable: " or "Unknown: ") .. (h.why or "") .. ".")) .. "|r")
+    -- mana: for those who use it
+    local m = snap.manaPlan or {}
+    page.manaPart.visible = m.status ~= "na"
+    page.mana.SetText(MB.ManaText(snap))
+    page.manaTable.SetRows(MB.ManaRows(snap))
   end
 end
 
