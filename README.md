@@ -53,7 +53,7 @@ Equip This! gets better with real fights from every class. Tick "Help improve Eq
 - A brand-new character starts from a default rotation; it becomes yours after about 10 fights.
 
 ## Credits
-Forever's own game tables (spells, items, enchants, proc rates, threat), via [wago.tools](https://wago.tools). Default rotations, raid damage mixes, boss swings, common raid builds and healers' overhealing: [Warcraft Logs for WoW: Forever](https://forever.warcraftlogs.com), recent public kills in The Barrow Deeps, Hyjal Summit and Onyxia's Lair (averages only: no player, guild or report names). Specs with no Forever logs yet keep Classic Era's rotation. Your own fights replace the rotations.
+Forever's own game tables (spells, items, enchants, proc rates, threat), via [wago.tools](https://wago.tools). Default rotations, raid damage mixes, boss swings, common raid builds and healers' overhealing: [Warcraft Logs for WoW: Forever](https://forever.warcraftlogs.com), recent public kills in The Barrow Deeps, Hyjal Summit and Onyxia's Lair (averages only: no player, guild or report names). A spec with no Forever logs would keep Classic Era's rotation (none today). Your own fights replace the rotations.
 
 ## Updates
 New versions come out every **Wednesday at 12:00 UTC** (8 PM Philippine time, 8 AM US Eastern). Urgent fixes ship sooner.

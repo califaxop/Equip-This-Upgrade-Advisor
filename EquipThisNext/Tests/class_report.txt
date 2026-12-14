@@ -1,27 +1,27 @@
-DRUID     Balance        caster  rotation logs     Starfire 43%, Moonfire 19%, Insect Swarm 15%, Wrath 14%, Hurricane 9%
-DRUID     Feral Combat   melee   rotation logs     auto attack 17%, Lacerate 25%, Rake 7%, Primal Bite 6%, Ferocious Bite 2%, Shred 9%, Maul 29%, Swipe 4%, Hurricane 1%
-DRUID     Restoration    healer  rotation logs     Rejuvenation 47%, Regrowth 35%, Wild Growth 17%, Healing Touch 1%
-HUNTER    Beast Mastery  ranged  rotation logs     auto shot 81%, Multi-Shot 6%, Serpent Sting 14%
-HUNTER    Marksmanship   ranged  rotation logs     auto shot 83%, Multi-Shot 7%, Serpent Sting 11%
-HUNTER    Survival       ranged  rotation logs     auto shot 89%, Serpent Sting 11%
-MAGE      Arcane         caster  rotation logs     Arcane Missiles 24%, Arcane Blast 20%, Arcane Wrath 19%, Fire Blast 15%, Arcane Explosion 12%, Pyroblast 9%, Flamestrike 1%
-MAGE      Fire           caster  rotation logs     Fireball 75%, Scorch 14%, Frostbolt 4%, Fire Blast 3%, Pyroblast 2%, Blast Wave 2%
-MAGE      Frost          caster  rotation logs     Frostbolt 96%, Arcane Explosion 2%, Arcane Missiles 2%
-PALADIN   Holy           healer  rotation logs     Flash of Light 56%, Holy Light 28%, Holy Shock 16%
-PALADIN   Protection     melee   rotation logs     auto attack 40%, Holy Strike 25%, Judgement of Fury 18%, Seal of Fury 17%
-PALADIN   Retribution    melee   rotation logs     auto attack 52%, Holy Strike 25%, Seal of Righteousness 11%, Holy Shock 4%, Judgement of Righteousness 3%, Holy Wrath 2%, Exorcism 1%, Hammer of Wrath
-PRIEST    Discipline     healer  rotation logs     Greater Heal 59%, Penance 17%, Prayer of Healing 16%, Renew 7%, Heal 2%
-PRIEST    Holy           healer  rotation logs     Renew 46%, Prayer of Healing 20%, Flash Heal 16%, Greater Heal 13%, Heal 5%
-PRIEST    Shadow         caster  rotation logs     Mind Flay 41%, Shadow Word: Pain 32%, Mind Blast 19%, Shadow Word: Death 8%
-ROGUE     Assassination  melee   rotation logs     auto attack 31%, Eviscerate 33%, Mutilate 36%
-ROGUE     Combat         melee   rotation logs     auto attack 49%, Eviscerate 19%, Sinister Strike 32%
+DRUID     Balance        caster  rotation logs     Starfire 40%, Moonfire 20%, Wrath 16%, Insect Swarm 16%, Hurricane 8%
+DRUID     Feral Combat   melee   rotation logs     auto attack 25%, Lacerate 16%, Rake 11%, Primal Bite 6%, Maul 19%, Claw 2%, Shred 13%, Swipe 8%
+DRUID     Restoration    healer  rotation logs     Rejuvenation 47%, Regrowth 37%, Wild Growth 15%, Healing Touch 1%
+HUNTER    Beast Mastery  ranged  rotation logs     auto shot 82%, Multi-Shot 7%, Serpent Sting 12%
+HUNTER    Marksmanship   ranged  rotation logs     auto shot 82%, Multi-Shot 7%, Serpent Sting 11%
+HUNTER    Survival       ranged  rotation logs     auto shot 64%, Multi-Shot 27%, Serpent Sting 10%
+MAGE      Arcane         caster  rotation logs     Arcane Missiles 25%, Arcane Wrath 24%, Arcane Blast 18%, Fire Blast 15%, Pyroblast 12%, Arcane Explosion 7%
+MAGE      Fire           caster  rotation logs     Pyroblast 29%, Fire Blast 26%, Scorch 26%, Fireball 6%, Arcane Blast 5%, Arcane Missiles 5%, Arcane Explosion 3%
+MAGE      Frost          caster  rotation logs     Frostbolt 76%, Arcane Missiles 13%, Cone of Cold 7%, Arcane Blast 3%, Frost Nova 1%
+PALADIN   Holy           healer  rotation logs     Flash of Light 59%, Holy Light 27%, Holy Shock 14%
+PALADIN   Protection     melee   rotation logs     auto attack 46%, Holy Strike 28%, Seal of Fury 15%, Judgement of Fury 9%, Holy Wrath 2%
+PALADIN   Retribution    melee   rotation logs     auto attack 57%, Holy Strike 25%, Seal of Righteousness 10%, Holy Shock 3%, Holy Wrath 3%, Judgement of Righteousness 1%, Hammer of Wrath 1%
+PRIEST    Discipline     healer  rotation logs     Renew 32%, Penance 24%, Greater Heal 22%, Prayer of Healing 8%, Flash Heal 7%, Heal 7%
+PRIEST    Holy           healer  rotation logs     Renew 46%, Flash Heal 19%, Greater Heal 18%, Prayer of Healing 13%, Heal 5%
+PRIEST    Shadow         caster  rotation logs     Mind Flay 41%, Shadow Word: Pain 34%, Mind Blast 18%, Shadow Word: Death 7%
+ROGUE     Assassination  melee   rotation logs     auto attack 33%, Eviscerate 30%, Hemorrhage 1%, Mutilate 35%
+ROGUE     Combat         melee   rotation logs     auto attack 49%, Eviscerate 17%, Sinister Strike 34%
 ROGUE     Subtlety       melee   rotation logs     auto attack 54%, Hemorrhage 46%
-SHAMAN    Elemental      caster  rotation logs     Lightning Bolt 70%, Chain Lightning 14%, Flame Shock 7%, Magma Totem 5%, Fire Nova 4%
-SHAMAN    Enhancement    melee   rotation logs     auto attack 67%, Earth Shock 14%, Flame Shock 9%, Fire Nova 4%, Lightning Bolt 3%, Magma Totem 3%
-SHAMAN    Restoration    healer  rotation logs     Chain Heal 55%, Healing Wave 22%, Lesser Healing Wave 13%, Riptide 10%
-WARLOCK   Affliction     caster  rotation logs     Bane of Agony 32%, Wrack 31%, Corruption 28%, Shadow Bolt 5%, Hellfire Effect 4%
-WARLOCK   Demonology     caster  rotation logs     Shadow Bolt 50%, Corruption 26%, Bane of Agony 24%
-WARLOCK   Destruction    caster  rotation logs     Shadow Bolt 82%, Corruption 7%, Immolate 4%, Searing Pain 4%, Shadowburn 3%
-WARRIOR   Arms           melee   rotation logs     auto attack 46%, Mortal Strike 23%, Overpower 16%, Execute 15%
-WARRIOR   Fury           melee   rotation logs     auto attack 38%, Bloodthirst 15%, Cleave 5%, Execute 19%, Whirlwind 7%, Heroic Strike 16%
-WARRIOR   Protection     melee   rotation logs     auto attack 23%, Shield Slam 34%, Thunder Clap 2%, Revenge 15%, Heroic Strike 27%
+SHAMAN    Elemental      caster  rotation logs     Lightning Bolt 65%, Chain Lightning 19%, Flame Shock 8%, Magma Totem 4%, Fire Nova 3%, Frost Shock 1%
+SHAMAN    Enhancement    melee   rotation logs     auto attack 67%, Earth Shock 15%, Flame Shock 9%, Fire Nova 7%, Lightning Bolt 3%, Magma Totem 0%
+SHAMAN    Restoration    healer  rotation logs     Chain Heal 52%, Healing Wave 23%, Lesser Healing Wave 15%, Riptide 9%
+WARLOCK   Affliction     caster  rotation logs     Bane of Agony 33%, Wrack 31%, Corruption 29%, Shadow Bolt 5%, Hellfire Effect 3%
+WARLOCK   Demonology     caster  rotation logs     Searing Pain 35%, Immolate 17%, Shadow Bolt 13%, Corruption 9%, Hellfire Effect 8%, Bane of Doom 8%, Bane of Agony 6%, Soul Fire 4%
+WARLOCK   Destruction    caster  rotation logs     Incinerate 31%, Immolate 25%, Conflagrate 14%, Corruption 12%, Bane of Doom 7%, Searing Pain 6%, Shadowburn 3%, Bane of Agony 2%
+WARRIOR   Arms           melee   rotation logs     auto attack 40%, Mortal Strike 21%, Whirlwind 5%, Slam 4%, Overpower 7%, Execute 18%, Heroic Strike 6%
+WARRIOR   Fury           melee   rotation logs     auto attack 38%, Bloodthirst 16%, Cleave 5%, Execute 15%, Whirlwind 12%, Heroic Strike 13%
+WARRIOR   Protection     melee   rotation logs     auto attack 24%, Shield Slam 34%, Thunder Clap 2%, Revenge 17%, Cleave 2%, Heroic Strike 20%
