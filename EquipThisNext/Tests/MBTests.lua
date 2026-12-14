@@ -462,6 +462,30 @@ T.Test("5.5.0 M2: Overview and At a glance show the inspector's numbers; N/A, Un
   for _, r in ipairs(page.srcTable.data) do all[#all + 1] = r[1] end
   local text = table.concat(all, " ")
   T.Ok(text:find("default while leveling") and not text:find("raid"), "leveling: " .. text)
+  -- Biggest contributors as bars: each part's share, largest first; the rest as "others"
+  page.parts[5].SetOpen(true)
+  local d = snap.metrics.dps
+  local bars = page.topDmg.data
+  T.Ok(page.topDmg.visible ~= false and #bars > 0, "damage bars")
+  local total = 0
+  for i, bar in ipairs(bars) do
+    total = total + bar.frac
+    if i <= #d.parts and not bar.label:find("others") then T.Eq(bar.frac, d.parts[i].share, bar.label .. "'s bar = its share") end
+  end
+  T.Near(total, 1, 1e-9, "the bars add up to the whole")
+  T.Eq(#page.topDmg.rows, #bars, "one row a bar")
+  for i = 1, #bars do T.Ok(page.topDmg.rows[i]:IsShown(), "shown") end
+  T.Eq(page.topHeal.visible, snap.metrics.hps.state == "ok" and snap.metrics.hps.parts ~= nil and #snap.metrics.hps.parts > 0, "healing bars only with healing")
+  local e = page.topEhp.data
+  T.Eq(#e, 2); T.Near(e[1].segments[1][1] + e[1].segments[2][1], 1, 1e-9, "taken + prevented = all")
+  T.Near(e[1].segments[1][1], snap.metrics.ehp.info.taken, 1e-12, "taken: Survival's")
+  T.Eq(MB.Pct(0.001), "<1%", "a sliver isn't 0%"); T.Eq(MB.Pct(0), "0%")
+  -- more parts than bars: the rest as one
+  local many = { state = "ok", value = 10, parts = {} }
+  for i = 1, 9 do many.parts[i] = { name = "p" .. i, share = 0.1 + (i == 1 and 0.1 or 0) - (i == 9 and 0.1 or 0) } end
+  local mb = MB.PartBars(many, { 1, 0, 0 })
+  T.Eq(#mb, 7, "six bars and others"); T.Eq(mb[7].label, "3 others"); T.Near(mb[7].frac, 0.2, 1e-9)
+  T.Eq(MB.PartBars({ state = "na" }), nil, "no bars for N/A")
   -- refreshing makes no frames
   local n = made
   for _ = 1, 3 do MB.Refresh() end

@@ -241,6 +241,65 @@ function B.Table(col, columns)
   return col.Add(b)
 end
 
+-- a bar chart: one row a bar (label, bar, value). SetBars(list): { label, frac (0-1), text, color =
+-- {r,g,b} }; segments = { { frac, color } } instead of frac for a bar split in parts. Rows are made
+-- once and reused.
+local BAR_TEXTURE = "Interface\\TargetingFrame\\UI-StatusBar"
+function B.Bars(col, labelWidth, valueWidth)
+  local f = CreateFrame("Frame", nil, col.frame)
+  local b = { frame = f, rows = {}, data = {}, labelWidth = labelWidth or 112, valueWidth = valueWidth or 40 }
+  local function Seg(r, i)
+    r.segs[i] = r.segs[i] or r:CreateTexture(nil, "ARTWORK")
+    local t = r.segs[i]
+    t:SetTexture(BAR_TEXTURE)
+    return t
+  end
+  local function Row(i)
+    local r = b.rows[i]
+    if r then return r end
+    r = CreateFrame("Frame", nil, f)
+    r.label = Font(r, "GameFontHighlightSmall"); r.label:SetPoint("LEFT", 0, 0); r.label:SetWidth(b.labelWidth)
+    r.label:SetWordWrap(false)
+    r.track = r:CreateTexture(nil, "BACKGROUND")
+    r.track:SetColorTexture(0, 0, 0, 0.45)
+    r.value = Font(r, "GameFontHighlightSmall"); r.value:SetPoint("RIGHT", 0, 0); r.value:SetJustifyH("RIGHT"); r.value:SetWidth(b.valueWidth)
+    r.segs = {}
+    b.rows[i] = r
+    return r
+  end
+  function b.SetBars(list) b.data = list or {} end
+  function b.Layout(w)
+    local barX = b.labelWidth + 4
+    local barW = math.max(20, w - barX - b.valueWidth - 6)
+    local y = 0
+    for i, d in ipairs(b.data) do
+      local r = Row(i)
+      r:ClearAllPoints(); r:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -y); r:SetSize(w, 14)
+      r.label:SetText(d.label or "")
+      r.value:SetText(d.text or "")
+      r.track:ClearAllPoints(); r.track:SetPoint("LEFT", r, "LEFT", barX, 0); r.track:SetSize(barW, 10)
+      local segs = d.segments or { { d.frac or 0, d.color } }
+      local x = 0
+      for j, sg in ipairs(segs) do
+        local t = Seg(r, j)
+        local frac = math.max(0, math.min(1, sg[1] or 0))
+        local sw = math.floor(frac * barW + 0.5)
+        local c = sg[2] or { 0.8, 0.8, 0.8 }
+        t:SetVertexColor(c[1], c[2], c[3], 0.95)
+        t:ClearAllPoints(); t:SetPoint("LEFT", r, "LEFT", barX + x, 0); t:SetSize(math.max(1, sw), 10)
+        t:SetShown(sw > 0)
+        x = x + sw
+      end
+      for j = #segs + 1, #r.segs do r.segs[j]:Hide() end
+      r:Show()
+      y = y + 16
+    end
+    for i = #b.data + 1, #b.rows do b.rows[i]:Hide() end
+    return y
+  end
+  return col.Add(b)
+end
+
 ---------------------------------------------------------------------------
 -- The numbers: the engine's read-only inspector (Engine/Engine/ModelInspector.lua). Each number has
 -- a state: ok (0 included), na, unknown, incomplete; a page never shows 0 for something not known.
@@ -371,29 +430,57 @@ local function LearningText(snap)
   return table.concat(lines, "\n")
 end
 
-local function TopText(snap)
-  local lines = {}
-  local function top(m, what)
-    if not (m and m.state == "ok" and m.parts and #m.parts > 0) then return end
-    local list, other = {}, 0
-    for i, p in ipairs(m.parts) do
-      if i <= 3 then list[#list + 1] = string.format("%s %d%%", p.name, (p.share or 0) * 100 + 0.5)
-      else other = other + (p.share or 0) end
-    end
-    if other > 0.005 then list[#list + 1] = string.format("others %d%%", other * 100 + 0.5) end
-    lines[#lines + 1] = GOLD .. what .. ":|r " .. table.concat(list, ", ")
+-- Biggest contributors, as charts: each part's share of the total, largest first (MAX_BARS, then the
+-- rest as "others"); effective health as one bar split into what you take and what's prevented
+local MAX_BARS = 6
+local DAMAGE_COLOR, HEAL_COLOR = { 0.85, 0.35, 0.2 }, { 0.3, 0.8, 0.35 }
+local TAKEN_COLOR, SAVED_COLOR = { 0.75, 0.2, 0.2 }, { 0.35, 0.55, 0.85 }
+
+local function Pct(frac)
+  if frac > 0 and frac < 0.005 then return "<1%" end
+  return string.format("%d%%", frac * 100 + 0.5)
+end
+MB.Pct = Pct
+
+-- bars for a metric's parts (or nil when it has none)
+function MB.PartBars(m, color)
+  if not (m and m.state == "ok" and m.parts and #m.parts > 0) then return nil end
+  local list, other, n = {}, 0, 0
+  for i, p in ipairs(m.parts) do
+    local frac = p.share or 0
+    if i <= MAX_BARS then list[#list + 1] = { label = p.name, frac = frac, text = Pct(frac), color = color }
+    else other = other + frac; n = n + 1 end
   end
-  top(snap.metrics.dps, "Damage")
-  top(snap.metrics.hps, "Healing")
-  local t = snap.metrics.tps
-  if t and t.state == "ok" then lines[#lines + 1] = GOLD .. "Threat:|r your damage parts, times your threat modifiers." end
-  local e = snap.metrics.ehp
-  if e and e.state == "ok" and e.info and e.health then
-    lines[#lines + 1] = GOLD .. "Effective health:|r " .. string.format("%s health; you take %.1f%% of the damage that comes at you.", Num(e.health), (e.info.taken or 0) * 100)
+  if n > 0 then list[#list + 1] = { label = string.format("%d others", n), frac = other, text = Pct(other), color = GREY } end
+  return list
+end
+
+local function TopCharts(page, snap)
+  local d, h, t, e = snap.metrics.dps, snap.metrics.hps, snap.metrics.tps, snap.metrics.ehp
+  local dBars, hBars = MB.PartBars(d, DAMAGE_COLOR), MB.PartBars(h, HEAL_COLOR)
+  page.topDmgHead.visible, page.topDmg.visible = dBars ~= nil, dBars ~= nil
+  if dBars then
+    page.topDmgHead.SetText(GOLD .. "Damage|r  " .. DIM .. Num(d.value, 1) .. " a second|r")
+    page.topDmg.SetBars(dBars)
   end
-  if #lines == 0 then lines[1] = DIM .. "Nothing worked out yet.|r" end
-  lines[#lines + 1] = DIM .. "Which stats matter most to you: Stat Weights, in a later test build.|r"
-  return table.concat(lines, "\n")
+  page.topHealHead.visible, page.topHeal.visible = hBars ~= nil, hBars ~= nil
+  if hBars then
+    page.topHealHead.SetText(GOLD .. "Healing|r  " .. DIM .. Num(h.value, 1) .. " a second|r")
+    page.topHeal.SetBars(hBars)
+  end
+  page.topThreat.visible = t and t.state == "ok" or false
+  page.topThreat.SetText(GOLD .. "Threat|r  " .. DIM .. "your damage parts above, times your threat modifiers|r")
+  local ehpOk = e and e.state == "ok" and e.info and e.info.taken and e.health
+  page.topEhpHead.visible, page.topEhp.visible = ehpOk and true or false, ehpOk and true or false
+  if ehpOk then
+    local taken = math.max(0, math.min(1, e.info.taken))
+    page.topEhpHead.SetText(GOLD .. "Effective health|r  " .. DIM .. Num(e.value) .. " (" .. Num(e.health) .. " health)|r")
+    page.topEhp.SetBars({
+      { label = "Damage you take", segments = { { taken, TAKEN_COLOR }, { 1 - taken, SAVED_COLOR } }, text = Pct(taken) },
+      { label = "Prevented", frac = 1 - taken, text = Pct(1 - taken), color = SAVED_COLOR },
+    })
+  end
+  page.topNone.visible = not (dBars or hBars or ehpOk)
 end
 
 function MB.BuildOverview(page)
@@ -410,7 +497,13 @@ function MB.BuildOverview(page)
   page.charText = B.Text(part(2, "Your character").body, "")
   page.srcTable = B.Table(part(3, "Where the numbers come from").body, { { "Input", 0 }, { "Source", 72 } })
   page.learnText = B.Text(part(4, "Learning from your fights").body, "")
-  page.topText = B.Text(part(5, "Biggest contributors").body, "")
+  local top = part(5, "Biggest contributors").body
+  page.topDmgHead = B.Text(top, ""); page.topDmg = B.Bars(top)
+  page.topHealHead = B.Text(top, ""); page.topHeal = B.Bars(top)
+  page.topThreat = B.Text(top, "")
+  page.topEhpHead = B.Text(top, ""); page.topEhp = B.Bars(top)
+  page.topNone = B.Text(top, DIM .. "Nothing worked out yet.|r")
+  B.Text(top, DIM .. "Each bar: that part's share of the total. Which stats matter most to you: Stat Weights, in a later test build.|r")
   function page.Refresh()
     local snap = MB.Snapshot()
     MB.UpdateGlance(snap)
@@ -418,7 +511,9 @@ function MB.BuildOverview(page)
       page.status.visible = true
       page.status.SetText(WARN .. (snap.state == "incomplete" and "Incomplete: " or "Unknown: ") .. (snap.why or "") .. ".|r")
       for _, k in ipairs(GLANCE) do page.metricText[k].SetText(DIM .. "Not available until your character is read.|r") end
-      page.charText.SetText(""); page.srcTable.SetRows({}); page.learnText.SetText(""); page.topText.SetText("")
+      page.charText.SetText(""); page.srcTable.SetRows({}); page.learnText.SetText("")
+      for _, k in ipairs({ "topDmgHead", "topDmg", "topHealHead", "topHeal", "topThreat", "topEhpHead", "topEhp" }) do page[k].visible = false end
+      page.topNone.visible = true
       return
     end
     page.status.visible = snap.incomplete ~= nil
@@ -427,7 +522,7 @@ function MB.BuildOverview(page)
     page.charText.SetText(CharacterText(snap))
     page.srcTable.SetRows(SourceRows(snap))
     page.learnText.SetText(LearningText(snap))
-    page.topText.SetText(TopText(snap))
+    TopCharts(page, snap)
   end
 end
 
