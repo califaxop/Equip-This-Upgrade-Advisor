@@ -596,7 +596,7 @@ function Ev.Assumptions(ctx)
   local function add(t) a[#a + 1] = t end
   local rot = ctx.rotation or {}
   if (ctx.melee or ctx.ranged) and (ctx.offset or 0) > 0 then
-    add("crit vs higher-level targets: 0.04% less per point of their defense over your skill (Classic)")
+    add("your crits are a little rarer against higher-level enemies (Classic's rule)")
   end
   if ctx.state and ctx.state.form then
     add("Cat and Bear Form: a weapon's damage and speed don't count, only its stats (Classic)" ..
@@ -611,12 +611,12 @@ function Ev.Assumptions(ctx)
   end
   if ctx.melee and ctx.state and ctx.state.oh then add("off-hand hits do half damage; talents that raise it aren't counted") end
   if ctx.tank then
-    add("you face your target, so it parries too: its dodge and parry are Blizzard's paper doll tables (read in game), less your expertise")
+    add("you face your target, so it can parry too (its dodge and parry read in game, less your expertise)")
     add("abilities' own threat (Sunder Armor, Heroic Strike...) and threat from healing aren't counted")
   end
-  if next(rot.physical or {}) then add("abilities scale with a normalized weapon speed (1H 2.4, 2H 3.3, dagger 1.7, ranged 2.8: inferred)") end
-  if next(rot.rates or {}) then add("spell crits do 150%; no partial resists from the target's level (Classic)") end
-  if ctx.healer then add("overhealing isn't counted: all healing counts as useful") end
+  if next(rot.physical or {}) then add("abilities use a standard weapon speed (one-hand 2.4, two-hand 3.3, dagger 1.7, ranged 2.8)") end
+  if next(rot.rates or {}) then add("spell crits do 150%; a higher-level enemy doesn't partly resist spells (Classic)") end
+  if ctx.healer then add("overhealing isn't known: all healing counts") end
   return a
 end
 

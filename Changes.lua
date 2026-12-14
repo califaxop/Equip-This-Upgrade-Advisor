@@ -4,7 +4,7 @@ local _, ns = ...
 ns.Suite.Changes("Equip This!", {
   { "5.5.0", {
     "We've added Model Breakdown to your character panel (its own tab at the side): how Equip This! sees your character, section by section: Overview, DPS, Healing, Survivability, Stat Weights, Recommended Stats, What-If and Methodology.",
-    "We've shown every number apart with where it comes from (measured, learned from your fights, Blizzard's data, inferred or assumed), and each ability's damage, healing and mana worked out step by step.",
+    "We've shown where every number comes from, and how each ability's damage, healing and mana is worked out, in plain words.",
     "We've added What-If: try more or less of any stat, or gear you don't wear (drop or shift-click an item, or pick one from your bags), in up to 8 scenarios per character, and see why the numbers change. Nothing of your real character changes.",
     "We've added Recommended Stats, the stats that raise your build's score the most, and put your build's weighing slider on the Overview.",
     "We've added Methodology: the formulas behind each number, how an item's verdict is reached, any item taken apart step by step (and sent to What-If), and the assumptions in use.",

@@ -278,3 +278,10 @@ client UI source (Blizzard_UIPanels_Game/Camelot). It records what the later mil
 - **Performance (offline, Lua 5.1):** all eight sections worked out from scratch for one character in at most 14 ms (Enhancement Shaman, the heaviest). Tooltip comparisons are unchanged (at most 0.64 ms, the benchmark). No OnUpdate; What-If waits 0.25 s after the last change and the weighing slider 0.3 s; each section's rows are made once.
 - **Compatibility:** load-order and second-copy tests as in milestone 1. Shift-click uses guarded post-hooks on `ChatFrameUtil.InsertLink` / `ChatEdit_InsertLink` only (no replaced globals).
 - **Version:** 5.5.0 (toc, Changes.lua with 5.5.0 and 5.4.4, CHANGELOG.md, README: a "See how it works it out" section, `/eqt breakdown` in the commands, Recent changes).
+
+## Plain-language pass (5.5.0)
+- Every text a player reads in the tab was rewritten to be short and plain: section intros, notes, source meanings, the mana and survival explanations, What-If and Recommended Stats notes, Methodology's steps, item breakdown and assumptions, and the engine's explanations, inputs, learning status and ability steps (`ModelInspector`).
+- Formulas stay where they help (armor, effective health, mana) but are said in words first; the score is said as "75% of your damage change + 25% of your survival change" (`MB.ScoreWords`), with your own numbers.
+- Methodology's calculation detail headings: "How it's worked out", "What it uses", "Result", "Keep in mind".
+- The tooltip assumptions list (`Evaluator.Assumptions`, also under Shift) uses the same plainer wording.
+- No number, rule or result changed; tests matching the old wording were updated (267 pass).

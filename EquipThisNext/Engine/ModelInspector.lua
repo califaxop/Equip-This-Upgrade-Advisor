@@ -54,7 +54,7 @@ function MI.RotationSource(rot)
   elseif rot.source == "none" then
     return SRC.unavailable, "your spells aren't counted until Equip This! learns how you use them"
   end
-  return SRC.assumed, "a default rotation (abilities on cooldown; casters: the best spells cast back to back)"
+  return SRC.assumed, "a default: abilities whenever ready, best spells in between"
 end
 
 ---------------------------------------------------------------------------
@@ -77,19 +77,19 @@ function MI.Learning(ctx)
     out.readings = Copy(log.readings)
   end
   if saved and not saved.auto then
-    out.status, out.text = "measured", "Your own measurement (/eqn measure) is used: it isn't replaced by what the recorder learns."
+    out.status, out.text = "measured", "Using your own measurement (/eqn measure). Fights you record don't replace it."
   elseif saved and saved.auto then
     if fights < need and out.enabled then
-      out.status, out.text = "relearning", string.format("Learned from your fights; relearning since your last change: %d of %d fights.", fights, need)
+      out.status, out.text = "relearning", string.format("Learned from your fights. Relearning since your last change: %d of %d fights.", fights, need)
     else
       out.status, out.text = "learned", string.format("Learned from your fights (%d recorded).", math.floor((saved.fights or fights) + 0.5))
     end
   elseif not out.enabled then
-    out.status, out.text = "disabled", "Learning from your fights is off in the settings: the default rotation is used."
+    out.status, out.text = "disabled", "Learning from your fights is off (Settings), so a default is used."
   elseif fights > 0 then
-    out.status, out.text = "learning", string.format("Learning from your fights: %d of %d. Until then the default rotation is used.", fights, need)
+    out.status, out.text = "learning", string.format("Learning how you play: %d of %d fights. Using a default until then.", fights, need)
   else
-    out.status, out.text = "default", string.format("Default rotation assumed: Equip This! learns yours over your next %d fights against a single enemy.", need)
+    out.status, out.text = "default", string.format("Using a default for now. Equip This! learns how you play over your next %d fights against a single enemy.", need)
   end
   if rot.source == "measured" and not saved and rot.at then
     out.lastMeasurement = true   -- (Rotation fell back on the last /eqn measure)
@@ -134,8 +134,8 @@ local function Inputs(ctx, key, base)
     if ctx.melee or ctx.ranged then
       add("your weapon damage, attack power, crit and hit", SRC.game, "your character sheet")
       local t = base.dpsInfo and base.dpsInfo.table
-      if ctx.enemyDodge or ctx.enemyParry then add("the enemy's dodge and parry", SRC.game, "Blizzard's paper doll tables")
-      else add("the enemy's dodge and parry", SRC.inferred, "Classic's rules for a target " .. (ctx.offset or 0) .. " level(s) above you") end
+      if ctx.enemyDodge or ctx.enemyParry then add("the enemy's dodge and parry", SRC.game, "your character sheet")
+      else add("the enemy's dodge and parry", SRC.inferred, "Classic's rules for an enemy " .. (ctx.offset or 0) .. " level(s) above you") end
       if t and t.assumedGlancing then add("glancing blows", SRC.assumed, "Classic's values (not read for this target)")
       elseif ctx.melee then add("glancing blows", ctx.glancing and SRC.game or SRC.inferred, ctx.glancing and "Blizzard's tables" or "Classic's rules") end
       add("how often you use your abilities", rotSrc, rotNote)
@@ -145,7 +145,7 @@ local function Inputs(ctx, key, base)
       end
     end
     if next(ctx.spells or {}) then
-      add("your spells' damage, coefficients and costs", SRC.game, "Blizzard's spell data")
+      add("your spells' damage and costs", SRC.game, "Blizzard's spell data")
       add("your spell power, crit and hit", SRC.game, "your character sheet")
       if not (ctx.melee or ctx.ranged) then add("how often you cast them", rotSrc, rotNote) end
     end
@@ -154,17 +154,17 @@ local function Inputs(ctx, key, base)
       add("abilities' own threat (Sunder Armor, Heroic Strike...)", SRC.unavailable, "not counted")
     end
   elseif key == "hps" then
-    add("your heals' healing, coefficients and costs", SRC.game, "Blizzard's spell data")
+    add("your heals' healing and costs", SRC.game, "Blizzard's spell data")
     add("your healing power and spell crit", SRC.game, "your character sheet")
     add("how often you cast them", rotSrc, rotNote)
-    add("overhealing", SRC.unavailable, "not modelled: all healing counts as useful")
+    add("overhealing", SRC.unavailable, "not known: all healing counts")
   elseif key == "ehp" then
     add("your health, armor, avoidance and resistances", SRC.game, "your character sheet")
     local a = (s.level or 0) + (ctx.offset or 0)
     add("the enemy's level", SRC.assumed, string.format("level %d: yours +%d", a, ctx.offset or 0))
     local info = base.ehpInfo or {}
     if info.assumedK then add("how much armor cuts", SRC.inferred, "Classic's armor formula")
-    else add("how much armor cuts", SRC.game, "Blizzard's armor effectiveness, read in game") end
+    else add("how much armor cuts", SRC.game, "Blizzard's, read in game") end
     add("how much of the damage is magic", SRC.assumed, ctx.magicShare and string.format("%d%%: from your raid's logs", ctx.magicShare * 100 + 0.5)
       or string.format("%d%%: the default while leveling", ns.SurvivalModel.MAGIC_SHARE * 100 + 0.5))
     add("how hard the enemy hits", SRC.assumed, ctx.swingRaw and string.format("a raid boss's swing (%d)", ctx.swingRaw)
@@ -175,10 +175,10 @@ end
 
 local LABELS = { dps = "Damage per second", hps = "Healing per second", tps = "Threat per second", ehp = "Effective health" }
 local EXPLAIN = {
-  dps = "The damage you'd do each second on a single enemy, from your gear, talents and how often you use each ability.",
-  hps = "The healing you'd do each second from your heals and how often you cast them. Theoretical: overhealing isn't counted.",
-  tps = "The threat your damage makes each second, with your talents', stances' and forms' threat modifiers.",
-  ehp = "How much raw damage you can take before dying, counting armor, avoidance and resistances against the enemies you're modelled to face.",
+  dps = "The damage you do each second to one enemy.",
+  hps = "The healing you do each second (wasted overhealing isn't known, so all of it counts).",
+  tps = "The threat you make each second: your damage, times your threat bonuses.",
+  ehp = "How much damage you can take before you die, after armor, dodges, blocks and resistances.",
 }
 
 local function Metric(ctx, key, base, incomplete)
@@ -230,14 +230,14 @@ end
 ---------------------------------------------------------------------------
 local function TableSteps(add, t, ctx, glancing)
   local tableSrc = (ctx.enemyDodge or ctx.enemyParry) and SRC.game or SRC.inferred
-  add("Miss", t.miss, "%", SRC.game, "Blizzard's paper doll table, less your hit")
+  add("Miss", t.miss, "%", SRC.game, "your character sheet, less your hit")
   add("Dodged", t.dodge, "%", tableSrc)
   if (t.parry or 0) > 0 then add("Parried (you face it)", t.parry, "%", tableSrc) end
   if glancing and (t.glance or 0) > 0 then
     add("Glancing blows", t.glance, "%", t.assumedGlancing and SRC.assumed or SRC.game)
     add("Glancing damage lost", (t.glancePenalty or 0) * 100, "%", t.assumedGlancing and SRC.assumed or SRC.game)
   end
-  add("Critical hits (double damage)", t.crit, "%", SRC.game, "your crit, less 0.04% a point of the enemy's defense over your skill")
+  add("Critical hits (double damage)", t.crit, "%", SRC.game, "your crit, a little less against higher-level enemies")
   add("Normal hits", t.hit, "%", SRC.inferred, "what's left")
 end
 
@@ -267,9 +267,9 @@ local function AbilityRow(ctx, base, p, key, sum)
     end
     add(c.kind == "autoShot" and "Shots a minute" or "Swings a minute", c.perMin, "/min", SRC.inferred, "60 / speed x speed bonuses")
     TableSteps(add, c.table, ctx, c.kind ~= "autoShot")
-    add("Average damage after the table", c.perHit, "", SRC.inferred)
-    r.formula = c.kind == "autoShot" and "damage a shot = shot x (hit + 2 x crit); DPS = damage a shot x shots a minute / 60"
-      or "damage a swing = swing x (hit + glancing x (1 - lost) + 2 x crit); DPS = damage a swing x swings a minute / 60"
+    add("Average hit, after misses and crits", c.perHit, "", SRC.inferred)
+    r.formula = c.kind == "autoShot" and "damage a shot = your average shot, less misses, crits doubled; DPS = that x shots a minute / 60"
+      or "damage a swing = your average swing, less misses and glancing blows, crits doubled; DPS = that x swings a minute / 60"
   elseif c and c.kind == "strike" then
     r.kind, r.perCast, r.perMin = "strike", p.perCast, p.perMin
     if c.learned then r.source, r.note = rotSrc, rotNote
@@ -280,14 +280,14 @@ local function AbilityRow(ctx, base, p, key, sum)
     TableSteps(add, c.table, ctx, false)
     add("Damage a use", p.perCast, "", SRC.inferred)
     add("Uses a minute", p.perMin, "/min", r.source, r.note)
-    r.formula = "damage a use = swing x weapon damage x (1 + bonus) x (hit + 2 x crit); no glancing blows"
+    r.formula = "damage a use = your swing x the ability's weapon damage (+ item bonus), less misses, crits doubled"
   elseif c and c.kind == "physical" then
     r.kind, r.source, r.note = "physical", rotSrc, rotNote
     add(c.ranged and "Damage scale: ranged weapon and attack power" or "Damage scale: weapon and attack power", c.scale, "", SRC.inferred,
-      "(weapon DPS + attack power / 14) x a normalized speed x (hit + 2 x crit)")
+      "your weapon and attack power, after misses and crits")
     add("Its share of your damage, per point of that scale", c.k, "x", rotSrc, rotNote)
-    add("How often you use it", nil, "", SRC.unavailable, "the damage meter gives damage, not casts: only its share is known")
-    r.formula = "DPS = share x damage scale: it grows with your weapon and attack power"
+    add("How often you use it", nil, "", SRC.unavailable, "the damage meter counts damage, not casts")
+    r.formula = "DPS = its share x the damage scale, so it grows with your weapon and attack power"
   elseif c and (c.kind == "windfury" or c.kind == "procDamage" or c.kind == "procExtra") then
     r.kind, r.perCast, r.perMin = "proc", c.perProc, p.procsPerMin
     local rate = c.rate or {}
@@ -298,12 +298,12 @@ local function AbilityRow(ctx, base, p, key, sum)
       add("Extra attacks", c.attacks, "", SRC.game)
       if (c.ap or 0) > 0 then add("Attack power bonus on them", c.ap, "", SRC.game) end
       add("Main-hand hits a minute (landed)", c.hitsPerMin, "/min", SRC.inferred, "swings and strikes that land")
-      add("Damage an extra attack", c.perHit, "", SRC.inferred, "an average swing with the bonus, after the table")
+      add("Damage an extra attack", c.perHit, "", SRC.inferred, "an average swing with the bonus, after misses and crits")
     else
       local rs = p.rateSource
       r.source = rs == "game data" and SRC.game or SRC.assumed
-      r.note = rs == "game data" and "the item's own proc rate" or (rs == "measured" and "measured on Warcraft Logs (other players' fights)"
-        or "not known for this item: once a minute assumed")
+      r.note = rs == "game data" and "the item's own rate" or (rs == "measured" and "measured on Warcraft Logs (other players' fights)"
+        or "not known for this item: once a minute is guessed")
       if rate.chance then add("Chance on hit", rate.chance, "%", r.source, r.note)
       elseif rate.ppm then add("Procs a minute (at a 100% hit rate)", rate.ppm, "/min", r.source, r.note) end
       if (rate.icd or 0) > 0 then add("Internal cooldown", rate.icd, "s", SRC.game) end
@@ -316,7 +316,7 @@ local function AbilityRow(ctx, base, p, key, sum)
       end
     end
     add("Procs a minute", p.procsPerMin, "/min", r.source)
-    r.formula = "procs a minute = landed hits a minute x chance (less while on internal cooldown); DPS = procs x damage a proc / 60"
+    r.formula = "procs a minute = hits that land a minute x chance (fewer while it's on cooldown); DPS = procs a minute x damage a proc / 60"
   elseif sp then
     r.kind, r.perCast, r.perMin = sp.kind == "heal" and "heal" or "spell", p.perCast, p.perMin
     r.source, r.note = rotSrc, rotNote
@@ -326,14 +326,14 @@ local function AbilityRow(ctx, base, p, key, sum)
     local power = heal and "healing power" or (b.schoolPower and ((sp.school or "") .. " spell damage") or "spell damage")
     if sp.direct then
       add(heal and "Base heal" or "Base damage", sp.direct.avg, "", SRC.game, "Blizzard's spell data")
-      add("Coefficient (share of " .. power .. ")", sp.direct.coef, "x", SRC.game, "Blizzard's spell data")
+      add("Share of your " .. power .. " it adds", sp.direct.coef, "x", SRC.game, "Blizzard's spell data")
     end
     if sp.dot then
       add(heal and "Heal over time (all ticks)" or "Damage over time (all ticks)", sp.dot.total, "", SRC.game, "Blizzard's spell data")
-      add("Its coefficient", sp.dot.coef, "x", SRC.game)
+      add("Share of your " .. power .. " it adds over time", sp.dot.coef, "x", SRC.game)
     end
     add("Your " .. power, b.power, "", SRC.game)
-    if not heal then add("Spell miss", (1 - (b.land or 1)) * 100, "%", SRC.assumed, "Classic's table, less your spell hit") end
+    if not heal then add("Spell miss", (1 - (b.land or 1)) * 100, "%", SRC.assumed, "Classic's rules, less your spell hit") end
     if sp.direct then add("Spell crit (150% damage)", (b.crit or 0) * 100, "%", SRC.game) end
     add(heal and "Healing a cast" or "Damage a cast", p.perCast, "", SRC.inferred)
     if (sp.cast or 0) > 0 then add("Cast time", sp.cast, "s", SRC.game) end
@@ -344,9 +344,9 @@ local function AbilityRow(ctx, base, p, key, sum)
     end
     add("Casts a minute", p.perMin, "/min", rotSrc, rotNote)
     local limit = base.manaInfo and base.manaInfo.limit
-    if limit and limit < 1 then add("Mana runs short: cast this share as often", limit * 100, "%", SRC.inferred, "see Mana") end
-    r.formula = heal and "healing a cast = (base + coefficient x healing power) x (1 + crit x 0.5), + heal over time"
-      or "damage a cast = (base + coefficient x spell damage) x (1 - miss) x (1 + crit x 0.5), + damage over time x (1 - miss)"
+    if limit and limit < 1 then add("Low on mana, so cast this often", limit * 100, "%", SRC.inferred, "see Mana") end
+    r.formula = heal and "healing a cast = base + a share of your healing power, crits x 1.5, + any heal over time"
+      or "damage a cast = base + a share of your spell damage, less misses, crits x 1.5, + any damage over time"
   else
     r.kind, r.source, r.note = "other", SRC.unavailable, "no calculation recorded"
   end

@@ -464,7 +464,7 @@ T.Test("5.5.0 M2: Overview and At a glance show the inspector's numbers; N/A, Un
   end
   T.Ok(page.charText.fs:GetText():find("Thrall"), "the character")
   T.Ok(#page.srcTable.data > 4, "where the numbers come from")
-  T.Ok(page.learnText.fs:GetText():find("rotation"), page.learnText.fs:GetText())
+  T.Ok(page.learnText.fs:GetText():find("learns how you play", 1, true), page.learnText.fs:GetText())
   -- below 60: no raid's numbers for effective health
   local all = {}
   for _, r in ipairs(page.srcTable.data) do all[#all + 1] = r[1] end
@@ -1081,14 +1081,14 @@ T.Test("5.5.0 M8: Methodology: each calculation, how an item is judged, an item 
   T.Eq(keys.dps[2], MB.Num(snap.metrics.dps.value, 1), "DPS: yours")
   for _, src in ipairs(snap.metrics.dps.sources) do T.Ok(plain(keys.dps[3]):find(src, 1, true), src) end
   local d = plain(keys.dps.detail)
-  T.Ok(d:find("How it's worked out:", 1, true) and d:find("Inputs:", 1, true) and d:find("Limits:", 1, true), d)
+  T.Ok(d:find("How it's worked out:", 1, true) and d:find("What it uses:", 1, true) and d:find("Keep in mind:", 1, true), d)
   local e = plain(keys.ehp.detail)
   T.Ok(e:find("= " .. MB.Num(snap.metrics.ehp.value), 1, true), "EHP: health / taken = the number shown: " .. e)
   for line in e:gmatch("[^\n]+") do OUT("      " .. line) end
-  T.Ok(plain(keys.verdict.detail):find(MB.WeighText(snap.main, snap.mix), 1, true), "your weighing")
+  T.Ok(plain(keys.verdict.detail):find(MB.ScoreWords(snap.main, snap.mix), 1, true), "your weighing")
   -- how an item is judged
   local pipe = plain(page.pipeline.fs:GetText())
-  T.Ok(pipe:find("Score = (1 - weighing)", 1, true) and pipe:find(MB.WeighText(snap.main, snap.mix), 1, true), pipe)
+  T.Ok(pipe:find("one score: " .. MB.ScoreWords(snap.main, snap.mix), 1, true), pipe)
   -- an item, step by step: shift-clicked into the box
   MOCK.ITEMS[9301] = { "Ring of Method", "INVTYPE_FINGER", 4, 0, 3, 45, nil, { ITEM_MOD_AGILITY_SHORT = 12, ITEM_MOD_STAMINA_SHORT = 6 } }
   MOCK.cached[9301] = true
@@ -1132,7 +1132,7 @@ T.Test("5.5.0 M8: Methodology: each calculation, how an item is judged, an item 
   T.Ok(page.verdict.visible, "shown once its data came")
   -- assumptions
   local a = plain(page.assume.fs:GetText())
-  T.Ok(a:find(string.format("The enemy: level %d", snap.attacker.level), 1, true) and a:find("Expected values", 1, true), a)
+  T.Ok(a:find(string.format("The enemy: level %d", snap.attacker.level), 1, true) and a:find("Averages over many hits", 1, true), a)
   for _, x in ipairs(snap.assumptions) do T.Ok(a:find(x, 1, true), x) end
   -- no character read: nothing made up
   local saved = E.profile

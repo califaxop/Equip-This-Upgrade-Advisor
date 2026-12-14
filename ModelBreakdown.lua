@@ -39,28 +39,28 @@ local ART = {                          -- the panel's own art (CharacterFrame.xm
 -- The eight sections. parts: each one's expandable parts (filled in by the milestones after this one).
 MB.SECTIONS = {
   { key = "overview", label = "Overview",
-    intro = "Your modelled damage, healing, threat and effective health at a glance: where each number comes from, and what Equip This! has learned from your fights.",
+    intro = "Your damage, healing, threat and toughness in one place, where each number comes from, and what Equip This! has learned from your fights.",
     parts = { "Your numbers", "Your character", "Where the numbers come from", "Learning from your fights", "Biggest contributors" } },
   { key = "dps", label = "DPS",
-    intro = "Your modelled damage per second, ability by ability: how much each one does, how often you use it, and why.",
+    intro = "How much damage you do each second, and which abilities it comes from.",
     parts = { "Total", "Abilities", "How often you use them" } },
   { key = "healing", label = "Healing",
-    intro = "Your modelled healing per second, spell by spell, and whether your mana lasts the fight.",
+    intro = "How much healing you do each second, spell by spell, and whether your mana lasts.",
     parts = { "Total", "Spells", "Mana" } },
   { key = "survival", label = "Survivability",
-    intro = "Your effective health: how much damage you can take, counting your armor, avoidance and resistances, against the enemies you're modelled to face.",
+    intro = "How much damage you can take before you die, counting your armor, dodges, blocks and resistances.",
     parts = { "Effective health", "Defenses", "What each stat adds" } },
   { key = "weights", label = "Stat Weights",
-    intro = "What a few more points of each stat are worth to you right now. Weights are for small changes to your current gear: added together they don't make a whole item's worth.",
+    intro = "What a few more points of each stat would do for you right now.",
     parts = { "Stat table", "How your stats connect" } },
   { key = "recommend", label = "Recommended Stats",
-    intro = "The stats that would improve your build the most right now, from your character as it is, weighed like your Upgrade / Downgrade verdicts.",
+    intro = "The stats that would help you most right now, judged the same way as your Upgrade / Downgrade verdicts.",
     parts = { "Best stats for your build", "Every stat, in detail" } },
   { key = "whatif", label = "What-If",
-    intro = "Try stats and gear you don't have and see what they'd do. Nothing here changes your real character, gear, talents or what Equip This! has learned.",
+    intro = "Try stats and gear you don't have, and see what they'd do. It's only pretend: nothing here changes your real character.",
     parts = { "Scenarios", "Changes", "Equipment", "Your character vs What-If", "Why it changed" } },
   { key = "method", label = "Methodology",
-    intro = "How Equip This! reaches its numbers and its verdicts: where each input comes from, the formulas it uses, and what it assumes.",
+    intro = "How Equip This! works out its numbers and verdicts, and what it has to guess.",
     parts = { "Where the numbers come from", "Your calculations", "How an item is judged", "An item, step by step", "Assumptions and limits" } },
 }
 local BY_KEY = {}
@@ -76,12 +76,12 @@ BY_KEY.method.build = function(page) MB.BuildMethod(page) end
 
 -- Where a number comes from (Methodology, and a tag next to each number in later builds)
 MB.SOURCES = {
-  { "Measured", { 0.4, 0.85, 1 }, "Seen in your own fights: a measurement you took (/eqn measure)." },
-  { "Learned", { 0.3, 0.9, 0.4 }, "Worked out from the fights Equip This! has recorded for your character and spec." },
-  { "Game data", { 1, 0.82, 0 }, "Read from the game: your character sheet, tooltips, talents and spells." },
-  { "Inferred", { 0.85, 0.7, 1 }, "Worked out from the game's rules and the conversions on your character sheet." },
-  { "Assumed", { 1, 0.55, 0.25 }, "A default used until there's something better: a standard rotation, a typical enemy." },
-  { "Unavailable", GREY, "Not known: the game doesn't give it, or there isn't enough to go on yet." },
+  { "Measured", { 0.4, 0.85, 1 }, "You measured it in a fight (/eqn measure)." },
+  { "Learned", { 0.3, 0.9, 0.4 }, "Learned from fights Equip This! recorded for you." },
+  { "Game data", { 1, 0.82, 0 }, "Read in game: your character sheet, tooltips, talents and spells." },
+  { "Inferred", { 0.85, 0.7, 1 }, "Worked out from Blizzard's rules and your character sheet." },
+  { "Assumed", { 1, 0.55, 0.25 }, "A best guess (like a typical enemy) until there's something better." },
+  { "Unavailable", GREY, "Not known yet: Blizzard doesn't give it, or there isn't enough to go on." },
 }
 local PENDING = "Not built yet: this part fills in with your numbers in a later test build."
 
@@ -450,8 +450,8 @@ end
 ---------------------------------------------------------------------------
 -- Overview
 ---------------------------------------------------------------------------
-local ROLE = { tank = "tank (verdicts by threat)", healer = "healer (verdicts by healing)", melee = "melee (verdicts by damage)",
-  ranged = "ranged (verdicts by damage)", caster = "caster (verdicts by damage)" }
+local ROLE = { tank = "tank (gear judged by threat)", healer = "healer (gear judged by healing)", melee = "melee (gear judged by damage)",
+  ranged = "ranged (gear judged by damage)", caster = "caster (gear judged by damage)" }
 
 local function MetricText(snap, m)
   local value, color = MB.Value(m)
@@ -464,10 +464,10 @@ local function MetricText(snap, m)
     local main = snap.main == m.key
     local note = "Calculated"
     if main then
-      note = note .. ". " .. GOLD .. "This decides your verdicts|r"
-      if (snap.mix or 0) > 0 and m.key ~= "ehp" then note = note .. string.format(", mixed with effective health (%d%% survival)", snap.mix * 100 + 0.5) end
+      note = note .. ". " .. GOLD .. "Your gear is judged mostly by this|r"
+      if (snap.mix or 0) > 0 and m.key ~= "ehp" then note = note .. string.format(" (%d%% survival mixed in)", snap.mix * 100 + 0.5) end
     elseif m.key == "ehp" and (snap.mix or 0) > 0 then
-      note = note .. string.format(". Counts %d%% in your verdicts (your build's survival share)", snap.mix * 100 + 0.5)
+      note = note .. string.format(". Counts %d%% when your gear is judged", snap.mix * 100 + 0.5)
     end
     lines[3] = note .. "."
   elseif m.state == "na" then lines[3] = DIM .. "Not applicable: " .. (m.why or "") .. ".|r"
@@ -485,15 +485,15 @@ local function CharacterText(snap)
   local trees = {}
   for _, t in ipairs(c.trees or {}) do trees[#trees + 1] = string.format("%s %d", t.name or "?", t.points or 0) end
   lines[3] = "Spec: " .. (c.spec and (WHITE .. c.spec .. "|r") or (DIM .. "none yet|r")) .. (#trees > 0 and (DIM .. "  (" .. table.concat(trees, ", ") .. ")|r") or "")
-  lines[4] = "In the model: " .. (ROLE[c.role] or c.role or "?")
+  lines[4] = "Played as: " .. (ROLE[c.role] or c.role or "?")
   local gear = string.format("Gear: %d item(s) worn", c.worn or 0)
   if (c.loading or 0) > 0 then gear = gear .. WARN .. string.format(", %d still loading", c.loading) .. "|r" end
   lines[5] = gear
   if c.mainHand then lines[#lines + 1] = "Main hand: " .. c.mainHand .. (c.offHand and ("; off hand: " .. c.offHand) or "") end
   for _, set in ipairs(c.sets or {}) do lines[#lines + 1] = string.format("Set: %s (%d worn)", tostring(set.name or "?"), set.count or 0) end
-  lines[#lines + 1] = string.format("Enemies modelled at level %d (yours +%d).", snap.attacker.level, snap.attacker.offset)
+  lines[#lines + 1] = string.format("Enemies are assumed to be level %d (yours +%d).", snap.attacker.level, snap.attacker.offset)
   if snap.skillNote then lines[#lines + 1] = WARN .. "Weapon skill: " .. snap.skillNote .. ".|r" end
-  if snap.resSick then lines[#lines + 1] = WARN .. "Resurrection Sickness is on you: your numbers are lowered until it wears off.|r" end
+  if snap.resSick then lines[#lines + 1] = WARN .. "You have Resurrection Sickness: your numbers are low until it wears off.|r" end
   return table.concat(lines, "\n")
 end
 
@@ -516,7 +516,7 @@ local function LearningText(snap)
   local lines = { l.text or "" }
   lines[#lines + 1] = "How often you use your abilities: " .. MB.SourceTag(r.class or "Unavailable") .. (r.note and (DIM .. " - " .. r.note .. "|r") or "")
   if l.skipped and (l.skipped.targets > 0 or l.skipped.uptime > 0) then
-    lines[#lines + 1] = DIM .. string.format("Fights left out: %d with more than one enemy, %d with too little auto-attacking.", l.skipped.targets, l.skipped.uptime) .. "|r"
+    lines[#lines + 1] = DIM .. string.format("Fights skipped: %d with more than one enemy, %d with too little auto-attacking.", l.skipped.targets, l.skipped.uptime) .. "|r"
   end
   if r.class == "Learned" and r.uptime then lines[#lines + 1] = DIM .. string.format("Auto-attacking %d%% of the time in those fights.", r.uptime * 100 + 0.5) .. "|r" end
   return table.concat(lines, "\n")
@@ -556,15 +556,14 @@ end
 function MB.PreventedText(e)
   local i = e.info
   local lines = {
-    WHITE .. "Prevented|r" .. DIM .. ": the part of enemies' damage that never reaches your health: their misses, " ..
-    "your dodges, parries and blocks, and what armor (against melee) and resistances (against spells) cut off. " ..
-    "Enemy critical hits count against you.|r",
+    WHITE .. "Prevented|r" .. DIM .. ": damage that never reaches you: misses, your dodges, parries and blocks, " ..
+    "and what armor and resistances soak up. Enemy crits count against you.|r",
   }
   local melee, spell = i.melee and Pct(math.max(0, i.melee)), i.spell and Pct(math.max(0, i.spell))
   local line = string.format("Of every 100 damage, you take %s", Num(i.taken * 100, 0))
   if melee and spell then line = line .. string.format(" (%s of melee damage, %s of spell damage)", melee, spell) end
   lines[#lines + 1] = DIM .. line .. ".|r"
-  lines[#lines + 1] = DIM .. string.format("Effective health = your health / the share you take: %s / %s = %s.",
+  lines[#lines + 1] = DIM .. string.format("Effective health = health / the share you take: %s / %s = %s.",
     Num(e.health), string.format("%.3f", i.taken), Num(e.value)) .. "|r"
   return table.concat(lines, "\n")
 end
@@ -583,7 +582,7 @@ local function TopCharts(page, snap)
     page.topHeal.SetBars(hBars)
   end
   page.topThreat.visible = t and t.state == "ok" or false
-  page.topThreat.SetText(GOLD .. "Threat|r  " .. DIM .. "your damage parts above, times your threat modifiers|r")
+  page.topThreat.SetText(GOLD .. "Threat|r  " .. DIM .. "the damage above, times your threat bonuses|r")
   local ehpOk = e and e.state == "ok" and e.info and e.info.taken and e.health
   page.topEhpHead.visible, page.topEhp.visible = ehpOk and true or false, ehpOk and true or false
   if ehpOk then
@@ -620,7 +619,7 @@ function MB.BuildOverview(page)
   page.topThreat = B.Text(top, "")
   page.topEhpHead = B.Text(top, ""); page.topEhp = B.Bars(top); page.topEhpNote = B.Text(top, "")
   page.topNone = B.Text(top, DIM .. "Nothing worked out yet.|r")
-  B.Text(top, DIM .. "Each bar: that part's share of the total. Which stats matter most to you: Stat Weights and Recommended Stats.|r")
+  B.Text(top, DIM .. "Each bar: that part's share of the total. For which stats help you most, see Stat Weights and Recommended Stats.|r")
   function page.Refresh()
     local snap = MB.Snapshot()
     MB.UpdateGlance(snap)
@@ -698,8 +697,8 @@ end
 -- what the default rotation is, in a few words
 function MB.DefaultName(d)
   if d.source == "logs" then return "the default from Warcraft Logs" end
-  if d.source == "none" then return "the default, which leaves out your spells" end
-  return "the default: abilities on cooldown, the best spells back to back"
+  if d.source == "none" then return "the default, without your spells" end
+  return "the default: abilities whenever ready, best spells in between"
 end
 
 -- one line comparing your number with the default rotation's
@@ -708,7 +707,7 @@ local function DefaultLine(snap, key, label)
   local m = snap.metrics[key]
   if not (d and m and m.state == "ok") then return nil end
   local v = d[key]
-  if type(v) ~= "number" then return DIM .. "Without what it learned from your fights: no " .. label .. " in the default rotation.|r" end
+  if type(v) ~= "number" then return DIM .. "Without what it learned from your fights: no " .. label .. " in the default.|r" end
   local diff = m.value > 0 and (v - m.value) / m.value * 100 or 0
   return string.format("Without what it learned from your fights (%s): %s%s|r (%s%.0f%%).", MB.DefaultName(d),
     WHITE, Num(v, 1), diff >= 0 and "+" or "", diff)
@@ -731,11 +730,11 @@ local function TotalText(snap, key)
   local dl = DefaultLine(snap, key, key == "hps" and "healing" or "damage")
   if dl then lines[#lines + 1] = dl end
   if r.source == "none" and key == "dps" then
-    lines[#lines + 1] = WARN .. "Your spells aren't in this yet: Equip This! counts them once it has learned how you use them.|r"
+    lines[#lines + 1] = WARN .. "Your spells aren't counted yet: they will be once Equip This! learns how you use them.|r"
   end
   local mana = snap.mana
   if mana and mana.limit and mana.limit < 1 then
-    lines[#lines + 1] = WARN .. string.format("Mana runs short: your spells are cast %d%% as often (Healing, Mana).", mana.limit * 100 + 0.5) .. "|r"
+    lines[#lines + 1] = WARN .. string.format("You run low on mana, so your spells are cast %d%% as often (see Healing, Mana).", mana.limit * 100 + 0.5) .. "|r"
   end
   if m.incomplete then lines[#lines + 1] = WARN .. "Incomplete: " .. m.incomplete .. ".|r" end
   return table.concat(lines, "\n")
@@ -782,7 +781,7 @@ function MB.BuildDPS(page)
   local ab = Part(page, 2, "Abilities", true).body
   page.table = B.Table(ab, ABILITY_COLUMNS, "dps/calc")
   page.none = B.Text(ab, DIM .. "No damage worked out yet.|r")
-  B.Text(ab, DIM .. "A cast: average damage a use (a swing, a cast, a proc). A min: uses a minute of fighting. Click a row to see how it's worked out.|r")
+  B.Text(ab, DIM .. "A cast: average damage each time. A min: times a minute. Click a row to see how it's worked out.|r")
   local often = Part(page, 3, "How often you use them").body
   page.learn = B.Text(often, "")
   page.rotTable = B.Table(often, { { "Ability", 0 }, { "Yours", 50, "RIGHT" }, { "Default", 50, "RIGHT" }, { "Source", 58 } })
@@ -807,15 +806,15 @@ function MB.BuildDPS(page)
     page.rotTable.visible = #rot > 0
     local note
     if #rot == 0 then
-      note = DIM .. "Your damage comes from auto attacks and procs only: nothing here depends on how you play.|r"
+      note = DIM .. "Your damage is all auto attacks and procs, so how you play doesn't change it.|r"
     elseif snap.default then
       local d = snap.default
-      local what = d.source == "none" and "your spells aren't counted then, only weapon strikes used on cooldown"
-        or (d.source == "logs" and "Warcraft Logs' rotation for your spec" or "abilities on cooldown, the best spells back to back")
-      note = DIM .. "Yours: uses a minute of fighting, learned from your fights. Default: what's used before your rotation is learned (" .. what ..
-        "). -: the default doesn't use it, or only its damage share is known (the meter counts damage, not casts).|r"
+      local what = d.source == "none" and "only weapon strikes, whenever ready; no spells"
+        or (d.source == "logs" and "Warcraft Logs' rotation for your spec" or "abilities whenever ready, best spells in between")
+      note = DIM .. "Yours: times a minute, learned from your fights. Default: what's used until then (" .. what ..
+        "). -: not used, or only its share of damage is known.|r"
     else
-      note = DIM .. "This is the default rotation (" .. (snap.rotation.note or "") .. "). Once Equip This! has learned yours, the default is shown next to it.|r"
+      note = DIM .. "This is the default (" .. (snap.rotation.note or "") .. "). Once Equip This! learns how you play, yours shows here too.|r"
     end
     page.rotNote.SetText(note)
   end
@@ -831,17 +830,17 @@ function MB.ManaText(snap)
     lines[#lines + 1] = DIM .. "Not enough to go on: " .. (m.why or "") .. ".|r"
   elseif m.status == "sustainable" then
     if (m.cost or 0) <= 0 then lines[#lines + 1] = DIM .. (m.why or "your rotation casts no spells that cost mana") .. ": nothing to run out of.|r"
-    else lines[#lines + 1] = string.format("Your regeneration while casting (%s a second) covers what your rotation costs (%s a second): you don't run out.",
+    else lines[#lines + 1] = string.format("You get back %s mana a second while casting, and spend %s: you don't run out.",
       Num(m.regen, 1), Num(m.cost, 1)) end
   elseif m.status == "partial" then
-    lines[#lines + 1] = string.format("You'd run dry after about %d s of casting nonstop: longer than the fight Equip This! assumes (%s), so your whole rotation counts. Longer fights would run short.",
+    lines[#lines + 1] = string.format("You'd run out after about %d s of nonstop casting. That's longer than a fight (%s), so it's fine, but a longer fight would run short.",
       m.oom + 0.5, fight)
   else
     if m.measured then
-      lines[#lines + 1] = string.format("By these numbers you'd run dry after about %d s of casting nonstop, before a %s fight ends. Your rotation was learned from what you really cast in your fights (regeneration and drinking between them included), so it isn't cut.",
+      lines[#lines + 1] = string.format("By these numbers you'd run out after about %d s of nonstop casting, before a %s fight ends. But your casting was learned from your real fights, so it's counted as you really did it.",
         m.oom + 0.5, fight)
     else
-      lines[#lines + 1] = string.format("You'd run dry after about %d s of casting nonstop, before the fight ends (%s): the model casts your spells %d%% as often, so the mana lasts.",
+      lines[#lines + 1] = string.format("You'd run out after about %d s of nonstop casting, before the fight ends (%s), so your spells are counted %d%% as often to make the mana last.",
         m.oom + 0.5, fight, (m.limit or 1) * 100 + 0.5)
     end
   end
@@ -853,18 +852,18 @@ function MB.ManaRows(snap)
   if m.status == "na" or m.pool == nil then return {} end
   local rows = {
     { "Mana pool", Num(m.pool), "Game data" },
-    { "Regeneration while casting", Num(m.regen, 1) .. " a second", "Game data" },
+    { "Mana back while casting", Num(m.regen, 1) .. " a second", "Game data" },
   }
-  if m.cost then rows[#rows + 1] = { "What your rotation costs", Num(m.cost, 1) .. " a second", "Inferred" } end
+  if m.cost then rows[#rows + 1] = { "Mana you spend", Num(m.cost, 1) .. " a second", "Inferred" } end
   rows[#rows + 1] = { "Fight length (/eqn fight <seconds>)", string.format("%d s", m.fight or 180), "Assumed" }
-  if m.cost and m.cost > 0 then rows[#rows + 1] = { "Runs dry after", m.oom and string.format("%d s", m.oom + 0.5) or "never", "Inferred" } end
+  if m.cost and m.cost > 0 then rows[#rows + 1] = { "Runs out after", m.oom and string.format("%d s", m.oom + 0.5) or "never", "Inferred" } end
   if m.limit and m.limit < 1 and not m.measured then rows[#rows + 1] = { "Spells cast", string.format("%d%% as often", m.limit * 100 + 0.5), "Inferred" } end
   for _, r in ipairs(rows) do r.colors = { [3] = SOURCE_COLOR[r[3]] } end
   return rows
 end
 
 local OVERHEAL = "Effective healing (after overhealing): " .. MB.SourceTag("Unavailable") ..
-  DIM .. " - Blizzard's damage meter gives Equip This! no overhealing figure, so it can't tell which heals were wasted. The numbers here are theoretical: every point of healing counts.|r"
+  DIM .. " - Blizzard's damage meter doesn't say which heals were wasted, so every point of healing counts here.|r"
 
 function MB.BuildHealing(page)
   page.status = B.Text(page.col, ""); page.status.visible = false
@@ -874,7 +873,7 @@ function MB.BuildHealing(page)
   local sp = Part(page, 2, "Spells", true).body
   page.table = B.Table(sp, HEAL_COLUMNS, "hps/calc")
   page.none = B.Text(sp, "")
-  page.hint = B.Text(sp, DIM .. "A cast: average healing a cast. A min: casts a minute. Click a row to see how it's worked out.|r")
+  page.hint = B.Text(sp, DIM .. "A cast: average healing each time. A min: times a minute. Click a row to see how it's worked out.|r")
   page.manaPart = Part(page, 3, "Mana", true)
   page.mana = B.Text(page.manaPart.body, "")
   page.manaTable = B.Table(page.manaPart.body, { { "Input", 0 }, { "Value", 84, "RIGHT" }, { "Source", 58 } })
@@ -953,10 +952,10 @@ function MB.ImpactText(sv, imp)
     local x, y = b.schools and b.schools[k], a.schools and a.schools[k]
     if x and y and changed(x.taken, y.taken) then
       lines[#lines + 1] = string.format("%s spells: you take %s -> %s of them %s", SCHOOL_NAME[k], P1(x.taken), P1(y.taken),
-        DIM .. string.format("(%s is %s of all the damage you're modelled to take)", SCHOOL_NAME[k], P1(x.part * sv.info.magicShare)) .. "|r")
+        DIM .. string.format("(%s is %s of all the damage you take)", SCHOOL_NAME[k], P1(x.part * sv.info.magicShare)) .. "|r")
     end
   end
-  if #lines == 0 then lines[#lines + 1] = DIM .. "Nothing in the model moves: it's worth nothing here.|r" end
+  if #lines == 0 then lines[#lines + 1] = DIM .. "Nothing changes, so it's worth nothing to you here.|r" end
   -- (the share you take unchanged, e.g. Stamina: said so, not "53.9% -> 53.9%")
   if math.abs(a.taken - b.taken) < 0.00005 then
     lines[#lines + 1] = string.format("You still take %s of all damage, so effective health grows with your health: %s / %s = %s.",
@@ -992,7 +991,7 @@ local function EhpText(snap)
   lines[#lines + 1] = DIM .. m.explain .. "|r"
   lines[#lines + 1] = MB.PreventedText(m)
   local i = sv.info
-  lines[#lines + 1] = string.format("Spells are %s of the damage you're modelled to take%s.", P1(i.magicShare),
+  lines[#lines + 1] = string.format("Spells are %s of the damage you take%s.", P1(i.magicShare),
     sv.leveling and " (the default while leveling: a raid's mix only counts at the level cap)" or " (your raid's)")
   if m.incomplete then lines[#lines + 1] = WARN .. "Incomplete: " .. m.incomplete .. ".|r" end
   return table.concat(lines, "\n")
@@ -1002,16 +1001,16 @@ local function DefenseText(sv)
   local i = sv.info
   local lines = {}
   lines[#lines + 1] = string.format("Armor: %s cuts melee damage by %s. %s", Num(i.armor), P1(i.armorReduction),
-    i.assumedK and (MB.SourceTag("Inferred") .. DIM .. " - Classic's armor formula for a level " .. i.attacker .. " attacker|r")
-      or (MB.SourceTag("Game data") .. DIM .. " - Blizzard's armor effectiveness, read in game|r"))
+    i.assumedK and (MB.SourceTag("Inferred") .. DIM .. " - Classic's armor formula, level " .. i.attacker .. " enemy|r")
+      or (MB.SourceTag("Game data") .. DIM .. " - Blizzard's, read in game|r"))
   if sv.hasShield then
-    lines[#lines + 1] = string.format("Block value: %s off a blocked hit. An enemy's swing of %s (%s after armor): a blocked hit still does %s of it.",
+    lines[#lines + 1] = string.format("Block value: a block takes %s off a hit. An enemy hits for %s (%s after armor), so a blocked hit still does %s of it.",
       Num(i.blockValue), Num(i.swingRaw), Num(i.swingRaw * (1 - i.armorReduction)), P1(i.blockedTaken))
   else
     lines[#lines + 1] = DIM .. "No shield equipped: you don't block.|r"
   end
   if not sv.canParry then lines[#lines + 1] = DIM .. "No parry on your character sheet: you can't parry.|r" end
-  lines[#lines + 1] = string.format("Defense: %d against a level %d attacker (weapon skill %d). Each point over its skill: 0.04%% more misses, dodges, parries and blocks, 0.04%% fewer crits.",
+  lines[#lines + 1] = string.format("Defense: %d against a level %d enemy (weapon skill %d). Each point above its skill: 0.04%% more misses, dodges, parries and blocks, and 0.04%% fewer crits.",
     i.defense, i.attacker, i.attacker * 5)
   return table.concat(lines, "\n")
 end
@@ -1038,10 +1037,10 @@ function MB.BuildSurvival(page)
   page.tableBars = B.Bars(p2, 150)
   page.defense = B.Text(p2, "")
   page.resTable = B.Table(p2, { { "Resistance", 0 }, { "Yours", 44, "RIGHT" }, { "Of all damage", 80, "RIGHT" }, { "You take", 60, "RIGHT" } })
-  page.resNote = B.Text(p2, DIM .. "Resistance cuts a spell by 75% x resistance / (5 x the attacker's level) on average, at most 75% (Classic's rule; Inferred).|r")
+  page.resNote = B.Text(p2, DIM .. "More resistance, less spell damage: on average 75% x resistance / (5 x the enemy's level), at most 75% (Classic's rule).|r")
   local p3 = Part(page, 3, "What each stat adds", true).body
   page.impacts = B.Table(p3, { { "Change", 0 }, { "EHP", 56, "RIGHT" }, { "+EHP", 52, "RIGHT" }, { "%", 52, "RIGHT" } }, "survival/why")
-  B.Text(p3, DIM .. "Each line is that change alone, on top of your current gear, against the same enemies. They don't add up exactly. Click a line to see why it changes your effective health.|r")
+  B.Text(p3, DIM .. "Each line adds just that, on top of your gear now. They don't add up exactly. Click a line to see why.|r")
   function page.Refresh()
     local snap = MB.Snapshot()
     MB.UpdateGlance(snap)
@@ -1062,8 +1061,8 @@ function MB.BuildSurvival(page)
       rows[#rows + 1] = { inp.what .. (inp.note and ("\n" .. DIM .. inp.note .. "|r") or ""), inp.source, colors = { [2] = SOURCE_COLOR[inp.source] } }
     end
     page.inputs.SetRows(rows)
-    page.tableHead.SetText(string.format("A level %d enemy's melee attacks on you %s:", i.attacker,
-      DIM .. "(miss and crit: Blizzard's paper doll; dodge, parry, block: your sheet, moved for its level)|r"))
+    page.tableHead.SetText(string.format("How a level %d enemy's swings land on you %s:", i.attacker,
+      DIM .. "(from your character sheet, adjusted for its level)|r"))
     page.tableBars.SetBars(MB.TableBars(i.table))
     page.defense.SetText(DefenseText(sv))
     page.resTable.SetRows(MB.ResRows(sv))
@@ -1102,12 +1101,12 @@ end
 
 function MB.WeightText(w, row)
   local lines = {}
-  if row.unknown then return WARN .. "Unknown: " .. row.unknown .. ". Without it, it would read as worth nothing.|r" end
+  if row.unknown then return WARN .. "Unknown: " .. row.unknown .. ". Until it's known, this stat can't be valued.|r" end
   if #row.converts > 0 then
     lines[#lines + 1] = GOLD .. string.format("+%d %s becomes:|r", w.step, row.name)
     for _, c in ipairs(row.converts) do lines[#lines + 1] = "  " .. ConvertText(c) end
   else
-    lines[#lines + 1] = DIM .. "It changes nothing the model counts for you.|r"
+    lines[#lines + 1] = DIM .. "It does nothing for you.|r"
   end
   for _, m in ipairs(METRIC_KEYS) do
     local x = row.metrics[m]
@@ -1148,14 +1147,14 @@ function MB.ConnectText(w)
       end
       lines[#lines + 1] = GOLD .. "1 " .. c.name .. "|r = " .. table.concat(parts, ", ")
     else
-      lines[#lines + 1] = GOLD .. "1 " .. c.name .. "|r: " .. DIM .. "nothing the model counts for you|r"
+      lines[#lines + 1] = GOLD .. "1 " .. c.name .. "|r: " .. DIM .. "does nothing for you|r"
     end
   end
   return table.concat(lines, "\n")
 end
 
-local WEIGHT_NOTE = DIM .. "Each line is that stat alone, added on top of your current gear. Weights are marginal: they're for small changes and don't add up to a whole item's worth (stats work together: crit is worth more with more attack power, armor less the more you have). Click a line to see what the stat turns into.|r"
-local CONNECT_NOTE = DIM .. "All Blizzard's: read in game for your character, apart from armor from Agility (2 a point) and block value from Strength (1 for every 20 Strength). Those two are fixed numbers in Blizzard's own character sheet code, which addons can't read, so Equip This! uses the same ones. The sheet counts block value in whole points, so it goes up at every 20th point of Strength. Talents that turn one stat into another are counted.|r"
+local WEIGHT_NOTE = DIM .. "Each line adds just that stat to your gear now. Good for small changes only: stats affect each other (crit is worth more with more attack power), so adding the lines up doesn't give an item's worth. Click a line to see what the stat turns into.|r"
+local CONNECT_NOTE = DIM .. "Read in game for your character (talents included), except two fixed rules from Blizzard's character sheet: 2 armor per Agility, and 1 block value per 20 Strength.|r"
 
 function MB.BuildWeights(page)
   page.status = B.Text(page.col, ""); page.status.visible = false
@@ -1188,7 +1187,7 @@ function MB.BuildWeights(page)
       local h = page.table.heads[i + 1]
       if m == main then h:SetTextColor(1, 1, 1) else h:SetTextColor(1, 0.82, 0) end
     end
-    page.head.SetText(string.format("What +%d of each stat changes. Sorted by %s, which decides your verdicts (in white).", w.step,
+    page.head.SetText(string.format("What +%d of each stat does. Sorted by %s, which matters most for you (in white).", w.step,
       (METRIC_NAMES[main] or main):lower()))
     page.table.SetRows(MB.WeightRows(w))
     page.connect.SetText(MB.ConnectText(w))
@@ -1384,10 +1383,10 @@ function MB.BuildMixRow(page, col)
       function() page.UpdateMix() end)
     if ok then page.mixSlider = sl end
   end
-  page.mixNote = B.Text(col, DIM .. "Left: more damage (healing, threat for tanks); right: more survivability. The same slider as Settings, Your build: "
-    .. "it weighs every Upgrade / Downgrade verdict, Recommended Stats and What-If. Moving it makes your build \"Your mix\"; "
-    .. "choose Auto or another build in Settings to go back.|r")
-  page.mixNone = B.Text(col, DIM .. "Your verdicts are in effective health only, so there's nothing to weigh.|r")
+  page.mixNote = B.Text(col, DIM .. "Left: care more about damage (healing for healers, threat for tanks). Right: care more about staying alive. "
+    .. "This decides every Upgrade / Downgrade, Recommended Stats and What-If. Moving it sets your build to \"Your mix\" "
+    .. "(pick Auto in Settings to undo).|r")
+  page.mixNone = B.Text(col, DIM .. "Your gear is judged only by how long you stay alive, so there's nothing to weigh.|r")
   function page.UpdateMix()
     local main = Br and Br.MainMetric and Br.MainMetric() or "dps"
     local on = Br ~= nil and main ~= "ehp"
@@ -1435,7 +1434,7 @@ function MB.CompareRows(res, mixText, ref)
     end
   end
   local a, b = res.score, ref and ref.score or 0
-  rows[#rows + 1] = { "Verdict score\n" .. DIM .. mixText .. "|r", ref and SignedPct(b) or "", ref and SignedPct(a) or "",
+  rows[#rows + 1] = { "Score\n" .. DIM .. mixText .. "|r", ref and SignedPct(b) or "", ref and SignedPct(a) or "",
     a and (ref and (a - b >= 0 and "+" or "") .. string.format("%.2f", a - b) .. DIM .. "\npoints|r" or SignedPct(a)) or (DIM .. "-|r") }
   return rows
 end
@@ -1468,12 +1467,12 @@ function MB.GearText(g)
   if #(g.removed or {}) > 0 then lines[#lines + 1] = GOLD .. "Out:|r " .. list(g.removed) end
   if g.setGained and #g.setGained > 0 then lines[#lines + 1] = GOLD .. "Set bonus gained:|r " .. table.concat(g.setGained, "; ") end
   if g.setLost and #g.setLost > 0 then lines[#lines + 1] = GOLD .. "Set bonus lost:|r " .. table.concat(g.setLost, "; ") end
-  if g.setUnknown and #g.setUnknown > 0 then lines[#lines + 1] = WARN .. "Not counted (not a plain stat): " .. table.concat(g.setUnknown, "; ") .. "|r" end
+  if g.setUnknown and #g.setUnknown > 0 then lines[#lines + 1] = WARN .. "Not counted (can't be read): " .. table.concat(g.setUnknown, "; ") .. "|r" end
   local lost = {}
   for _, e in ipairs(g.lost or {}) do if type(e) == "string" then lost[#lost + 1] = e end end
-  if #lost > 0 then lines[#lines + 1] = WARN .. "Effects of what comes out, not counted: " .. table.concat(lost, "; ") .. "|r" end
-  if g.carry and #g.carry > 0 then lines[#lines + 1] = DIM .. "Enchants on what comes out (not on the new items): " .. table.concat(g.carry, "; ") .. "|r" end
-  if g.assumedRates and #g.assumedRates > 0 then lines[#lines + 1] = DIM .. "Proc rate assumed (once a minute): " .. table.concat(g.assumedRates, ", ") .. "|r" end
+  if #lost > 0 then lines[#lines + 1] = WARN .. "Effects of what comes off (not counted): " .. table.concat(lost, "; ") .. "|r" end
+  if g.carry and #g.carry > 0 then lines[#lines + 1] = DIM .. "Enchants on what comes off (they don't move to the new items): " .. table.concat(g.carry, "; ") .. "|r" end
+  if g.assumedRates and #g.assumedRates > 0 then lines[#lines + 1] = DIM .. "How often it happens isn't known, so once a minute is guessed: " .. table.concat(g.assumedRates, ", ") .. "|r" end
   for _, n in ipairs(g.notes or {}) do lines[#lines + 1] = DIM .. n .. "|r" end
   return table.concat(lines, "\n")
 end
@@ -1485,18 +1484,18 @@ function MB.WhyText(res, mixText)
   if res.gear then lines[#lines + 1] = MB.GearText(res.gear) end
   if next(res.changes) then lines[#lines + 1] = GOLD .. "Stat changes:|r " .. (MB.ChangesText(res.changes) or "") end
   for k, asked in pairs(res.cut or {}) do
-    lines[#lines + 1] = WARN .. string.format("%s: %+d asked, but you only have %s, so it's taken down to 0.", W.StatName(k), asked, Num(-(res.changes[k] or 0))) .. "|r"
+    lines[#lines + 1] = WARN .. string.format("%s: %+d asked, but you only have %s, so it stops at 0.", W.StatName(k), asked, Num(-(res.changes[k] or 0))) .. "|r"
   end
   if #res.unknown > 0 then
     local names = {}
     for _, k in ipairs(res.unknown) do names[#names + 1] = W.StatName(k) end
-    lines[#lines + 1] = WARN .. "Incomplete: " .. table.concat(names, ", ") .. ": Blizzard's conversion to % wasn't read, so it counts as nothing here.|r"
+    lines[#lines + 1] = WARN .. "Incomplete: " .. table.concat(names, ", ") .. ": not read from Blizzard's character sheet yet, so it counts as nothing here.|r"
   end
   if #res.converts > 0 then
     lines[#lines + 1] = GOLD .. (res.gear and "Your stats:|r" or "They become:|r")
     for _, c in ipairs(res.converts) do lines[#lines + 1] = "  " .. ConvertText(c) end
   else
-    lines[#lines + 1] = DIM .. "They change nothing the model counts for you.|r"
+    lines[#lines + 1] = DIM .. "They do nothing for you.|r"
   end
   for _, key in ipairs({ "dps", "hps" }) do
     local x = res.metrics[key]
@@ -1514,7 +1513,7 @@ function MB.WhyText(res, mixText)
   end
   local t = res.metrics.tps
   if res.main == "tps" and t.state == "ok" and math.abs(t.diff) >= 0.005 then
-    lines[#lines + 1] = GOLD .. string.format("Threat per second %s -> %s (%s, %s): your damage times your threat.|r", Num(t.before, 1), Num(t.after, 1), Signed(t.diff, 1), SignedPct(t.pct))
+    lines[#lines + 1] = GOLD .. string.format("Threat per second %s -> %s (%s, %s): your damage times your threat bonuses.|r", Num(t.before, 1), Num(t.after, 1), Signed(t.diff, 1), SignedPct(t.pct))
   end
   local e, sv = res.metrics.ehp, res.survival
   if e.state == "ok" and math.abs(e.diff) >= 0.5 and sv then
@@ -1538,7 +1537,7 @@ function MB.WhyText(res, mixText)
     if #parts > 1 and all.state == "ok" then
       local gap = all.diff - sum
       local tail = math.abs(gap) < 0.05 and "about the same as apart." or
-        string.format("%s %s than apart: stats work together (more attack power makes each crit bigger; more armor is worth less the more you have).",
+        string.format("%s %s than apart, because stats affect each other.",
           Signed(math.abs(gap), m == "ehp" and 0 or 2), gap > 0 and "more" or "less")
       lines[#lines + 1] = DIM .. string.format("Each on its own (%s): %s. Together %s, %s", MAIN_SHORT[m], table.concat(parts, ", "), Signed(all.diff, m == "ehp" and 0 or 1), tail) .. "|r"
     end
@@ -1548,12 +1547,12 @@ function MB.WhyText(res, mixText)
     local g, st, all = res.gearAlone[m], res.statsAlone[m], res.metrics[m]
     if g.state == "ok" and st.state == "ok" and all.state == "ok" then
       local dec = m == "ehp" and 0 or 1
-      lines[#lines + 1] = DIM .. string.format("Equipment alone %s, stat changes alone %s; together %s (%s): stats work together.",
+      lines[#lines + 1] = DIM .. string.format("Equipment alone %s, stat changes alone %s, together %s (%s).",
         Signed(g.diff, dec), Signed(st.diff, dec), Signed(all.diff, dec), MAIN_SHORT[m]) .. "|r"
     end
   end
   if res.score then
-    lines[#lines + 1] = GOLD .. "Verdict score:|r " .. SignedPct(res.score) .. DIM .. " (" .. mixText .. ")|r"
+    lines[#lines + 1] = GOLD .. "Score:|r " .. SignedPct(res.score) .. DIM .. " (" .. mixText .. ")|r"
   end
   return table.concat(lines, "\n")
 end
@@ -1624,7 +1623,7 @@ function MB.BuildWhatIf(page)
     Action("Reset", function(st) WI().Reset(st) end),
     Action("Delete", function(st) WI().Delete(st) end),
   }
-  page.scNote = B.Text(p1, DIM .. "Up to 8, kept for this character. New: an empty one. Copy: this one again. Reset: its stat changes and equipment cleared. Delete: gone (the last one is only cleared). Nothing here touches your real character, gear, talents or what's been learned from your fights.|r")
+  page.scNote = B.Text(p1, DIM .. "Up to 8, saved for this character. New: start fresh. Copy: duplicate this one. Reset: clear it. Delete: remove it. None of this changes your real character.|r")
   ---- Changes
   local p2 = Part(page, 2, "Changes", true).body
   page.steps = B.Choices(p2, "Step:", MB.STEPS, function(v) MB.whatIfStep = v; page.steps.Select(v); Changed(true) end, true)
@@ -1668,10 +1667,10 @@ function MB.BuildWhatIf(page)
       if not r.box:HasFocus() then r.box.Refresh() end
     end
   end
-  B.Text(p2, DIM .. "- and + change a stat by the step; or type a number (Enter). Below 0 takes it away; a stat can't go under 0. The numbers follow a moment after you stop changing them. For which stats help you most, see Recommended Stats.|r")
+  B.Text(p2, DIM .. "Use - and + (or type a number and press Enter). Below 0 takes the stat away. For which stats help most, see Recommended Stats.|r")
   ---- Equipment
   local p3 = Part(page, 3, "Equipment", true).body
-  page.dropHint = B.Text(p3, "Drop an item on the box, or click in it and shift-click an item (your bags, chat, quest rewards, the auction house). It goes where its tooltip verdict would put it.")
+  page.dropHint = B.Text(p3, "Drop an item on the box (or click the box, then shift-click an item from your bags, chat or the auction house). It goes in the slot its tooltip picks.")
   page.dropBox = MB.ItemBox(p3, function(link) page.AddItem(link) end)
   page.eqMsg = B.Text(p3, ""); page.eqMsg.visible = false
   page.eqRows = {}
@@ -1697,7 +1696,7 @@ function MB.BuildWhatIf(page)
           r.slotID = slot
           local y = (n - 1) * 22
           r.slot:SetText(WI().SLOT_NAME[slot]); r.slot:ClearAllPoints(); r.slot:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -y - 4); r.slot:SetWidth(70)
-          r.item:SetText(v and v or (DIM .. "(empty: the two-hander takes both hands)|r"))
+          r.item:SetText(v and v or (DIM .. "(empty: the two-hander uses both hands)|r"))
           local hasSwap = v and WI().PAIR[slot] ~= nil
           r.item:ClearAllPoints(); r.item:SetPoint("TOPLEFT", f, "TOPLEFT", 74, -y - 4); r.item:SetWidth(math.max(40, w - 74 - 60 - (hasSwap and 44 or 0) - 24))
           r.verdict:SetText(v and MB.ItemVerdictText(slot, v) or "")
@@ -1717,8 +1716,8 @@ function MB.BuildWhatIf(page)
     page.eqCount = n
     return math.max(1, n * 22)
   end)
-  page.eqNone = B.Text(p3, DIM .. "No equipment changes: this scenario wears what you wear.|r")
-  page.bagHead = B.Text(p3, GOLD .. "Gear in your bags|r " .. DIM .. "(its tooltip verdict; click to try it)|r")
+  page.eqNone = B.Text(p3, DIM .. "No gear changes: same gear as you.|r")
+  page.bagHead = B.Text(p3, GOLD .. "Gear in your bags|r " .. DIM .. "(click one to try it)|r")
   page.bags = B.Table(p3, { { "Item", 0 }, { "Slot", 70 }, { "Verdict", 58, "RIGHT" } }, "whatif/bags")
   page.bagNone = B.Text(p3, DIM .. "Nothing in your bags to wear instead.|r")
   ---- Your character vs What-If
@@ -1743,7 +1742,7 @@ function MB.BuildWhatIf(page)
     Changed(true)
   end)
   page.vs = B.Table(p4, { { "", 0 }, { "Yours", 62, "RIGHT" }, { "What-If", 62, "RIGHT" }, { "Change", 62, "RIGHT" } })
-  page.allHead = B.Text(p4, GOLD .. "All your scenarios|r " .. DIM .. "(against your character; click one to switch to it)|r")
+  page.allHead = B.Text(p4, GOLD .. "All your scenarios|r " .. DIM .. "(compared with you; click one to open it)|r")
   page.all = B.Table(p4, { { "Scenario", 0 }, { "DPS", 56, "RIGHT" }, { "EHP", 56, "RIGHT" }, { "Score", 56, "RIGHT" } }, "whatif/all")
   ---- Why it changed
   local p5 = Part(page, 5, "Why it changed", true).body
@@ -1760,12 +1759,12 @@ function MB.BuildWhatIf(page)
     elseif why == "loading" then
       page.pendingLink, page.pendingTries = link, (page.pendingLink == link and page.pendingTries or 0) + 1
       page.eqMsg.visible = true
-      page.eqMsg.SetText(DIM .. "Waiting for the item's data from the server...|r")
+      page.eqMsg.SetText(DIM .. "Waiting for the server...|r")
       if page.pendingTries <= 20 and C_Timer and C_Timer.After then
         C_Timer.After(0.5, function() if page.pendingLink == link then page.AddItem(link) end end)
       elseif page.pendingTries > 20 then
         page.pendingLink = nil
-        page.eqMsg.SetText(WARN .. "The item's data didn't arrive: try again in a moment.|r")
+        page.eqMsg.SetText(WARN .. "The server didn't send the item: try again in a moment.|r")
       end
     else
       page.pendingLink = nil
@@ -1832,7 +1831,7 @@ function MB.BuildWhatIf(page)
     end
     page.refBtn.SetLabel(refName and ("\"" .. refName .. "\"") or "Your character")
     page.vs.heads[2]:SetText(refName and (refName:sub(1, 9)) or "Yours")
-    page.vsHead.SetText(res.empty and (DIM .. "\"" .. sc.name .. "\" has no changes yet: it's your character as it is.|r")
+    page.vsHead.SetText(res.empty and (DIM .. "\"" .. sc.name .. "\" has no changes yet: it's just you.|r")
       or (GOLD .. "\"" .. sc.name .. "\":|r " .. (MB.ChangesText(res.changes, sc.items) or "")))
     page.vs.SetRows(MB.CompareRows(res, mixText, ref))
     page.why.SetText(MB.WhyText(res, mixText))
@@ -1912,7 +1911,7 @@ function MB.RecommendRest(ranked)
   end
   local lines = {}
   if #none > 0 then lines[#lines + 1] = GOLD .. "Little or nothing for you:|r " .. table.concat(none, ", ") end
-  if #unknown > 0 then lines[#lines + 1] = WARN .. "Not known:|r " .. table.concat(unknown, ", ") .. DIM .. " (Blizzard's conversion to % wasn't read: shown once it is)|r" end
+  if #unknown > 0 then lines[#lines + 1] = WARN .. "Not known:|r " .. table.concat(unknown, ", ") .. DIM .. " (not read from your character sheet yet)|r" end
   return table.concat(lines, "\n")
 end
 
@@ -1925,14 +1924,14 @@ function MB.RecommendText(ranked, r)
     lines[#lines + 1] = GOLD .. string.format("+%d %s becomes:|r", step, r.name)
     for _, c in ipairs(r.converts) do lines[#lines + 1] = "  " .. ConvertText(c) end
   else
-    lines[#lines + 1] = DIM .. "It changes nothing the model counts for you.|r"
+    lines[#lines + 1] = DIM .. "It does nothing for you.|r"
   end
   if main == "ehp" then
-    lines[#lines + 1] = string.format("Effective health %s = score %s", SignedPct(r.ehp), SignedPct(r.score))
+    lines[#lines + 1] = string.format("Score: survival %s = %s", SignedPct(r.ehp), SignedPct(r.score))
   else
     lines[#lines + 1] = string.format("%s %s, effective health %s", METRIC_NAMES[main], SignedPct(r.main), SignedPct(r.ehp))
-    lines[#lines + 1] = string.format("Score: %d%% x %s + %d%% x %s = %s", math.floor((1 - t) * 100 + 0.5), SignedPct(r.main),
-      math.floor(t * 100 + 0.5), SignedPct(r.ehp), SignedPct(r.score))
+    lines[#lines + 1] = string.format("Score: %d%% of %s (%s) + %d%% of %s (survival) = %s", math.floor((1 - t) * 100 + 0.5), SignedPct(r.main),
+      MAIN_WORD[main] or "damage", math.floor(t * 100 + 0.5), SignedPct(r.ehp), SignedPct(r.score))
   end
   return table.concat(lines, "\n")
 end
@@ -1954,7 +1953,7 @@ function MB.RecommendRows(ranked)
   return rows
 end
 
-local REC_NOTE = DIM .. "Score: what +10 of a stat adds to the score behind your Upgrade / Downgrade verdicts: the % to your main number times its share, plus the % to effective health times survivability's share. Gold: the best (two thirds of the top stat's score or more); green: good (a third or more); grey: some. It's per point: items carry different amounts of each stat, so an item's own tooltip verdict is what decides. Stats work together, so these change as your gear does. Trying a weighing here doesn't change your build (Equip This!'s settings, Build).|r"
+local REC_NOTE = DIM .. "Score: how much +10 of a stat would help, judged like your Upgrade / Downgrade verdicts. Gold: best. Green: good. Grey: a little. Items have different amounts of each stat, so for a real item, trust its tooltip. These change as your gear does. Moving the slider here doesn't change your build.|r"
 
 function MB.BuildRecommend(page)
   page.status = B.Text(page.col, ""); page.status.visible = false
@@ -1996,7 +1995,7 @@ function MB.BuildRecommend(page)
   page.rest = B.Text(p1, "")
   local p2 = Part(page, 2, "Every stat, in detail", true).body
   page.table = B.Table(p2, { { "Stat", 0 }, { "Score", 56, "RIGHT" }, { "DPS", 56, "RIGHT" }, { "EHP", 56, "RIGHT" } }, "recommend/why")
-  B.Text(p2, DIM .. "Each for +10 points. Click a stat to see what it becomes and how its score is worked out.|r")
+  B.Text(p2, DIM .. "Each for +10 points. Click a stat to see how its score is worked out.|r")
   B.Text(p2, REC_NOTE)
   local function Clear()
     page.head.SetText(""); page.line.SetText(""); page.bars.SetBars({}); page.rest.SetText(""); page.table.SetRows({})
@@ -2016,15 +2015,15 @@ function MB.BuildRecommend(page)
     local main = ranked.main
     local build = ns.Bridge and ns.Bridge.ScoringLabel and ns.Bridge.ScoringLabel() or "your build"
     local tried = MB.recommendMix ~= nil and math.abs(MB.recommendMix - (ctx.mix or 0)) > 1e-9
-    page.head.SetText(string.format("For %s: the stats that raise the score behind your verdicts the most, best first.%s", build,
-      tried and ("\n" .. WARN .. "A weighing tried here (Save to build makes it yours); your build's: " .. MB.WeighText(main, ctx.mix or 0) .. ".|r") or ""))
+    page.head.SetText(string.format("For %s: the stats that help you most, best first.%s", build,
+      tried and ("\n" .. WARN .. "A weighing tried here (Save to build keeps it); your build's: " .. MB.WeighText(main, ctx.mix or 0) .. ".|r") or ""))
     page.weigh.visible = main ~= "ehp"
     if page.slider then page.slider.Refresh() end
     page.weighLabel:SetText("Weighing: " .. WHITE .. MB.WeighText(main, ranked.mix) .. "|r")
     if MB.recommendMix ~= nil then page.mine:Enable(); page.mine:SetAlpha(1) else page.mine:Disable(); page.mine:SetAlpha(0.45) end
     page.save:SetShown(tried and true or false)
     local line = MB.RecommendLine(ranked, 5)
-    page.line.SetText(line and (GOLD .. "Best now:|r " .. line) or (DIM .. "No stat adds anything the model counts.|r"))
+    page.line.SetText(line and (GOLD .. "Best now:|r " .. line) or (DIM .. "No stat helps you right now.|r"))
     page.bars.SetBars(MB.RecommendBars(ranked))
     page.rest.SetText(MB.RecommendRest(ranked))
     page.table.heads[3]:SetText(MAIN_SHORT[main] or "DPS")
@@ -2080,51 +2079,51 @@ end
 function MB.DpsStages(snap, ctx)
   local L, i = {}, 0
   local function add(t) i = i + 1; L[#L + 1] = Step(i, t) end
-  add("Your stats: the character sheet as read (with the buffs on you then). A change of gear is added through the sheet's own conversions (attack power per Strength, % per rating point...) and your talents'.")
+  add("Your stats: read from your character sheet (with any buffs on you). New gear's stats are turned into attack power, crit and so on the way the sheet and your talents do it.")
   if snap.melee then
-    add(string.format("The attack table against a target %d level(s) above you, filled in order, each row taking what's left: miss (5.0 / 5.2 / 5.4 / 9.0%% for 0-3 levels, +19%% while dual wielding, less your hit), dodge, parry (only from the front: tanks), glancing blows, crit (less 0.04%% a point of the target's defense over your skill), then hits.", snap.attacker.offset))
-    add("Auto attack: your average swing / weapon speed x (hit + glancing x (1 - its penalty) + crit x 2) / 100 x (1 + haste), and Flurry's haste by how often one of your last swings crit.")
-    add("Off-hand: (its damage per second + attack power / 14) x its speed x 0.5 a swing, with its own table.")
-    add("Weapon strikes (Stormstrike...): casts a second x your swing x the strike's weapon % x (hit + crit x 2) / 100. Other abilities learned from your fights or the logs: their damage then, scaled by your weapon and attack power now.")
-    add("Windfury and item procs: procs a second (the item's chance per landed hit, or procs a minute, with its internal cooldown) x the damage of one.")
-    add("Stat procs and use effects: averaged into your stats by their uptime (a proc: 1 - e^(-procs a second x duration); a use effect: duration / cooldown), then all of the above again.")
+    add(string.format("Each swing at an enemy %d level(s) above you can miss, be dodged, be parried (only tanks, who hit from the front), glance (a weaker hit), crit (double damage) or hit. Misses start at 5-9%% by level (+19%% with two weapons); your hit lowers them.", snap.attacker.offset))
+    add("Auto attack: your average swing x swings a second, less for misses and glancing blows, more for crits. Haste (and Flurry, after a crit) makes you swing faster.")
+    add("Off-hand: the same, at half damage.")
+    add("Weapon strikes (Stormstrike...): a swing's damage x the strike's weapon % x how often you use it. Other abilities: their damage in your fights (or the logs), scaled to your weapon and attack power now.")
+    add("Windfury and item procs: how often they happen x the damage of one.")
+    add("Effects that give stats for a while (procs, trinkets you use): added to your stats for the share of the time they're up.")
   end
   if snap.ranged then
-    add(string.format("Auto Shot: your average shot / ranged speed x (hit + crit x 2) / 100 x (1 + ranged haste), on a table of miss (less your ranged hit) and dodge for a target %d level(s) above you; no glancing blows.", snap.attacker.offset))
+    add(string.format("Auto Shot: your average shot x shots a second, less for misses and dodges (enemy %d level(s) above you), more for crits (double damage).", snap.attacker.offset))
   end
   local spells = ctx and next(ctx.spells or {}) ~= nil
-  if spells then add("Spells: one cast = (direct + coefficient x spell power) x (1 - miss) x (1 + crit x 0.5) + (over-time + coefficient x spell power) x (1 - miss); x casts a second. Spell miss: 4 / 5 / 6 / 17% for 0-3 levels above, at least 1%, less your spell hit.") end
-  if spells then add("Mana: if the rotation costs more mana than you have over the fight, every spell is cast that much less (not for a rotation measured in your own fights).") end
-  add("Total: the sum of every part (the DPS section lists them).")
+  if spells then add("Spells: a cast's damage (the spell's own + a share of your spell power), less for misses (4-17% by level, at least 1%, lowered by your spell hit), more for crits (x 1.5), x casts a second.") end
+  if spells then add("Mana: if you'd run out before the fight ends, spells are cast less often so the mana lasts (not when your casting was measured in your own fights).") end
+  add("Total: every part added up (the DPS section lists them).")
   return L
 end
 function MB.HpsStages()
   return {
-    Step(1, "One cast = (direct + coefficient x healing power) x (1 + spell crit x 0.5) + (over-time + coefficient x healing power)."),
-    Step(2, "x casts a second (your rotation), each heal its own part."),
-    Step(3, "Mana: a rotation that costs more than you have over the fight is cast that much less."),
-    Step(4, "Total: the sum of the heals. All healing counts: overhealing isn't known."),
+    Step(1, "One heal: the spell's own healing + a share of your healing power, more for crits (x 1.5)."),
+    Step(2, "x how often you cast it."),
+    Step(3, "Mana: if you'd run out before the fight ends, heals are cast less often so the mana lasts."),
+    Step(4, "Total: all heals added up. Every point counts (overhealing isn't known)."),
   }
 end
 function MB.TpsStages()
   return {
-    Step(1, "Each damage part (auto attack, each ability, each spell) from the DPS calculation."),
-    Step(2, "x the threat multiplier for its school: (1 + %) of each of your talents, stances and forms that cover that school, multiplied together."),
-    Step(3, "Total: the sum. Abilities' own extra threat (Sunder Armor, Heroic Strike...) and threat from healing aren't counted."),
+    Step(1, "Start with each part of your damage (from the DPS calculation)."),
+    Step(2, "Multiply it by your threat bonuses (talents, stances, forms) that cover that kind of damage."),
+    Step(3, "Add them up. Abilities' extra threat (Sunder Armor, Heroic Strike...) and threat from healing aren't counted."),
   }
 end
 function MB.EhpStages(info)
   info = info or {}
   local L = {
-    Step(1, "The enemy's table against you, filled in order, each taking what's left: miss, dodge, parry, block (with a shield), crit (x 2), crushing blows (x 1.5, 15+ points of its skill over your defense, capped at 5 x your level), then hits. Miss and crit move 0.04% a point of its skill (5 x its level) against your defense."),
-    Step(2, "Armor cuts melee by armor / (armor + K), at most 75%. " .. (info.assumedK and "K from Classic's formula (Blizzard's armor effectiveness wasn't read)." or "K from Blizzard's own armor effectiveness, read in game.")),
-    Step(3, "Melee taken = (hit + crit x 2 + crushing x 1.5 + block x what a block lets through) / 100 x (1 - armor's cut). A block takes your block value off the swing."),
-    Step(4, "Magic taken = for each school, 1 - min(75%, 0.75 x resistance / (5 x the enemy's level)); weighted by your raid's schools at the level cap, else the five schools evenly."),
-    Step(5, "Taken = (1 - magic share) x melee + magic share x magic."),
-    Step(6, "Effective health = health / taken."),
+    Step(1, "An enemy's swing can miss you, be dodged, parried or blocked (with a shield), crit (double damage), crush (x 1.5, only enemies well above you) or hit. Each point of defense: 0.04% more misses, 0.04% fewer crits."),
+    Step(2, "Armor cuts melee damage by armor / (armor + K), at most 75%. " .. (info.assumedK and "K: Classic's formula (Blizzard's wasn't read)." or "K: Blizzard's, read in game.")),
+    Step(3, "Melee you take: the hits, crits and crushes that land (a block takes your block value off), less armor's cut."),
+    Step(4, "Spells you take: each resistance cuts its school (at most 75%). The schools are mixed like your raid's at the level cap, else evenly."),
+    Step(5, "All you take: melee and spells, mixed by how much of each comes at you."),
+    Step(6, "Effective health = health / the share you take."),
   }
   if info.taken then
-    L[#L + 1] = DIM .. string.format("Yours: health %s / taken %.1f%% (melee %.1f%%, magic %.1f%%, %d%% of it magic; armor cuts %.1f%%, K %s) = %s.",
+    L[#L + 1] = DIM .. string.format("Yours: %s health / %.1f%% taken (melee %.1f%%, spells %.1f%%; spells are %d%% of the damage; armor cuts %.1f%%, K %s) = %s.",
       Num(info.health or 0), info.taken * 100, (info.melee or 0) * 100, (info.spell or 0) * 100, (info.magicShare or 0) * 100 + 0.5,
       (info.armorReduction or 0) * 100, Num(info.armorK or 0), Num((info.health or 0) / info.taken)) .. "|r"
   end
@@ -2132,15 +2131,23 @@ function MB.EhpStages(info)
 end
 function MB.ManaStages(plan)
   local L = {
-    Step(1, "Mana you can spend a second = your mana pool / the fight's length + what you regain while casting."),
-    Step(2, "If the rotation costs more a second, every spell is cast that much less: x available / cost."),
-    Step(3, "Time to run dry casting nonstop = pool / (cost - regen)."),
+    Step(1, "Mana you can spend each second = your mana / the fight's length + what you get back while casting."),
+    Step(2, "If your spells cost more than that, they're all cast less often so they fit (x what you have / what they cost)."),
+    Step(3, "Time until you run out, casting nonstop = mana / (cost - what you get back)."),
   }
   if plan and plan.cost and plan.available then
-    L[#L + 1] = DIM .. string.format("Yours: %.1f mana a second spent, %.1f available%s.", plan.cost, plan.available,
-      plan.oom and string.format("; dry after %.0f s of nonstop casting", plan.oom) or "") .. "|r"
+    L[#L + 1] = DIM .. string.format("Yours: you spend %.1f mana a second and have %.1f%s.", plan.cost, plan.available,
+      plan.oom and string.format("; out after %.0f s of nonstop casting", plan.oom) or "") .. "|r"
   end
   return L
+end
+
+-- the score in words: "75% of your damage change + 25% of your survival change"
+function MB.ScoreWords(main, mix)
+  if main == "ehp" then return "your survival change" end
+  mix = mix or 0
+  return string.format("%d%% of your %s change + %d%% of your survival change", math.floor((1 - mix) * 100 + 0.5),
+    MAIN_WORD[main] or "damage", math.floor(mix * 100 + 0.5))
 end
 
 -- the rows of "Your calculations": each with what it rests on, and the stages, inputs and limits
@@ -2150,73 +2157,72 @@ function MB.CalcRows(snap, ctx)
   local function add(key, name, value, sources, stages, inputs, out, limits)
     local d = { GOLD .. "How it's worked out:|r" }
     for _, l in ipairs(stages) do d[#d + 1] = l end
-    if inputs and #inputs > 0 then d[#d + 1] = GOLD .. "Inputs:|r"; for _, l in ipairs(inputs) do d[#d + 1] = l end end
-    if out then d[#d + 1] = GOLD .. "Output:|r " .. out end
-    if limits then d[#d + 1] = GOLD .. "Limits:|r " .. limits end
+    if inputs and #inputs > 0 then d[#d + 1] = GOLD .. "What it uses:|r"; for _, l in ipairs(inputs) do d[#d + 1] = l end end
+    if out then d[#d + 1] = GOLD .. "Result:|r " .. out end
+    if limits then d[#d + 1] = GOLD .. "Keep in mind:|r " .. limits end
     rows[#rows + 1] = { name, value, sources, key = key, detail = Lines(d) }
   end
   local m = mt.dps
   if m.state ~= "na" then
     add("dps", "Damage per second", Value(m), Tags(m.sources), MB.DpsStages(snap, ctx), InputLines(m),
       m.state == "ok" and (Num(m.value, 1) .. " damage a second on one enemy") or (m.why or "not worked out"),
-      "one enemy; expected values (averages), not a simulation of single fights.")
+      "one enemy, and averages over many hits, not one real fight.")
   end
   m = mt.hps
   if m.state ~= "na" then
     add("hps", "Healing per second", Value(m), Tags(m.sources), MB.HpsStages(), InputLines(m),
-      m.state == "ok" and (Num(m.value, 1) .. " healing a second") or (m.why or "not worked out"), "theoretical: overhealing isn't known.")
+      m.state == "ok" and (Num(m.value, 1) .. " healing a second") or (m.why or "not worked out"), "every point counts: overhealing isn't known.")
   end
   m = mt.tps
   if snap.tank and m.state ~= "na" then
     add("tps", "Threat per second", Value(m), Tags(m.sources), MB.TpsStages(), InputLines(m),
-      m.state == "ok" and (Num(m.value, 1) .. " threat a second") or (m.why or "not worked out"), "abilities' own threat and healing threat aren't counted.")
+      m.state == "ok" and (Num(m.value, 1) .. " threat a second") or (m.why or "not worked out"), "abilities' extra threat and threat from healing aren't counted.")
   end
   m = mt.ehp
   local info
   if m.info then info = {}; for k, v in pairs(m.info) do info[k] = v end; info.health = m.health end
   add("ehp", "Effective health", Value(m, 0), Tags(m.sources), MB.EhpStages(info), InputLines(m),
-    m.state == "ok" and (Num(m.value) .. " raw damage before you die") or (m.why or "not worked out"),
-    "an average of the hits you take, not a fight: no heals, no burst, no spikes.")
+    m.state == "ok" and (Num(m.value) .. " damage before you die, with no healing") or (m.why or "not worked out"),
+    "an average hit, not a real fight: no healing, no sudden bursts of damage.")
   local plan = snap.manaPlan
   if plan and plan.status and plan.status ~= "na" then
     -- (the state in the name, which has room: "Partially sustainable" doesn't fit a number's column;
     -- the number: how much of the rotation's rate your mana allows)
     local col = (plan.status == "sustainable" and "|cff33dd55") or (plan.status == "unsustainable" and "|cffff5544") or (plan.status == "partial" and WARN) or DIM
     add("mana", "Mana: " .. col .. (plan.label or "?") .. "|r", plan.limit and string.format("%d%%", math.floor(plan.limit * 100 + 0.5)) or (DIM .. "-|r"), MB.SourceTag("Game data") .. ", " .. MB.SourceTag(snap.rotation.class or "Assumed"),
-      MB.ManaStages(plan), nil, plan.why or (plan.limit and string.format("%s: spells cast at %d%% of the rotation's rate (the number in Yours)", plan.label or "", math.floor(plan.limit * 100 + 0.5))),
-      "the fight's length is a setting (/eqn fight); drinking between fights isn't counted.")
+      MB.ManaStages(plan), nil, plan.why or (plan.limit and string.format("%s: you can cast %d%% as often as your rotation wants (the number in Yours)", plan.label or "", math.floor(plan.limit * 100 + 0.5))),
+      "the fight's length is a setting (/eqn fight). Drinking between fights isn't counted.")
   end
   add("weights", "Stat weights", DIM .. "per point|r", DIM .. "as the numbers they move|r", {
-    Step(1, "Your stats with +N of one stat (the same conversions as a gear change)."),
-    Step(2, "Every number worked out again, all of the above."),
-    Step(3, "Weight = (the number with it / the number now - 1) x 100 / N: % a point."),
-  }, nil, "the Stat Weights section", "for small changes: each is one stat on its own, so added together they don't make an item's worth.")
+    Step(1, "Give yourself a few more points of one stat."),
+    Step(2, "Work every number out again."),
+    Step(3, "Weight = how much each number went up, in %, for each point."),
+  }, nil, "the Stat Weights section", "good for small changes only. Each stat is tried alone, so adding them up doesn't give an item's worth.")
   add("verdict", "Upgrade / Downgrade", DIM .. "per item|r", DIM .. "as the numbers they move|r", {
-    Step(1, "The item in each slot it can go in, as a whole setup (see How an item is judged)."),
-    Step(2, string.format("Score = (1 - weighing) x %s %% + weighing x effective health %%. Your weighing: %s.", MAIN_SHORT[snap.main] or "DPS", MB.WeighText(snap.main, snap.mix or 0))),
-    Step(3, string.format("Under %d%% either way: About the same.", ns.Bridge and ns.Bridge.SAME or 1)),
-  }, nil, "the verdict on the item's tooltip", "only what the evaluator counts: an effect it can't read is named, not guessed.")
+    Step(1, "Try the item in every slot it fits (see How an item is judged)."),
+    Step(2, "Score = " .. MB.ScoreWords(snap.main, snap.mix) .. " (your build's slider)."),
+    Step(3, string.format("Less than %d%% either way: About the same.", ns.Bridge and ns.Bridge.SAME or 1)),
+  }, nil, "the verdict on the item's tooltip", "only what Equip This! can read counts. An effect it can't read is named, not guessed.")
   return rows
 end
 
 -- How an item is judged: the pipeline, with your numbers in it
 function MB.PipelineText(snap)
   local main = snap.main
-  local word = MAIN_SHORT[main] or "DPS"
   local same = ns.Bridge and ns.Bridge.SAME or 1
   local L = {
-    Step(1, "The baseline: your character as read, gear and all, worked out once (every number in this tab)."),
-    Step(2, "The setups: the item in each slot it can go in (both rings, both trinkets, main or off hand). A two-hander empties your off-hand; an off-hand under your two-hander comes with your best one-hander from your bags. An item you wear, or a unique one you wear already, isn't compared."),
-    Step(3, "For each setup, the stats that change: what goes out comes off, what comes in goes on, through your sheet's own conversions. Set bonuses gained or lost count when they're plain stats; one that isn't is named."),
-    Step(4, "Weapons: a new weapon's damage and speed replace yours. A weapon type you haven't trained up is valued at your trained skill, and today's number is noted."),
-    Step(5, "Enchants and effects: your enchant stays on the slot (it isn't on the new item). Procs and use effects the engine reads are counted (procs a minute, or a chance per hit; an unknown rate is once a minute and said). One it can't read is named."),
-    Step(6, "Every number worked out again for the setup: " .. (snap.tank and "damage, threat" or (snap.healer and "healing, damage" or "damage")) .. " and effective health, each as a % of yours."),
-    Step(7, string.format("The main number: yours is %s (%s). Tanks: threat; healers: healing; everyone else: damage; with none of them, effective health.", word, (snap.tank and "you tank") or (snap.healer and "you heal") or "your role")),
-    Step(8, string.format("Score = (1 - weighing) x %s %% + weighing x effective health %%. Your weighing: %s (your build's slider).", word, MB.WeighText(main, snap.mix or 0))),
-    Step(9, "The best setup by score is the one shown; the others are left out."),
-    Step(10, string.format("The verdict: Upgrade or Downgrade by the score, About the same under %d%% either way; Upgrade too for an empty slot.", same)),
+    Step(1, "First, it works out your numbers as you are now."),
+    Step(2, "Then it puts the item on you, in every slot it fits (either ring, either trinket, main or off hand). A two-hander takes your off-hand away. Items you wear already are skipped."),
+    Step(3, "The old item's stats come off and the new item's go on. Set bonuses you gain or lose count too."),
+    Step(4, "A new weapon's damage and speed replace your old one's. If you haven't trained that weapon type, it's judged at your skill today (and the tooltip says so)."),
+    Step(5, "Your enchant stays with the slot. Item effects it can read count; ones it can't are named, not guessed."),
+    Step(6, "It works out your " .. (snap.tank and "damage, threat" or (snap.healer and "healing, damage" or "damage")) .. " and survival again, and compares each with yours."),
+    Step(7, string.format("What matters most to you: %s (tanks: threat; healers: healing; everyone else: damage).", MAIN_WORD[main] or "damage")),
+    Step(8, "It mixes them into one score: " .. MB.ScoreWords(main, snap.mix) .. " (your build's slider)."),
+    Step(9, "It keeps the slot with the best score."),
+    Step(10, string.format("Score up by %d%% or more: Upgrade. Down by %d%% or more: Downgrade. In between: About the same. An empty slot: Upgrade.", same, same)),
     "",
-    DIM .. "Each number moves on its own (damage +3%, effective health -1%); the verdict is one score from them, weighed by your build. An item can raise damage and still be a Downgrade if your build weighs survivability more, and the other way round.|r",
+    DIM .. "So an item can add damage and still be a Downgrade if it costs you more survival than your build allows, and the other way round.|r",
   }
   return Lines(L)
 end
@@ -2240,7 +2246,7 @@ function MB.BreakdownText(v, link, c)
   if #v.others > 0 then
     local t = {}
     for _, o in ipairs(v.others) do t[#t + 1] = (o.slotName or "?") .. " " .. (o.score and string.format("%+.2f%%", o.score) or (DIM .. (o.status or "") .. "|r")) end
-    L[#L + 1] = DIM .. "Also tried: " .. table.concat(t, ", ") .. " (the best is shown)|r"
+    L[#L + 1] = DIM .. "Also tried: " .. table.concat(t, ", ") .. " (the best one is shown)|r"
   end
   if #v.stats > 0 then
     local t = {}
@@ -2249,10 +2255,10 @@ function MB.BreakdownText(v, link, c)
   end
   for _, s in ipairs(v.setGained) do L[#L + 1] = GOLD .. "Set bonus gained:|r " .. s end
   for _, s in ipairs(v.setLost) do L[#L + 1] = GOLD .. "Set bonus lost:|r " .. s end
-  for _, s in ipairs(v.setUnknown) do L[#L + 1] = WARN .. "Not counted (not a plain stat): " .. s .. "|r" end
+  for _, s in ipairs(v.setUnknown) do L[#L + 1] = WARN .. "Not counted (can't be read): " .. s .. "|r" end
   for _, s in ipairs(v.carry) do L[#L + 1] = DIM .. "Your enchant stays on the slot: " .. s .. "|r" end
-  for _, s in ipairs(v.lost) do L[#L + 1] = WARN .. "Effect of what comes out, not counted: " .. s .. "|r" end
-  if #v.assumedRates > 0 then L[#L + 1] = DIM .. "Proc rate assumed (once a minute): " .. table.concat(v.assumedRates, ", ") .. "|r" end
+  for _, s in ipairs(v.lost) do L[#L + 1] = WARN .. "Effect of what comes off (not counted): " .. s .. "|r" end
+  if #v.assumedRates > 0 then L[#L + 1] = DIM .. "How often it happens isn't known, so once a minute is guessed: " .. table.concat(v.assumedRates, ", ") .. "|r" end
   for _, n in ipairs(v.notes) do L[#L + 1] = DIM .. n .. "|r" end
   L[#L + 1] = GOLD .. "Your numbers with it:|r"
   for _, m in ipairs(v.metrics) do
@@ -2260,7 +2266,7 @@ function MB.BreakdownText(v, link, c)
       m.after and Num(m.after, m.key == "ehp" and 0 or 1) or "-", SignedPct(m.pct), m.main and "|r" or "")
   end
   if #v.factors > 0 then
-    L[#L + 1] = GOLD .. "What decided it|r " .. DIM .. "(each on its own, scored at your weighing; together they don't add up exactly: stats work together)|r"
+    L[#L + 1] = GOLD .. "What decided it|r " .. DIM .. "(each change on its own; together they don't add up exactly)|r"
     for i, f in ipairs(v.factors) do
       if i > 8 then L[#L + 1] = DIM .. string.format("  %d more", #v.factors - 8) .. "|r"; break end
       local col = (f.score or 0) > 0.005 and "|cff33dd55" or ((f.score or 0) < -0.005 and "|cffff5544" or DIM)
@@ -2270,17 +2276,17 @@ function MB.BreakdownText(v, link, c)
   local mainPct, ehpPct
   for _, m in ipairs(v.metrics) do if m.key == v.main then mainPct = m.pct end; if m.key == "ehp" then ehpPct = m.pct end end
   if v.main ~= "ehp" and mainPct and ehpPct then
-    L[#L + 1] = GOLD .. "Score:|r " .. string.format("%d%% x %s + %d%% x %s = %s", math.floor((1 - v.mix) * 100 + 0.5), SignedPct(mainPct),
-      math.floor(v.mix * 100 + 0.5), SignedPct(ehpPct), SignedPct(v.score))
+    L[#L + 1] = GOLD .. "Score:|r " .. string.format("%d%% of %s (%s) + %d%% of %s (survival) = %s", math.floor((1 - v.mix) * 100 + 0.5), SignedPct(mainPct),
+      MAIN_WORD[v.main] or "damage", math.floor(v.mix * 100 + 0.5), SignedPct(ehpPct), SignedPct(v.score))
   else
     L[#L + 1] = GOLD .. "Score:|r " .. SignedPct(v.score)
   end
   if c and KIND_WORD[c.kind] then
     local same = ns.Bridge and ns.Bridge.SAME or 1
     L[#L + 1] = GOLD .. "Verdict:|r " .. WHITE .. KIND_WORD[c.kind] .. "|r" .. DIM ..
-      (c.kind == "new" and " (into an empty slot)" or (c.kind == "same" and string.format(" (under %d%% either way)", same) or "")) .. "|r"
+      (c.kind == "new" and " (an empty slot)" or (c.kind == "same" and string.format(" (less than %d%% either way)", same) or "")) .. "|r"
   end
-  if #v.reasons > 0 then L[#L + 1] = DIM .. "Confidence " .. tostring(v.confidence) .. ": " .. table.concat(v.reasons, "; ") .. ".|r" end
+  if #v.reasons > 0 then L[#L + 1] = DIM .. "How sure: " .. tostring(v.confidence) .. " (" .. table.concat(v.reasons, "; ") .. ").|r" end
   return Lines(L)
 end
 
@@ -2292,17 +2298,17 @@ function MB.BuildMethod(page)
   local rows = {}
   for i, s in ipairs(MB.SOURCES) do rows[i] = { s[1], s[3], colors = { [1] = s[2] } } end
   page.sources.SetRows(rows)
-  B.Text(p1, DIM .. "Each number in this tab says what it rests on with these words, in these colours.|r")
+  B.Text(p1, DIM .. "You'll see these words next to numbers in this tab, so you know where each one came from.|r")
   ---- 2. each calculation
   local p2 = Part(page, 2, "Your calculations", true).body
   page.calc = B.Table(p2, { { "Calculation", 0 }, { "Yours", 62, "RIGHT" }, { "Rests on", 120 } }, "method/calc")
-  B.Text(p2, DIM .. "Click one for how it's worked out (the stages the code takes, in order), its inputs and where each comes from, what it gives, and its limits.|r")
+  B.Text(p2, DIM .. "Click one to see how it's worked out, step by step.|r")
   ---- 3. the pipeline
   local p3 = Part(page, 3, "How an item is judged", false).body
   page.pipeline = B.Text(p3, "")
   ---- 4. an item, step by step
   local p4 = Part(page, 4, "An item, step by step", false).body
-  B.Text(p4, "Drop an item on the box, or click in it and shift-click an item, to see how its tooltip verdict was reached.")
+  B.Text(p4, "Drop an item on the box (or click the box, then shift-click an item) to see how its verdict was reached.")
   page.itemBox = MB.ItemBox(p4, function(link) page.Show(link) end)
   page.itemHead = B.Text(p4, DIM .. "No item yet.|r")
   page.tooltip = B.Text(p4, ""); page.tooltip.visible = false
@@ -2341,7 +2347,7 @@ function MB.BuildMethod(page)
     local ok, res = pcall(Eng.Tooltip.Evaluate, link)
     if not ok or type(res) ~= "table" then page.itemHead.SetText(WARN .. "Couldn't be compared: " .. tostring(res) .. ".|r"); return end
     if res.status == "loading" then
-      page.itemHead.SetText(link .. DIM .. ": waiting for its data from the server...|r")
+      page.itemHead.SetText(link .. DIM .. ": waiting for the server...|r")
       page.tries = (page.tries or 0) + 1
       if page.tries <= 20 and C_Timer and C_Timer.After then
         C_Timer.After(0.5, function() if page.link == link and MB.current == "method" and MB.IsOpen() then page.Refresh(); MB.Relayout() end end)
@@ -2387,24 +2393,24 @@ end
 -- Assumptions and limits: the settings that stand for what isn't known, and the model's own
 -- assumptions for this character (Evaluator.Assumptions, the same list Shift shows on a tooltip)
 function MB.AssumeText(snap, ctx)
-  local L = { GOLD .. "Settings that stand in for what isn't known|r " .. DIM .. "(Settings: Your build and the engine's settings)|r" }
+  local L = { GOLD .. "Guesses you can change|r " .. DIM .. "(in Settings)|r" }
   local info = snap.metrics.ehp and snap.metrics.ehp.info or {}
   L[#L + 1] = string.format("  The enemy: level %d (yours +%d).", snap.attacker.level, snap.attacker.offset)
   local fight = (snap.mana and snap.mana.fight) or ctx.fightLength or (ns.Engine.Evaluator.FIGHT_LENGTH)
-  L[#L + 1] = string.format("  A fight: %d seconds (for mana).", fight)
-  if info.magicShare then L[#L + 1] = string.format("  Magic: %d%% of the damage you take.", math.floor(info.magicShare * 100 + 0.5)) end
-  if info.swingRaw then L[#L + 1] = string.format("  The enemy's swing: %s before armor.", Num(info.swingRaw)) end
+  L[#L + 1] = string.format("  A fight lasts %d seconds (for mana).", fight)
+  if info.magicShare then L[#L + 1] = string.format("  Spells: %d%% of the damage you take.", math.floor(info.magicShare * 100 + 0.5)) end
+  if info.swingRaw then L[#L + 1] = string.format("  An enemy's swing: %s before armor.", Num(info.swingRaw)) end
   L[#L + 1] = "  How often you use each ability: " .. MB.SourceTag(snap.rotation.class or "Assumed") .. (snap.rotation.note and (DIM .. " (" .. snap.rotation.note .. ")|r") or "")
-  L[#L + 1] = "  Your weighing: " .. MB.WeighText(snap.main, snap.mix or 0) .. "."
-  L[#L + 1] = GOLD .. "Assumed for you|r " .. DIM .. "(Classic's rules where Forever's aren't known; Shift on a tooltip lists these too)|r"
+  L[#L + 1] = "  What you care about: " .. MB.WeighText(snap.main, snap.mix or 0) .. "."
+  L[#L + 1] = GOLD .. "Rules it assumes for you|r " .. DIM .. "(Classic's, where Forever's aren't known; hold Shift on a tooltip to see them too)|r"
   if #(snap.assumptions or {}) == 0 then L[#L + 1] = DIM .. "  None for your character.|r" end
   for _, a in ipairs(snap.assumptions or {}) do L[#L + 1] = "  - " .. a end
   L[#L + 1] = GOLD .. "Always|r"
-  L[#L + 1] = "  - Expected values: averages over many hits, not a simulation of single fights."
-  L[#L + 1] = "  - One enemy at a time; no movement, no downtime."
-  L[#L + 1] = "  - Your stats are the character sheet's as read, with whatever buffs are on you then."
-  L[#L + 1] = "  - An item effect the engine can't read isn't counted: it's named, not guessed."
-  if snap.skillNote then L[#L + 1] = "  - " .. snap.skillNote .. ": weapons are valued at your trained skill." end
+  L[#L + 1] = "  - Averages over many hits, not one real fight."
+  L[#L + 1] = "  - One enemy at a time, no running around, no breaks."
+  L[#L + 1] = "  - Your stats come from your character sheet, with any buffs you have on."
+  L[#L + 1] = "  - Item effects it can't read don't count. They're named, not guessed."
+  if snap.skillNote then L[#L + 1] = "  - " .. snap.skillNote .. ": weapons are judged at your skill today." end
   return Lines(L)
 end
 
