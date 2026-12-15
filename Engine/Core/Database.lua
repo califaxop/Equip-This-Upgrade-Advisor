@@ -52,11 +52,25 @@ function DB.Migrate(db)
   return done
 end
 
+-- (6.0 M7) checks of the saved data's shape, run before the migrations: a damaged SavedVariables
+-- file (edited by hand, cut short) starts the damaged part over instead of breaking the addon.
+-- Registered by the module that owns the data (FightRecorder: the personal store). Each returns
+-- how many parts it started over; DB.repaired is the total, for a message at login.
+DB.CHECKS = DB.CHECKS or {}
 function DB.Load()
-  EquipThisEngineDB = EquipThisEngineDB or {}
+  if type(EquipThisEngineDB) ~= "table" then EquipThisEngineDB = {} end
+  local repaired = 0
   for k, v in pairs(DB.DEFAULTS) do
-    if EquipThisEngineDB[k] == nil then EquipThisEngineDB[k] = copy(v) end
+    local cur = EquipThisEngineDB[k]
+    if cur == nil then EquipThisEngineDB[k] = copy(v)
+    elseif type(v) == "table" and type(cur) ~= "table" then EquipThisEngineDB[k] = copy(v); repaired = repaired + 1 end
   end
+  if type(EquipThisEngineDB.migrated) ~= "number" then EquipThisEngineDB.migrated = nil end
   ns.db = EquipThisEngineDB
+  for _, check in ipairs(DB.CHECKS) do
+    local ok, n = pcall(check, ns.db)
+    repaired = repaired + (ok and tonumber(n) or 0)
+  end
+  DB.repaired = repaired
   DB.Migrate(ns.db)
 end

@@ -108,6 +108,36 @@ function FR.ObservedDuration(P)
   return P.active > 0 and P.observedActive * P.duration / P.active or 0
 end
 
+-- (6.0 M7) the personal store's shape, checked at load (Database.CHECKS): a spec whose data isn't
+-- what the recorder writes is started over (and a rotation learned from it with it); a store that
+-- isn't one at all is dropped. Returns how many parts were started over.
+local NUMS = { "fights", "weight", "duration", "active", "learnedAt", "observedActive" }
+local TABLES = { "rates", "strikes", "physical", "abilities", "recent" }
+local function goodProfile(P)
+  if type(P) ~= "table" then return false end
+  for _, k in ipairs(NUMS) do if P[k] ~= nil and type(P[k]) ~= "number" then return false end end
+  for _, k in ipairs(TABLES) do if P[k] ~= nil and type(P[k]) ~= "table" then return false end end
+  return type(P.fights) == "number" and type(P.abilities) == "table"
+end
+function FR.CheckStore(db)
+  if db.personal == nil then return 0 end
+  if type(db.personal) ~= "table" or type(db.personal.specs) ~= "table" then db.personal = nil; return 1 end
+  local n = 0
+  for key, spec in pairs(db.personal.specs) do
+    local good = type(key) == "string" and type(spec) == "table" and type(spec.profiles) == "table"
+    if good then
+      for name, P in pairs(spec.profiles) do if not goodProfile(P) then good = false end end
+    end
+    if not good then
+      db.personal.specs[key] = nil
+      if type(db.rotation) == "table" and type(db.rotation[key]) == "table" and db.rotation[key].auto then db.rotation[key] = nil end
+      n = n + 1
+    end
+  end
+  return n
+end
+ns.Database.CHECKS[#ns.Database.CHECKS + 1] = FR.CheckStore
+
 -- your spec's learned data (db.personal), made when create
 function FR.Spec(db, key, create)
   if not db then return nil end
@@ -654,6 +684,11 @@ Events.On("PLAYER_LOGIN", "fightRelearn", function()
   end
 end)
 Events.On("PLAYER_LOGIN", "fightRepair", function()
+  local fixed = ns.Database.repaired or 0
+  ns.Database.repaired = 0
+  if fixed > 0 then
+    ns.Print(string.format("%d part(s) of your saved data couldn't be read and were started over (your settings and other fights are kept).", fixed))
+  end
   local recs, rots = FR.Repair()
   if recs + rots > 0 then
     ns.Print(string.format("fixed %d fight record(s) with an impossible length (a damage meter glitch)%s.", recs,
