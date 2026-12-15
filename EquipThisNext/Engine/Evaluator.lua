@@ -977,7 +977,7 @@ function Ev.EnchantOptions(ctx, changes, label, notes, candidate)
   local own = candidate and candidate.enchantText and IT.EnchantName(candidate.enchantText)
   if own == "" then own = nil end
   if not own or own == yours then
-    base.enchant = yours and { same = true, yours = yours } or nil
+    base.enchant = yours and { same = true, yours = yours, own = own } or nil
     return base
   end
   local ownStats = IT.EnchantStats(candidate.enchantText)

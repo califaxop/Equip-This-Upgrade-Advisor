@@ -255,9 +255,10 @@ function B.Facts(link)
   return { sell = it.sellPrice or 0, usable = it.canUse ~= false, equipLoc = it.equipLoc }
 end
 
--- a verdict under 1 % either way is "About the same" (5.3.4; was 0.1 %): too small to act on, and
+-- a verdict under 0.5 % either way is a "Sidegrade" (5.7.1: was 1 % and "About the same"; 5.3.4: was
+-- 0.1 %): too small to act on, and
 -- such an item doesn't glow as the best quest reward
-B.SAME = 1
+B.SAME = 0.5
 function B.Compare(link)
   local Eng = E()
   if not (Eng and Eng.Tooltip and Eng.Context and Eng.Context()) then return nil end

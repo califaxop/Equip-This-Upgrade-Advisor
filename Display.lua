@@ -18,7 +18,7 @@ end
 local function pct(x) return x and format("%s%+.1f%%|r", x >= 0 and GREEN or RED, x) or nil end
 -- the separate numbers under the verdict: "DPS +5.1%  EHP -0.3%"
 -- (a metric the item moves less than 1 % either way is left out: "HPS -0.4%"; 5.3.4 left out
--- only 0.0 %. The same 1 % as an About the same verdict: Bridge.SAME. Shift's "From:" keeps them.)
+-- only 0.0 %. The same 0.5 % as a Sidegrade verdict: Bridge.SAME. Shift's "From:" keeps them.)
 local function moves(v) return v and math.abs(v) >= B.SAME end
 function D.Metrics(c)
   local m, out = c.metrics or {}, {}
@@ -86,8 +86,8 @@ function D.Lines(link)
   local m = D.Metrics(c)
   if m ~= "" then L[#L + 1] = m .. (c.confidence == "low" and (GREY .. "  ·  " .. ORANGE .. "rough|r") or "") end
   local col = (c.kind == "upgrade" or c.kind == "new") and GREEN or (c.kind == "downgrade" and RED or GREY)
-  local word = (c.kind == "upgrade" or c.kind == "new") and "Upgrade" or (c.kind == "downgrade" and "Downgrade" or "About the same")
-  local verdict = col .. word .. (c.kind ~= "same" and format(" %+.1f%%", c.pct or 0) or "") .. "|r"
+  local word = (c.kind == "upgrade" or c.kind == "new") and "Upgrade" or (c.kind == "downgrade" and "Downgrade" or "Sidegrade")
+  local verdict = col .. word .. format(" %+.1f%%", c.pct or 0) .. "|r"
   if partner and vs then verdict = verdict .. " " .. GREY .. "vs|r " .. vs end
   L[#L + 1] = verdict .. " " .. GREY .. "for your build (" .. D.BuildMix() .. ")|r"
   for _, l in ipairs(D.EnchantLines(c)) do L[#L + 1] = l end
@@ -97,22 +97,34 @@ function D.Lines(link)
   return L, c
 end
 
--- (5.7.1) the verdict with each enchant: the same one on both ("With the same enchant - +4.2%"), or
--- the item's own and yours ("With its Hit +1% - +4.2%", "With your Stamina +10 - +2.0%"); an enchant
--- that isn't plain stats (a proc, a rune) isn't weighed, and that's said
+-- (5.7.1) the item's enchant, on a line of its own: what it is and what it's worth.
+--   the same as yours (or none on it): "Enchanted: Stamina +10 (the same as yours)"
+--   its own, none on yours:           "Enchanted: Stamina +5 and Armor +40 (worth +0.2% of this; you have none there)"
+--   its own, a different one on yours: "Enchanted: Hit +2% (yours: Stamina +10)" and
+--                                      "With your Stamina +10 instead: Upgrade +2.0%"
+--   one that isn't plain stats (a proc, a rune): "Enchanted: Crusader (not counted: judged with your Stamina +10)"
+function D.VerdictWord(p)
+  p = p or 0
+  if math.abs(p) < B.SAME then return GREY .. format("Sidegrade %+.1f%%", p) .. "|r" end
+  return (p > 0 and GREEN .. "Upgrade" or RED .. "Downgrade") .. format(" %+.1f%%", p) .. "|r"
+end
 function D.EnchantLines(c)
   local L, e = {}, c.enchants
   if not e then
-    if c.enchant then L[1] = GREY .. "with your " .. c.enchant .. " on it|r" end
+    if c.enchant then L[1] = GREY .. "Enchanted: " .. c.enchant .. " (yours, kept on it)|r" end
     return L
   end
+  local E = GOLD .. "Enchanted:|r " .. GREY
   if e.same then
-    L[1] = GREY .. "With the same enchant - |r" .. pct(c.pct or 0)
+    L[1] = E .. (e.own or e.yours) .. (e.own and " (the same as yours)" or " (yours, kept on it)") .. "|r"
   elseif e.uncounted then
-    L[1] = GREY .. "Its enchant (" .. e.uncounted .. ") isn't counted" .. (e.yours and (": judged with your " .. e.yours) or "") .. "|r"
+    L[1] = E .. e.uncounted .. " (not counted" .. (e.yours and (": judged with your " .. e.yours) or "") .. ")|r"
+  elseif e.yours then
+    L[1] = E .. e.own .. " (yours: " .. e.yours .. ")|r"
+    if e.yoursPct then L[2] = GREY .. "With your " .. e.yours .. " instead:|r " .. D.VerdictWord(e.yoursPct) end
   else
-    L[1] = GREY .. "With its " .. e.own .. " - |r" .. pct(e.ownPct or 0)
-    if e.yours and e.yoursPct then L[2] = GREY .. "With your " .. e.yours .. " - |r" .. pct(e.yoursPct) end
+    local worth = (e.ownPct or 0) - (e.yoursPct or 0)
+    L[1] = E .. e.own .. format(" (worth %+.1f%% of this; you have none there)", worth) .. "|r"
   end
   return L
 end

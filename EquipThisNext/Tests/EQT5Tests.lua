@@ -62,7 +62,7 @@ T.Test("5.0: Equip This! loads with the engine inside; the tooltip line comes fr
   -- the order: what it's tried with, the numbers apart, the verdict for your build (labelled)
   T.Ok(tt.lines[1] and tt.lines[1]:find("Equip This!:") and tt.lines[1]:find("vs") and tt.lines[1]:find("Band of Sets"), "1: " .. tostring(tt.lines[1]))
   T.Ok(tt.lines[2] and tt.lines[2]:find("DPS") and not tt.lines[2]:find("EHP"), "2: the numbers (EHP +0.2 %: under 1 %, left out): " .. tostring(tt.lines[2]))
-  T.Ok(tt.lines[3] and (tt.lines[3]:find("Upgrade") or tt.lines[3]:find("Downgrade") or tt.lines[3]:find("About the same")) and tt.lines[3]:find("for your build %(75%% damage / 25%% survival%)"), "3: " .. tostring(tt.lines[3]))
+  T.Ok(tt.lines[3] and (tt.lines[3]:find("Upgrade") or tt.lines[3]:find("Downgrade") or tt.lines[3]:find("Sidegrade")) and tt.lines[3]:find("for your build %(75%% damage / 25%% survival%)"), "3: " .. tostring(tt.lines[3]))
   IsShiftKeyDown = function() return true end
   local tt2 = MOCK.MakeTooltip("|cff0070dd|Hitem:1008::::::::42|h[Ring of Procs]|h|r"); function tt2:Show() end
   GameTooltip = tt2
@@ -401,17 +401,18 @@ T.Test("5.3.4: gear changed but not read yet (just before combat): the tooltip s
   MOCK.WORN[slot] = old
 end)
 
-T.Test("5.3.5: a metric the item moves less than 1 % isn't shown on the tooltip (5.3.4: only 0.0 %)", function()
+T.Test("5.3.5 / 5.7.1: a metric the item moves less than 0.5 % isn't shown on the tooltip (5.3.4: only 0.0 %)", function()
   local ns = loadEQT(nil)
   local D = ns.Display
   local m = D.Metrics({ metrics = { dps = 1.234, hps = -0.4, ehp = 2.4 } })
   T.Eq(m:find("HPS"), nil, "HPS -0.4 left out")
   T.Ok(m:find("DPS") and m:find("EHP"), m)
-  T.Eq(D.Metrics({ metrics = { dps = 0.6, ehp = -0.9 } }), "", "nothing moves 1 %: no numbers line")
+  T.Eq(D.Metrics({ metrics = { dps = 0.4, ehp = -0.3 } }), "", "nothing moves 0.5 %: no numbers line")
+  T.Ok(D.Metrics({ metrics = { dps = 0.6 } }):find("DPS"), "0.6 % shows")
   T.Ok(D.Metrics({ metrics = { tps = 11.5, dps = 2, ehp = -16.3, hps = 0.3 } }):find("Threat"), "a tank: threat")
 end)
 
-T.Test("5.3.4: a verdict under 1 % either way reads About the same", function()
+T.Test("5.3.4 / 5.7.1: a verdict under 0.5 % either way reads Sidegrade", function()
   local ns = loadEQT(nil)
   local B = ns.Bridge
   local link = "|cff0070dd|Hitem:1008::::::::42|h[Ring of Procs]|h|r"
@@ -421,9 +422,9 @@ T.Test("5.3.4: a verdict under 1 % either way reads About the same", function()
   ns.Engine.Cache.Invalidate("evaluation")
   T.Eq(B.Compare(link).kind, "same")
   local L = ns.Display.Lines(link)
-  T.Ok(table.concat(L, " "):find("About the same", 1, true), table.concat(L, " / "))
+  T.Ok(table.concat(L, " "):find("Sidegrade", 1, true), table.concat(L, " / "))
   B.SAME = saved
-  T.Eq(B.SAME, 1)
+  T.Eq(B.SAME, 0.5)
 end)
 
 T.Test("5.3.6: the Changelogs tab: its window lists each addon's latest 2 versions", function()
@@ -517,16 +518,18 @@ T.Test("5.7.1: the tooltip's hit cap line: how much more hit you need, and what 
   OUT("    " .. tostring(plain(want)) .. " / " .. tostring(c.hitBase and c.hitBase.kind))
 end)
 
-T.Test("5.7.1: the tooltip's enchant lines: the same enchant, or its own and yours, each with its %", function()
+T.Test("5.7.1: the tooltip's enchant line: Enchanted: what it is and what it's worth; with yours instead", function()
   local ns = loadEQT(nil)
   local D = ns.Display
   local function plain(s) return (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
-  T.Eq(plain(D.EnchantLines({ pct = 4.2, enchants = { same = true, yours = "Stamina +10" } })[1]), "With the same enchant - +4.2%")
+  T.Eq(plain(D.EnchantLines({ pct = 4.2, enchants = { same = true, yours = "Stamina +10", own = "Stamina +10" } })[1]), "Enchanted: Stamina +10 (the same as yours)")
+  T.Eq(plain(D.EnchantLines({ pct = 4.2, enchants = { same = true, yours = "Stamina +10" } })[1]), "Enchanted: Stamina +10 (yours, kept on it)")
   local L = D.EnchantLines({ pct = 4.2, enchants = { own = "Hit +2%", yours = "Stamina +10", ownPct = 4.2, yoursPct = 2 } })
-  T.Eq(plain(L[1]), "With its Hit +2% - +4.2%"); T.Eq(plain(L[2]), "With your Stamina +10 - +2.0%")
-  local one = D.EnchantLines({ pct = -1.5, enchants = { own = "+7 Stamina", ownPct = -1.5 } })
-  T.Eq(#one, 1, "you have none there: its own only"); T.Eq(plain(one[1]), "With its +7 Stamina - -1.5%")
+  T.Eq(plain(L[1]), "Enchanted: Hit +2% (yours: Stamina +10)"); T.Eq(plain(L[2]), "With your Stamina +10 instead: Upgrade +2.0%")
+  T.Eq(plain(D.EnchantLines({ enchants = { own = "Hit +2%", yours = "Stamina +10", ownPct = 1, yoursPct = -0.3 } })[2]), "With your Stamina +10 instead: Sidegrade -0.3%")
+  local one = D.EnchantLines({ pct = -0.4, enchants = { own = "Stamina +5 and Armor +40", ownPct = -0.4, yoursPct = -0.6 } })
+  T.Eq(#one, 1); T.Eq(plain(one[1]), "Enchanted: Stamina +5 and Armor +40 (worth +0.2% of this; you have none there)")
   T.Eq(plain(D.EnchantLines({ pct = 1, enchants = { own = "Crusader", yours = "Stamina +10", uncounted = "Crusader" } })[1]),
-    "Its enchant (Crusader) isn't counted: judged with your Stamina +10")
+    "Enchanted: Crusader (not counted: judged with your Stamina +10)")
   T.Eq(#D.EnchantLines({ pct = 1 }), 0, "no enchants: no line")
 end)

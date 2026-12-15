@@ -625,12 +625,4 @@ T.Test("5.7.1: enchants: read from their line; an item's own enchant is weighed 
   T.Near(other.hitCap.have - Ev.HitCap(ctx).have, 2, 1e-6, "the hit cap line sees its enchant")
   local proc = Ev.Compare(ctx, helm("Crusader")).best
   T.Eq(proc.enchant.uncounted, "Crusader", "a proc enchant: said, not weighed")
-  -- the tooltip lines
-  local D = (function() local ok, x = pcall(function() return ns.Display end) return ok and x end)()
-  if D and D.EnchantLines then
-    local function plain(s) return (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
-    T.Eq(plain(D.EnchantLines({ pct = 4.2, enchants = { same = true, yours = "Stamina +10" } })[1]), "With the same enchant - +4.2%")
-    local L = D.EnchantLines({ pct = 4.2, enchants = { own = "Hit +2%", yours = "Stamina +10", ownPct = 4.2, yoursPct = 2 } })
-    T.Eq(plain(L[1]), "With its Hit +2% - +4.2%"); T.Eq(plain(L[2]), "With your Stamina +10 - +2.0%")
-  end
 end)

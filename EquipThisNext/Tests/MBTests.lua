@@ -1106,7 +1106,7 @@ T.Test("5.5.0 M8: Methodology: each calculation, how an item is judged, an item 
   local c = ns.Bridge.Compare(RING)
   local v = plain(page.verdict.fs:GetText())
   T.Ok(v:find(string.format("= %+.2f%%", c.pct), 1, true), "the score: the tooltip verdict's " .. string.format("%+.2f", c.pct) .. "\n" .. v)
-  T.Ok(v:find("Verdict: " .. (c.kind == "downgrade" and "Downgrade" or (c.kind == "same" and "About the same" or "Upgrade")), 1, true))
+  T.Ok(v:find("Verdict: " .. (c.kind == "downgrade" and "Downgrade" or (c.kind == "same" and "Sidegrade" or "Upgrade")), 1, true))
   T.Ok(v:find("What decided it", 1, true) and v:find("Stats that change:", 1, true), v)
   for line in v:gmatch("[^\n]+") do OUT("      " .. line) end
   -- into What-If: a new scenario named after it, with it in, and the page switched

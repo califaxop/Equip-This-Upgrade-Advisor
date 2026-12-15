@@ -1881,10 +1881,10 @@ function MB.BuildWhatIf(page)
 end
 
 -- an item's own verdict, as its tooltip would give it: "+4.2%" (green), "-1.0%" (red), "~0%" (within
--- the tooltip's "About the same")
+-- the tooltip's Sidegrade)
 function MB.VerdictText(score)
   if not score then return DIM .. "-|r" end
-  local same = ns.Bridge and ns.Bridge.SAME or 1
+  local same = ns.Bridge and ns.Bridge.SAME or 0.5
   if math.abs(score) < same then return DIM .. string.format("%+.1f%%", score) .. "|r" end
   return (score > 0 and "|cff33dd55" or "|cffff5544") .. string.format("%+.1f%%", score) .. "|r"
 end
@@ -2244,7 +2244,7 @@ function MB.CalcRows(snap, ctx)
   add("verdict", "Upgrade / Downgrade", DIM .. "per item|r", DIM .. "as the numbers they move|r", {
     Step(1, "Try the item in every slot it fits (see How an item is judged)."),
     Step(2, "Score = " .. MB.ScoreWords(snap.main, snap.mix) .. " (your build's slider)."),
-    Step(3, string.format("Less than %d%% either way: About the same.", ns.Bridge and ns.Bridge.SAME or 1)),
+    Step(3, string.format("Less than %g%% either way: Sidegrade.", ns.Bridge and ns.Bridge.SAME or 0.5)),
   }, nil, "the verdict on the item's tooltip", "only what Equip This! can read counts. An effect it can't read is named, not guessed.")
   return rows
 end
@@ -2252,18 +2252,18 @@ end
 -- How an item is judged: the pipeline, with your numbers in it
 function MB.PipelineText(snap)
   local main = snap.main
-  local same = ns.Bridge and ns.Bridge.SAME or 1
+  local same = ns.Bridge and ns.Bridge.SAME or 0.5
   local L = {
     Step(1, "First, it works out your numbers as you are now."),
     Step(2, "Then it puts the item on you, in every slot it fits (either ring, either trinket, main or off hand). A two-hander takes your off-hand away. Items you wear already are skipped."),
     Step(3, "The old item's stats come off and the new item's go on. Set bonuses you gain or lose count too."),
     Step(4, "A new weapon's damage and speed replace your old one's. If you haven't trained that weapon type, it's judged at your skill today (and the tooltip says so)."),
-    Step(5, "Your enchant stays with the slot. Item effects it can read count; ones it can't are named, not guessed."),
+    Step(5, "Enchants: an item with none (or the same as yours) is judged with yours on it. One with its own enchant is judged as it is, its enchant in and yours out, and the tooltip also gives the verdict with yours instead. Item effects it can read count; ones it can't are named, not guessed."),
     Step(6, "It works out your " .. (snap.tank and "damage, threat" or (snap.healer and "healing, damage" or "damage")) .. " and survival again, and compares each with yours."),
     Step(7, string.format("What matters most to you: %s (tanks: threat; healers: healing; everyone else: damage).", MAIN_WORD[main] or "damage")),
     Step(8, "It mixes them into one score: " .. MB.ScoreWords(main, snap.mix) .. " (your build's slider)."),
     Step(9, "It keeps the slot with the best score."),
-    Step(10, string.format("Score up by %d%% or more: Upgrade. Down by %d%% or more: Downgrade. In between: About the same. An empty slot: Upgrade.", same, same)),
+    Step(10, string.format("Score up by %g%% or more: Upgrade. Down by %g%% or more: Downgrade. In between: Sidegrade. An empty slot: Upgrade.", same, same)),
     "",
     DIM .. "So an item can add damage and still be a Downgrade if it costs you more survival than your build allows, and the other way round.|r",
   }
@@ -2271,7 +2271,7 @@ function MB.PipelineText(snap)
 end
 
 -- An item, step by step: the tooltip's comparison read out
-local KIND_WORD = { upgrade = "Upgrade", new = "Upgrade", downgrade = "Downgrade", same = "About the same" }
+local KIND_WORD = { upgrade = "Upgrade", new = "Upgrade", downgrade = "Downgrade", same = "Sidegrade" }
 function MB.FactorName(f)
   if f.special then return ns.Engine.ModelInspector.FACTOR_NAME[f.stat] end
   return string.format("%+d %s", f.amount or 0, WI().StatName(f.stat))
@@ -2325,7 +2325,7 @@ function MB.BreakdownText(v, link, c)
     L[#L + 1] = GOLD .. "Score:|r " .. SignedPct(v.score)
   end
   if c and KIND_WORD[c.kind] then
-    local same = ns.Bridge and ns.Bridge.SAME or 1
+    local same = ns.Bridge and ns.Bridge.SAME or 0.5
     L[#L + 1] = GOLD .. "Verdict:|r " .. WHITE .. KIND_WORD[c.kind] .. "|r" .. DIM ..
       (c.kind == "new" and " (an empty slot)" or (c.kind == "same" and string.format(" (less than %d%% either way)", same) or "")) .. "|r"
   end
