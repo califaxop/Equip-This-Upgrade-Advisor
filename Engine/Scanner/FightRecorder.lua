@@ -29,7 +29,8 @@ FR.HALVE_AFTER = 60     -- fights: then the totals halve
 -- under 1 (5.3.0 test: 38 % and 59 %; 0.5, then 0.3, left out normal fights)
 FR.MIN_UPTIME = 0.15
 FR.READINGS = 10        -- the latest fights' readings, kept for /eqn model
-FR.LOG_VERSION = 2      -- (5.3.0: per-fight rates; a log from before is replaced)
+FR.LOG_VERSION = 3      -- (5.3.0: per-fight rates; a log from before is replaced. 5.7.1: 3, enemies counted
+                        -- from nameplates too: a version 2 log and its rotation are learned again, FR.Relearn)
 FR.SHARE_MAX = 200
 FR.REMIND_AT = 25       -- new records before the "time to share" reminder
 -- ...and at most once per reminder window, twice a week: after the weekly maintenance (Wednesday,
@@ -96,6 +97,12 @@ function FR.Add(ctx, key, dmg, heal, duration, enemies)
     log.talents = now
   end
   if not enemies then log.unknownTargets = log.unknownTargets + 1 end
+  -- (5.7.1) the latest fights' enemy counts, for /eqn model: "1/1, 1/3, ?/2" (meter / nameplates)
+  if FR.counts then
+    log.counts = log.counts or {}
+    table.insert(log.counts, 1, tostring(FR.counts.meter or "?") .. "/" .. tostring(FR.counts.plates or "?"))
+    while #log.counts > FR.READINGS do table.remove(log.counts) end
+  end
   local rec = Ev.RecordFrom(ctx, dmg, heal, duration, 1)
   local up = Ev.Uptime(ctx, rec)
   if up then
@@ -208,7 +215,17 @@ function FR.OnCombatEnd()
   local dmg, heal = byName(m.spells), byName(h and h.spells)
   local key = ns.Evaluator.RotationKey(ctx.profile)
   FR.fights = (FR.fights or 0) + 1
-  if db.learn then FR.Add(ctx, key, dmg, heal, sess.duration, (Meter.Enemies(sess.id))) end
+  -- (5.7.1) enemies: the meter's count, or the nameplates' when they saw more. Blizzard's meter can
+  -- list several enemies as one (fights against a pack were learned as single-target fights: Fire
+  -- Nova and Magma Totem in an Enhancement shaman's), so both must say one.
+  local meterN = Meter.Enemies(sess.id)
+  local platesN = FR.plateEnemies
+  FR.plateEnemies = nil
+  local enemies = meterN
+  if platesN and platesN > (enemies or 0) then enemies = platesN end
+  FR.counts = { meter = meterN, plates = platesN }
+  if db.learn then FR.Add(ctx, key, dmg, heal, sess.duration, enemies) end
+  FR.counts = nil
   if db.share then FR.Share(ctx, dmg, heal, sess.duration) end
 end
 
@@ -231,12 +248,42 @@ function FR.ReportText()
   return table.concat(out, "\n"), #out - 1
 end
 
+-- (5.7.1) Enemies hit in this combat, counted from nameplates: the combat log is closed to addons on
+-- Forever, but UNIT_COMBAT reaches them for every nameplate (Siobi Combat Text's probe, client
+-- 1.60.1.71346), with its event ("WOUND": it took damage) readable. An enemy counts when it took
+-- damage while you were in combat and has you on its threat table (UnitThreatSituation: readable,
+-- Holdfast); a hidden answer counts too (leaving a fight out is the safe side), a friendly plate
+-- doesn't. Each enemy once: by its GUID when readable, else by its plate (a token is handed to the
+-- next unit that gets a plate, so each new plate is a new one). nil: no nameplate saw a hit.
+local plateGen, hit = {}, nil
+function FR.PlateHit(unit, event)
+  if not hit or type(unit) ~= "string" or not unit:find("^nameplate%d+$") then return end
+  if Compat.IsSecret(event) or event ~= "WOUND" then return end
+  if Compat.Value("UnitCanAttack", "player", unit) == false then return end
+  local threat, why = Compat.Value("UnitThreatSituation", "player", unit)
+  if threat == nil and why ~= "secret" then return end   -- (not fighting you: someone else's mob)
+  local g = Compat.Value("UnitGUID", unit)
+  hit[type(g) == "string" and g or (unit .. "#" .. (plateGen[unit] or 0))] = true
+end
+function FR.PlateCount()
+  if not hit then return nil end
+  local n = 0
+  for _ in pairs(hit) do n = n + 1 end
+  return n > 0 and n or nil
+end
+Events.On("NAME_PLATE_UNIT_ADDED", "fightPlates", function(_, unit)
+  if type(unit) == "string" then plateGen[unit] = (plateGen[unit] or 0) + 1 end
+end)
+Events.On("UNIT_COMBAT", "fightPlates", function(_, unit, event) FR.PlateHit(unit, event) end)
+
 -- your own combat timer: a meter session longer than the combat that just ended isn't that fight
 local combatStart
-Events.On("PLAYER_REGEN_DISABLED", "fights", function() combatStart = GetTime() end)
+Events.On("PLAYER_REGEN_DISABLED", "fights", function() combatStart = GetTime(); hit = {}; FR.plateEnemies = nil end)
 Events.On("PLAYER_REGEN_ENABLED", "fights", function()
   FR.combatLength = combatStart and (GetTime() - combatStart) or nil
   combatStart = nil
+  FR.plateEnemies = FR.PlateCount()
+  hit = nil
   -- (the meter's session closes a moment after combat ends)
   Events.Debounce("fightRecord", 2, function() ns.Safe("fight recorder", FR.OnCombatEnd) end)
 end)
@@ -267,6 +314,30 @@ function FR.Repair()
   end
   return recs, rots
 end
+-- (5.7.1) What was learned before the nameplate count (a version 2 log) may hold fights against a
+-- pack: the log and the rotation learned from it are forgotten, to be learned again (the default
+-- from Warcraft Logs until then). Returns how many specs.
+function FR.Relearn()
+  local db = ns.db
+  if not db then return 0 end
+  local n = 0
+  for key, log in pairs(db.fightLog or {}) do
+    if type(log) == "table" and log.v == 2 then
+      db.fightLog[key] = nil
+      if db.rotation and db.rotation[key] and db.rotation[key].auto then db.rotation[key] = nil; n = n + 1 end
+    end
+  end
+  if n > 0 then
+    ns.evalContext = nil
+    ns.Cache.Invalidate("evaluation")
+  end
+  return n
+end
+Events.On("PLAYER_LOGIN", "fightRelearn", function()
+  if FR.Relearn() > 0 then
+    ns.Print("fights against several enemies could be learned as single-target fights, so your rotation will be learned again from your next 10 single-target fights (Warcraft Logs' until then).")
+  end
+end)
 Events.On("PLAYER_LOGIN", "fightRepair", function()
   local recs, rots = FR.Repair()
   if recs + rots > 0 then

@@ -180,3 +180,61 @@ T.Test("the target's armor (not modelled) cancels out: the learned rotation give
     T.Near(rot.rates["Lightning Bolt"], (1 / 20) / (1 - r), 1e-9, "spell rates high by 1 / (1 - armor): what keeps the split")
   end
 end)
+
+T.Test("5.7.1: a pack the meter lists as one enemy is left out: enemies are counted from nameplates too; a version 2 log is learned again", function()
+  MOCK.Reset()
+  local n = LoadAddon()
+  for id in pairs(MOCK.ITEMS) do MOCK.cached[id] = true end
+  MOCK.Fire("ADDON_LOADED", "EquipThisNext"); MOCK.Fire("PLAYER_LOGIN"); MOCK.Fire("PLAYER_ENTERING_WORLD"); MOCK.RunTimers()
+  local by = parts(n.Context())
+  local key = n.Evaluator.RotationKey(n.profile)
+  local guids = { nameplate1 = "Creature-1", nameplate2 = "Creature-2", nameplate3 = SECRET_VALUE, nameplate4 = "Creature-4" }
+  local saved = { UnitGUID, UnitCanAttack, UnitThreatSituation }
+  UnitGUID = function(u) return guids[u] or "Player-1-0001" end
+  UnitCanAttack = function(_, u) return u ~= "nameplate4" end            -- (4: a friendly plate)
+  UnitThreatSituation = function(_, u) return u ~= "nameplate5" and 0 or nil end   -- (5: someone else's mob)
+  local id = 950
+  local function fight(plates, meterEnemies)
+    id = id + 1
+    MOCK.meter = { id = id, duration = 20, enemies = meterEnemies, spells = { [6603] = by["auto attack"].dps * 18 } }
+    MOCK.Fire("PLAYER_REGEN_DISABLED")
+    for _, u in ipairs(plates) do
+      MOCK.Fire("NAME_PLATE_UNIT_ADDED", u)
+      MOCK.Fire("UNIT_COMBAT", u, "WOUND", "", 100, 1)
+      MOCK.Fire("UNIT_COMBAT", u, "WOUND", "CRITICAL", 200, 1)   -- (the same enemy again: once)
+      MOCK.Fire("UNIT_COMBAT", u, "MISS", "", 0, 1)
+    end
+    MOCK.Fire("UNIT_COMBAT", "target", "WOUND", "", 100, 1)        -- (the target's own token: its plate counts it)
+    MOCK.clock = MOCK.clock + 21
+    MOCK.Fire("PLAYER_REGEN_ENABLED"); MOCK.RunTimers()
+    return n.db.fightLog[key]
+  end
+  local log = fight({ "nameplate1" }, { 500 })
+  T.Eq(log.fights, 1, "one enemy on both: learned"); T.Eq(log.counts[1], "1/1")
+  log = fight({ "nameplate1", "nameplate2", "nameplate3" }, { 1500 })
+  T.Eq(log.fights, 1, "the meter says one, three plates took damage: left out"); T.Eq(log.skipped.targets, 1); T.Eq(log.counts[1], "1/3")
+  log = fight({ "nameplate1", "nameplate4", "nameplate5" }, { 500 })
+  T.Eq(log.fights, 2, "a friendly plate and someone else's mob don't count"); T.Eq(log.counts[1], "1/1")
+  log = fight({}, { 500 })
+  T.Eq(log.fights, 3, "no nameplates (turned off): the meter decides"); T.Eq(log.counts[1], "1/?")
+  log = fight({ "nameplate1" }, { 500, 300 })
+  T.Eq(log.skipped.targets, 2, "the meter says two: left out"); T.Eq(log.counts[1], "2/1")
+  -- the same token handed to another enemy (its GUID hidden): a new plate, a new enemy
+  log = fight({ "nameplate3", "nameplate3" }, { 500 })
+  T.Eq(log.skipped.targets, 3, "a reused plate token with a hidden GUID: two enemies")
+  local out = (function()
+    PRINTS = {}; SlashCmdList.EQUIPTHISNEXT("model"); return table.concat(PRINTS, "\n")
+  end)()
+  T.Ok(out:find("Blizzard's meter / nameplates", 1, true) and out:find("1/2, 2/1, 1/?, 1/1, 1/3, 1/1", 1, true), out)
+  UnitGUID, UnitCanAttack, UnitThreatSituation = saved[1], saved[2], saved[3]
+  -- learned before 5.7.1 (a version 2 log): it and the rotation from it go; other logs and rotations stay
+  n.db.fightLog = { [key] = { v = 2, fights = 41 }, ["X:Y"] = { v = n.FightRecorder.LOG_VERSION, fights = 3, duration = 60 } }
+  n.db.rotation = { [key] = { auto = true, source = "measured" }, ["X:Y"] = { auto = true } }
+  PRINTS = {}; MOCK.Fire("PLAYER_LOGIN")
+  T.Eq(n.db.fightLog[key], nil); T.Eq(n.db.rotation[key], nil)
+  T.Ok(n.db.rotation["X:Y"] and n.db.fightLog["X:Y"], "the others kept")
+  T.Ok(table.concat(PRINTS, " "):find("learned again from your next 10 single-target fights", 1, true), table.concat(PRINTS, " "))
+  PRINTS = {}; MOCK.Fire("PLAYER_LOGIN")
+  T.Ok(not table.concat(PRINTS, " "):find("learned again", 1, true), "once")
+  T.Eq(n.errors.count, 0)
+end)

@@ -45,7 +45,7 @@ function MI.RotationSource(rot)
   rot = rot or {}
   if rot.source == "measured" then
     if rot.auto then
-      return SRC.learned, string.format("learned from %d of your fights", math.floor((rot.fights or 0) + 0.5))
+      return SRC.learned, string.format("learned from %d of your single-target fights", math.floor((rot.fights or 0) + 0.5))
     end
     return SRC.measured, "from your own measurement (/eqn measure)"
   elseif rot.source == "logs" then

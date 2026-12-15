@@ -117,6 +117,7 @@ Every defect confirmed in the review, and its test:
 | 5.3.5 (EQT5Tests) | A metric an item moves under 1 % (`Bridge.SAME`) isn't shown; none moving 1 %: no numbers line |
 | 5.3.4 (EQT5Tests) | A verdict under `Bridge.SAME` (0.2 % since 5.7.1) reads Sidegrade |
 | 5.7.1 (EQT5Tests) | The tooltip leads with the verdict, then one line per number the build counts with its 2 biggest stats; the rest (every number, the mix, enchants) on Shift; each engine note once |
+| 5.7.1 (Phase3Tests) | A pack the meter lists as one enemy is left out (enemies counted from nameplates: hits, threat, friendly plates, reused tokens); a version 2 log and its rotation are learned again, once |
 | 5.3.3 (EQT5Tests) | Resurrection Sickness: the tooltip line, low confidence, /eqt model; gone after UNIT_AURA once it wears off |
 | 5.3.2 (EQT5Tests) | While learning, each fight's chat line: "1 of 10", or why it wasn't counted; quiet once learned |
 | 5.3.2 (EQT5Tests) | Retrain asks first, then forgets this spec's rotation, fight log and measurements (not other specs'); learning again shows 0 of 10 |

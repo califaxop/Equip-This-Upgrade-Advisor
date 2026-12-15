@@ -295,6 +295,9 @@ function Diag.Model()
       log.fights + 0.5, log.fights < ns.FightRecorder.LEARN_AFTER and string.format(" (learns at %d)", ns.FightRecorder.LEARN_AFTER) or "",
       log.skipped.targets, log.skipped.uptime, ns.FightRecorder.MIN_UPTIME * 100, log.unknownTargets,
       log.restarts > 0 and string.format("; started over after a respec %d time(s)", log.restarts) or "")
+    if log.counts and #log.counts > 0 then
+      f("enemies in your latest fights, Blizzard's meter / nameplates (latest first; 1/1 is single target): %s", table.concat(log.counts, ", "))
+    end
     if log.readings and #log.readings > 0 then
       f("auto attacks vs the model's, latest fight first: %s%% (target armor and the run-in count as not attacking)",
         table.concat(log.readings, ", "))
