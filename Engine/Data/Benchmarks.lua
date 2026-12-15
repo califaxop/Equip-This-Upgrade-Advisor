@@ -4,7 +4,7 @@
 -- nothing here is live. Averages and counts only: no player, guild or report names.
 -- BENCHMARKS["CLASS:Tree"][context] = { n (players), fights, p25, p50, p75, p90 }: damage a second
 --   (healers: effective healing a second); context raid (boss kills), single / small (2-3) /
---   large (4+): pulls by their enemy count (level 55-60 dungeons and raid trash). Each player
+--   large (4+): pulls by their enemy count (level 55-60 dungeons). Each player
 --   counts once (the median of their fights). P25-P75 need 10 players, P90 20.
 -- PACK_ROTATIONS[key].small/large = "players|fights|name:share:cpm;..."
 -- SETUPS[key] = { players, weapons = "setup:share:n:vsMedian;...", items = "slot=itemID:share:n:vsMedian,...;...",
@@ -15,38 +15,42 @@ local _, ns = ...; ns = ns.Engine
 
 ns.REFERENCE_META = { version = 1, built = "2026-12-15", source = "forever.warcraftlogs.com", game = "WoW: Forever",
   raids = { pulled = "2026-12-14", days = 21, reports = 103, fights = 200, players = 1201 },
-  packs = { pulled = "none", days = 21, reports = 0, fights = 0, players = 0, dungeon = 0, raid = 0 },
+  packs = { pulled = "2026-12-15", days = 21, reports = 46, fights = 98, players = 69, dungeon = 98, raid = 0 },
 }
 
 ns.BENCHMARKS = {
-  ["DRUID:Balance"] = { raid = { n = 40, fights = 66, p25 = 408.5, p50 = 524.4, p75 = 590.1, p90 = 674.0 } },
-  ["DRUID:Feral Combat"] = { raid = { n = 66, fights = 112, p25 = 395.1, p50 = 511.3, p75 = 633.5, p90 = 774.8 } },
+  ["DRUID:Balance"] = { raid = { n = 40, fights = 66, p25 = 408.5, p50 = 524.4, p75 = 590.1, p90 = 674.0 }, small = { n = 3, fights = 3 }, large = { n = 3, fights = 3 } },
+  ["DRUID:Feral Combat"] = { raid = { n = 66, fights = 112, p25 = 395.1, p50 = 511.3, p75 = 633.5, p90 = 774.8 }, small = { n = 1, fights = 1 }, large = { n = 11, fights = 12, p25 = 219.3, p50 = 261.6, p75 = 304.2 } },
   ["DRUID:Restoration"] = { raid = { n = 113, fights = 223, p25 = 408.7, p50 = 582.0, p75 = 721.9, p90 = 852.4 } },
-  ["HUNTER:Beast Mastery"] = { raid = { n = 28, fights = 50, p25 = 467.0, p50 = 582.0, p75 = 696.1, p90 = 749.8 } },
-  ["HUNTER:Marksmanship"] = { raid = { n = 101, fights = 225, p25 = 482.3, p50 = 550.5, p75 = 633.8, p90 = 753.4 } },
+  ["HUNTER:Beast Mastery"] = { raid = { n = 28, fights = 50, p25 = 467.0, p50 = 582.0, p75 = 696.1, p90 = 749.8 }, small = { n = 2, fights = 2 }, large = { n = 2, fights = 2 } },
+  ["HUNTER:Marksmanship"] = { raid = { n = 101, fights = 225, p25 = 482.3, p50 = 550.5, p75 = 633.8, p90 = 753.4 }, single = { n = 2, fights = 2 }, small = { n = 4, fights = 6 }, large = { n = 7, fights = 9 } },
   ["HUNTER:Survival"] = { raid = { n = 22, fights = 51, p25 = 538.9, p50 = 630.4, p75 = 699.3, p90 = 737.7 } },
-  ["MAGE:Arcane"] = { raid = { n = 98, fights = 213, p25 = 446.5, p50 = 514.1, p75 = 589.0, p90 = 714.0 } },
-  ["MAGE:Fire"] = { raid = { n = 13, fights = 19, p25 = 419.4, p50 = 536.4, p75 = 626.8 } },
-  ["MAGE:Frost"] = { raid = { n = 24, fights = 38, p25 = 365.4, p50 = 404.6, p75 = 485.0, p90 = 532.4 } },
+  ["MAGE:Arcane"] = { raid = { n = 98, fights = 213, p25 = 446.5, p50 = 514.1, p75 = 589.0, p90 = 714.0 }, large = { n = 2, fights = 2 } },
+  ["MAGE:Fire"] = { raid = { n = 13, fights = 19, p25 = 419.4, p50 = 536.4, p75 = 626.8 }, single = { n = 3, fights = 3 }, small = { n = 3, fights = 5 }, large = { n = 2, fights = 4 } },
+  ["MAGE:Frost"] = { raid = { n = 24, fights = 38, p25 = 365.4, p50 = 404.6, p75 = 485.0, p90 = 532.4 }, single = { n = 5, fights = 5 }, small = { n = 2, fights = 2 }, large = { n = 4, fights = 5 } },
   ["PALADIN:Holy"] = { raid = { n = 42, fights = 81, p25 = 282.7, p50 = 351.5, p75 = 421.7, p90 = 469.4 } },
-  ["PALADIN:Retribution"] = { raid = { n = 117, fights = 228, p25 = 476.4, p50 = 572.6, p75 = 672.5, p90 = 781.3 } },
+  ["PALADIN:Retribution"] = { raid = { n = 117, fights = 228, p25 = 476.4, p50 = 572.6, p75 = 672.5, p90 = 781.3 }, large = { n = 1, fights = 1 } },
   ["PRIEST:Discipline"] = { raid = { n = 9, fights = 11 } },
   ["PRIEST:Holy"] = { raid = { n = 127, fights = 291, p25 = 431.1, p50 = 525.4, p75 = 621.1, p90 = 706.1 } },
   ["PRIEST:Shadow"] = { raid = { n = 54, fights = 97, p25 = 508.9, p50 = 590.5, p75 = 665.9, p90 = 715.8 } },
-  ["ROGUE:Assassination"] = { raid = { n = 34, fights = 70, p25 = 612.1, p50 = 695.2, p75 = 820.2, p90 = 900.9 } },
-  ["ROGUE:Combat"] = { raid = { n = 38, fights = 81, p25 = 541.7, p50 = 613.3, p75 = 717.0, p90 = 824.0 } },
-  ["ROGUE:Subtlety"] = { raid = { n = 73, fights = 147, p25 = 637.2, p50 = 713.7, p75 = 868.5, p90 = 993.1 } },
+  ["ROGUE:Assassination"] = { raid = { n = 34, fights = 70, p25 = 612.1, p50 = 695.2, p75 = 820.2, p90 = 900.9 }, large = { n = 1, fights = 1 } },
+  ["ROGUE:Combat"] = { raid = { n = 38, fights = 81, p25 = 541.7, p50 = 613.3, p75 = 717.0, p90 = 824.0 }, large = { n = 1, fights = 1 } },
+  ["ROGUE:Subtlety"] = { raid = { n = 73, fights = 147, p25 = 637.2, p50 = 713.7, p75 = 868.5, p90 = 993.1 }, single = { n = 3, fights = 3 }, small = { n = 2, fights = 2 }, large = { n = 7, fights = 8 } },
   ["SHAMAN:Elemental"] = { raid = { n = 18, fights = 42, p25 = 520.6, p50 = 648.3, p75 = 707.9 } },
-  ["SHAMAN:Enhancement"] = { raid = { n = 96, fights = 181, p25 = 459.2, p50 = 602.8, p75 = 721.2, p90 = 846.9 } },
+  ["SHAMAN:Enhancement"] = { raid = { n = 96, fights = 181, p25 = 459.2, p50 = 602.8, p75 = 721.2, p90 = 846.9 }, large = { n = 3, fights = 3 } },
   ["SHAMAN:Restoration"] = { raid = { n = 67, fights = 135, p25 = 302.0, p50 = 367.8, p75 = 425.3, p90 = 522.9 } },
   ["WARLOCK:Affliction"] = { raid = { n = 126, fights = 285, p25 = 537.1, p50 = 628.7, p75 = 706.0, p90 = 788.3 } },
   ["WARLOCK:Demonology"] = { raid = { n = 20, fights = 31, p25 = 421.2, p50 = 579.2, p75 = 671.5, p90 = 762.2 } },
   ["WARLOCK:Destruction"] = { raid = { n = 4, fights = 6 } },
   ["WARRIOR:Arms"] = { raid = { n = 5, fights = 8 } },
-  ["WARRIOR:Fury"] = { raid = { n = 102, fights = 215, p25 = 470.7, p50 = 552.8, p75 = 684.7, p90 = 793.3 } },
+  ["WARRIOR:Fury"] = { raid = { n = 102, fights = 215, p25 = 470.7, p50 = 552.8, p75 = 684.7, p90 = 793.3 }, single = { n = 1, fights = 1 }, small = { n = 4, fights = 5 }, large = { n = 10, fights = 14, p25 = 366.8, p50 = 410.7, p75 = 478.5 } },
 }
 
 ns.PACK_ROTATIONS = {
+  ["DRUID:Feral Combat"] = { large = "11|11|auto attack:0.3026:;Swipe:0.2757:20.99;Maul:0.1194:9.54;Rake:0.0718:6.69;Claw:0.0639:8.36;Rip:0.0572:6.20;Primal Bite:0.0541:5.04;Ferocious Bite:0.0150:2.65;Ravage:0.0124:;Thorns:0.0104:" },
+  ["HUNTER:Marksmanship"] = { large = "7|8|auto shot:0.4417:;Multi-Shot:0.1688:5.88;auto attack:0.1439:;Arcane Shot:0.1202:6.68;Serpent Sting:0.0644:2.70;Volley:0.0289:;Claw:0.0191:" },
+  ["ROGUE:Subtlety"] = { large = "7|7|auto attack:0.3057:;Hemorrhage:0.2499:17.10;Death Mark:0.1289:3.26;Garrote:0.1024:1.99;Rupture:0.0946:2.20;Eviscerate:0.0713:3.16;Ambush:0.0398:3.94" },
+  ["WARRIOR:Fury"] = { large = "10|11|auto attack:0.3864:;Whirlwind:0.2985:6.07;Bloodthirst:0.1204:6.24;Execute:0.0993:2.91;Cleave:0.0954:5.29" },
 }
 
 ns.SETUPS = {

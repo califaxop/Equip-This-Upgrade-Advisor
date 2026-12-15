@@ -168,7 +168,8 @@ def find_packs():
     seen = set(idx["seen"])
     since = int((time.time() - DAYS * 86400) * 1000)
     pages = int(os.environ.get("PAGES", "12"))
-    for page in range(1, pages + 1):
+    first = int(os.environ.get("PAGE0", "1"))   # (to go further back without listing the first pages again)
+    for page in range(first, first + pages):
         if page % 4 == 1:
             wcl.budget()
         r = wcl.query("query($p:Int!,$s:Float!){ reportData { reports(zoneID:%d, startTime:$s, limit:25, page:$p) { has_more_pages data { code startTime %s } } } }" % (DUNGEON_ZONE, FIGHTS),

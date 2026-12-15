@@ -25,6 +25,7 @@ sys.path.insert(0, HERE)
 from build_forever import spec_key  # noqa: E402
 
 HEAL_TREES = {"Holy", "Restoration", "Discipline"}
+TANK_SPECS = {"Protection", "Guardian", "Warden"}
 ANCHOR = {"Melee": "auto attack", "Auto Shot": "auto shot"}
 CLASS_ID = {"Warrior": 1, "Paladin": 2, "Hunter": 3, "Rogue": 4, "Priest": 5, "Shaman": 7, "Mage": 8, "Warlock": 9, "Druid": 11}
 MIN_ACTIVE = 0.7         # of the fight: players who were dead or idle longer aren't counted
@@ -152,7 +153,8 @@ def pack_numbers(packs, abilities):
         casts = {e["id"]: {a["name"]: a["total"] for a in e["abilities"]} for e in f.get("casts") or []}
         for e in f.get("dmg") or []:
             sk = entry_key(e)
-            if not sk or e["type"] not in CLASS_ID or sk.split(":")[1] in HEAL_TREES:
+            # (no roles in pull tables: tank specs are left out by their spec)
+            if not sk or e["type"] not in CLASS_ID or sk.split(":")[1] in HEAL_TREES or (e.get("icon") or "").split("-")[-1] in TANK_SPECS:
                 continue
             if (e.get("active") or 0) < MIN_ACTIVE * ms or not e.get("total"):
                 continue
@@ -167,7 +169,7 @@ def pack_numbers(packs, abilities):
                     own[n] = own.get(n, 0) + a["total"]
             tot = sum(own.values())
             if tot > 0:
-                shares[sk][b].append({n: v / tot for n, v in own.items()})
+                shares[sk][b].append((e["name"], {n: v / tot for n, v in own.items()}))
                 nf[(sk, b)].add(key)
                 for n in own:
                     c = casts.get(e["id"], {}).get(n)
@@ -201,7 +203,14 @@ def pack_rotations(shares, cpm, nf):
     out = collections.defaultdict(dict)
     for sk, byb in shares.items():
         for b in ("small", "large"):
-            rows = byb.get(b) or []
+            # each player once: the mean of their pulls' splits
+            byp = collections.defaultdict(list)
+            for name, r in byb.get(b) or []:
+                byp[name].append(r)
+            rows = []
+            for lst in byp.values():
+                ks = set(n for r in lst for n in r)
+                rows.append({n: sum(r.get(n, 0) for r in lst) / len(lst) for n in ks})
             if len(rows) < 5:
                 continue
             names = set(n for r in rows for n in r)
