@@ -172,3 +172,82 @@ function IT.ParseStatText(text)
   end
   return any and out or nil
 end
+
+-- (5.7.1) A permanent enchant's tooltip line -> engine stats, or nil when a part of it isn't a plain
+-- stat (a proc like Crusader: not counted). Blizzard's item stats leave enchants out, so an item's
+-- own enchant is read from its line: "Stamina +20/Hit +1%/Healing and Spell Damage +12", "+3% Hit",
+-- "Hit +2%", "+7 Stamina", "Healing and Spell Damage +18/Spell Hit +1%" (Forever's enchant names).
+-- Parts that change neither damage nor survival ("Minor Speed") are left out.
+local ENCHANT_PCT = {
+  ["hit"] = { "HIT_PCT" }, ["spell hit"] = { "SPELLHIT_PCT" }, ["ranged hit"] = { "RANGEDHIT_PCT" },
+  ["chance to hit"] = { "HIT_PCT" }, ["dodge"] = { "DODGE_PCT" }, ["parry"] = { "PARRY_PCT" }, ["block"] = { "BLOCK_PCT" },
+  ["critical strike"] = { "CRIT_PCT" }, ["crit"] = { "CRIT_PCT" }, ["critical hit"] = { "CRIT_PCT" },
+  ["critical strike chance"] = { "CRIT_PCT" }, ["spell critical strike"] = { "SPELLCRIT_PCT" }, ["blocking"] = { "BLOCK_PCT" }, ["block chance"] = { "BLOCK_PCT" },
+  ["haste"] = { "HASTE_PCT" }, ["attack speed"] = { "HASTE_PCT" },
+}
+local ENCHANT_FLAT = {
+  ["strength"] = { "STR" }, ["agility"] = { "AGI" }, ["stamina"] = { "STA" }, ["intellect"] = { "INT" }, ["spirit"] = { "SPI" },
+  ["all stats"] = { "STR", "AGI", "STA", "INT", "SPI" }, ["armor"] = { "ARMOR" }, ["defense"] = { "DEFENSE_SKILL" },
+  ["attack power"] = { "AP" }, ["ranged attack power"] = { "RAP" }, ["weapon damage"] = { "WEAPON_DMG" },
+  ["damage"] = { "WEAPON_DMG" }, ["health"] = { "HEALTH" }, ["hit points"] = { "HEALTH" }, ["mana"] = { "MANA" },
+  ["healing and spell damage"] = { "SP", "HEAL" }, ["spell damage and healing"] = { "SP", "HEAL" },
+  ["healing spells"] = { "HEAL" }, ["healing"] = { "HEAL" }, ["spell damage"] = { "SP" },
+  ["spell power"] = { "SP", "HEAL" }, ["mana regen"] = { "MP5" }, ["mana every 5 sec"] = { "MP5" }, ["mp5"] = { "MP5" },
+  ["fire resistance"] = { "RES_FIRE" }, ["frost resistance"] = { "RES_FROST" }, ["nature resistance"] = { "RES_NATURE" },
+  ["shadow resistance"] = { "RES_SHADOW" }, ["arcane resistance"] = { "RES_ARCANE" },
+  ["all resistances"] = { "RES_FIRE", "RES_FROST", "RES_NATURE", "RES_SHADOW", "RES_ARCANE" },
+  ["resistance to all schools"] = { "RES_FIRE", "RES_FROST", "RES_NATURE", "RES_SHADOW", "RES_ARCANE" },
+  ["damage and healing spells"] = { "SP", "HEAL" }, ["block value"] = { "BLOCK_VALUE" }, ["hp"] = { "HEALTH" },
+  ["damage spells"] = { "SP" }, ["mana per 5 sec"] = { "MP5" }, ["to all attributes"] = { "STR", "AGI", "STA", "INT", "SPI" },
+  ["health every 5 sec"] = { "HP5" }, ["increases healing"] = { "HEAL" }, ["increase healing"] = { "HEAL" },
+  ["increase spell damage"] = { "SP" }, ["increases spell damage"] = { "SP" },
+  ["hit rating"] = { "HIT_RATING" }, ["critical strike rating"] = { "CRIT_RATING" }, ["haste rating"] = { "HASTE_RATING" },
+  ["defense rating"] = { "DEFENSE_RATING" }, ["dodge rating"] = { "DODGE_RATING" },
+}
+function IT.EnchantName(text)
+  if type(text) ~= "string" then return nil end
+  return (text:gsub("^Enchanted: ", ""):gsub("%s+$", ""):gsub("%.$", ""))
+end
+local SCHOOLS = { HOLY = true, FIRE = true, NATURE = true, FROST = true, SHADOW = true, ARCANE = true }
+function IT.EnchantStats(text)
+  local name = IT.EnchantName(text)
+  if not name or name == "" then return nil end
+  local out, any = {}, false
+  local function add(keys, v) for _, k in ipairs(keys) do out[k] = (out[k] or 0) + v end; any = true end
+  -- "Poultry Precision Scope (+3% Hit)": what's in brackets; a scope's "+N Damage" is its ranged
+  -- weapon's, which no stat here is: not counted
+  local inner = name:match("%((.-)%)%s*$")
+  if inner then
+    if not inner:find("%%") then return nil end
+    name = inner
+  end
+  local body = name:gsub("; ", "/"):gsub(", and ", "/"):gsub(", ", "/"):gsub(" and (%+)", "/%1"):gsub("([%d%%]) and ", "%1/")
+  for part in (body .. "/"):gmatch("(.-)/") do
+    part = part:gsub("^%s+", ""):gsub("%s+$", ""):gsub("%.$", "")
+    if part ~= "" then
+      local low = part:lower()
+      local n, what = low:match("^%+(%d+%.?%d*)%% (.+)$")
+      if not n then what, n = low:match("^(.-) %+(%d+%.?%d*)%%$") end
+      if not n then n, what = low:match("^.- %+(%d+%.?%d*)%% (.+)$") end   -- ("Counterweight +3% Attack Speed")
+      if n and ENCHANT_PCT[what] then add(ENCHANT_PCT[what], tonumber(n))
+      else
+        n, what = low:match("^%+(%d+) (.+)$")
+        if not n then what, n = low:match("^(.-) %+(%d+)$") end
+        if not n then what, n = low:match("^(mana regen) (%d+) per 5 sec$") end
+        if not n then n, what = low:match("^(%d+) (mana per 5 sec)$") end
+        local school = what and (what:match("^(%a+) spell damage$") or what:match("^increases? (%a+) damage$") or what:match("^(%a+) damage$")
+          or what:match("^increases? (%a+) effects$") or (what:match("^resist (%a+)$") and nil))
+        local resist = what and what:match("^resist (%a+)$")
+        if n and ENCHANT_FLAT[what] then add(ENCHANT_FLAT[what], tonumber(n))
+        elseif n and school and SCHOOLS[school:upper()] then add({ "SP_" .. school:upper() }, tonumber(n))
+        elseif n and resist and SCHOOLS[resist:upper()] and resist ~= "holy" then add({ "RES_" .. resist:upper() }, tonumber(n))
+        elseif ns.ItemEffects and (ns.ItemEffects.IsIrrelevant(part) or ns.ItemEffects.IsIrrelevant(low)) or low:find("speed") and not low:find("attack speed") then
+          -- (run speed, mounts...: nothing for the models)
+        else
+          return nil
+        end
+      end
+    end
+  end
+  return any and out or {}
+end

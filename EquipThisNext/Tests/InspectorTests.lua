@@ -594,3 +594,43 @@ T.Test("5.7.1: the hit cap: melee 9% vs a boss (dual wielders too), spells 16%, 
   T.Near(opt.hitCap.need, math.max(0, base.need - 2), 1e-6)
   T.Ok(MI.Snapshot(ctx).hitCap.cap == base.cap, "Model Breakdown's snapshot has it")
 end)
+
+T.Test("5.7.1: enchants: read from their line; an item's own enchant is weighed as it is, yours as the other choice", function()
+  local IT = ns.ItemText
+  local function S(t) local s = IT.EnchantStats(t); if not s then return "nil" end local k = {} for a, b in pairs(s) do k[#k + 1] = a .. "=" .. b end table.sort(k) return table.concat(k, ",") end
+  T.Eq(S("Stamina +20/Hit +1%/Healing and Spell Damage +12"), "HEAL=12,HIT_PCT=1,SP=12,STA=20")
+  T.Eq(S("+3% Hit"), "HIT_PCT=3"); T.Eq(S("Hit +2%"), "HIT_PCT=2"); T.Eq(S("Enchanted: +7 Stamina"), "STA=7")
+  T.Eq(S("Healing and Spell Damage +18/Spell Hit +1%"), "HEAL=18,SP=18,SPELLHIT_PCT=1")
+  T.Eq(S("Ranged Attack Power +24/Stamina +10/Hit +1%"), "HIT_PCT=1,RAP=24,STA=10")
+  T.Eq(S("Poultry Precision Scope (+3% Hit)"), "HIT_PCT=3", "a scope's hit")
+  T.Eq(S("Scope (+7 Damage)"), "nil", "a scope's damage: its ranged weapon's, not counted")
+  T.Eq(S("Crusader"), "nil", "a proc: not counted"); T.Eq(S("Minor Speed"), "", "run speed: nothing")
+  T.Eq(S("Stamina +16 and Armor +100"), "ARMOR=100,STA=16"); T.Eq(S("Healing +31 and 5 mana per 5 sec."), "HEAL=31,MP5=5")
+  T.Eq(S("Fire Damage +20"), "SP_FIRE=20"); T.Eq(S("Stamina +20/Defense +7/Block Chance +2%"), "BLOCK_PCT=2,DEFENSE_SKILL=7,STA=20")
+  -- comparisons
+  local p = MakeClassProfile(ns, "ROGUE", "Combat")
+  p.equipment.slots[1] = { slot = 1, slotName = "Head", itemID = 50, name = "Old Helm", link = "old", loaded = true,
+    equipLoc = "INVTYPE_HEAD", stats = {}, enchantID = 1, enchantText = "Stamina +10" }
+  local ctx = Ev.Context(p, { targetOffset = 3, maxLevel = 60 })
+  local function helm(ench) return { itemID = 51, name = "New Helm", link = "new" .. tostring(ench), loaded = true, equipLoc = "INVTYPE_HEAD", stats = {}, enchantText = ench } end
+  local same = Ev.Compare(ctx, helm("Stamina +10")).best
+  T.Ok(same.enchant and same.enchant.same, "the same enchant")
+  local none = Ev.Compare(ctx, helm(nil)).best
+  T.Ok(none.enchant and none.enchant.same, "none on it: yours goes on it")
+  T.Eq(none.delta.STA, nil, "yours stays: no Stamina lost")
+  local other = Ev.Compare(ctx, helm("Hit +2%")).best
+  T.Eq(other.enchant.own, "Hit +2%"); T.Eq(other.enchant.yours, "Stamina +10")
+  T.Eq(other.delta.HIT_PCT, 2, "its hit in"); T.Eq(other.delta.STA, -10, "your Stamina out")
+  T.Ok(other.enchant.alt and other.enchant.alt.delta.HIT_PCT == nil, "the other choice: with yours")
+  T.Near(other.hitCap.have - Ev.HitCap(ctx).have, 2, 1e-6, "the hit cap line sees its enchant")
+  local proc = Ev.Compare(ctx, helm("Crusader")).best
+  T.Eq(proc.enchant.uncounted, "Crusader", "a proc enchant: said, not weighed")
+  -- the tooltip lines
+  local D = (function() local ok, x = pcall(function() return ns.Display end) return ok and x end)()
+  if D and D.EnchantLines then
+    local function plain(s) return (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+    T.Eq(plain(D.EnchantLines({ pct = 4.2, enchants = { same = true, yours = "Stamina +10" } })[1]), "With the same enchant - +4.2%")
+    local L = D.EnchantLines({ pct = 4.2, enchants = { own = "Hit +2%", yours = "Stamina +10", ownPct = 4.2, yoursPct = 2 } })
+    T.Eq(plain(L[1]), "With its Hit +2% - +4.2%"); T.Eq(plain(L[2]), "With your Stamina +10 - +2.0%")
+  end
+end)

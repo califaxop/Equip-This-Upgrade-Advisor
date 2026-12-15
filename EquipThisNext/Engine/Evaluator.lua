@@ -951,6 +951,49 @@ function Ev.Evaluate(ctx, changes, label, notes, extra)
   return opt, s
 end
 
+-- (5.7.1) Enchants. Blizzard's item stats leave them out, and the ones you wear are in your sheet: by
+-- default yours stay (as if you put the same enchant on the new item: "With the same enchant"). An
+-- item with an enchant of its own that isn't yours is judged as it is, its enchant in and yours out
+-- ("With its ..."), with yours on it as the other choice ("With your ..."). An enchant whose line isn't
+-- plain stats (a proc, a rune) can't be weighed: the default, and said so. opt.enchant =
+-- { same, own, yours, alt (the option with yours), uncounted (its enchant's name) }.
+function Ev.EnchantOptions(ctx, changes, label, notes, candidate)
+  local IT = ns.ItemText
+  local eq = ctx.profile.equipment.slots
+  local mine, names, mineUnread = {}, {}, nil
+  for slot in pairs(changes) do
+    local old = eq[slot]
+    local name = old and not old.empty and old.enchantText and IT.EnchantName(old.enchantText)
+    if name and name ~= "" then
+      names[#names + 1] = name
+      local st = IT.EnchantStats(old.enchantText)
+      -- (a proc enchant you wear isn't in the models either: nothing of it to take out)
+      if st then for k, v in pairs(st) do mine[k] = (mine[k] or 0) + v end else mineUnread = name end
+    end
+  end
+  local yours = #names > 0 and table.concat(names, " + ") or nil
+  local base = Ev.Evaluate(ctx, changes, label, notes)
+  if base.status ~= "ok" then return base end
+  local own = candidate and candidate.enchantText and IT.EnchantName(candidate.enchantText)
+  if own == "" then own = nil end
+  if not own or own == yours then
+    base.enchant = yours and { same = true, yours = yours } or nil
+    return base
+  end
+  local ownStats = IT.EnchantStats(candidate.enchantText)
+  if not ownStats then
+    base.enchant = { own = own, yours = yours, uncounted = own }
+    return base
+  end
+  local extra = {}
+  for k, v in pairs(ownStats) do extra[k] = (extra[k] or 0) + v end
+  for k, v in pairs(mine) do extra[k] = (extra[k] or 0) - v end
+  local asIs = Ev.Evaluate(ctx, changes, label, notes, extra)
+  if asIs.status ~= "ok" then return base end
+  asIs.enchant = { own = own, yours = yours, alt = base, mineUnread = mineUnread }
+  return asIs
+end
+
 -- the best of a list of bag items for a slot when paired (by the same score as the verdict)
 local function bestPartner(ctx, list, makeChanges)
   return (Ev.PickBest(ctx, list, function(it) return Ev.Evaluate(ctx, makeChanges(it), nil) end))
@@ -1022,7 +1065,7 @@ function Ev.Compare(ctx, candidate)
         end
       end
       if dup then opt = { status = "unique", label = c[2] }
-      else opt = Ev.Evaluate(ctx, changes, c[2], c[3]) end
+      else opt = Ev.EnchantOptions(ctx, changes, c[2], c[3], candidate) end
     end
     local first = next(changes)
     opt.slot, opt.slotName = first, c[2]

@@ -516,3 +516,17 @@ T.Test("5.7.1: the tooltip's hit cap line: how much more hit you need, and what 
   if want then T.Ok(table.concat(L, " "):find(want, 1, true), "shown") end
   OUT("    " .. tostring(plain(want)) .. " / " .. tostring(c.hitBase and c.hitBase.kind))
 end)
+
+T.Test("5.7.1: the tooltip's enchant lines: the same enchant, or its own and yours, each with its %", function()
+  local ns = loadEQT(nil)
+  local D = ns.Display
+  local function plain(s) return (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+  T.Eq(plain(D.EnchantLines({ pct = 4.2, enchants = { same = true, yours = "Stamina +10" } })[1]), "With the same enchant - +4.2%")
+  local L = D.EnchantLines({ pct = 4.2, enchants = { own = "Hit +2%", yours = "Stamina +10", ownPct = 4.2, yoursPct = 2 } })
+  T.Eq(plain(L[1]), "With its Hit +2% - +4.2%"); T.Eq(plain(L[2]), "With your Stamina +10 - +2.0%")
+  local one = D.EnchantLines({ pct = -1.5, enchants = { own = "+7 Stamina", ownPct = -1.5 } })
+  T.Eq(#one, 1, "you have none there: its own only"); T.Eq(plain(one[1]), "With its +7 Stamina - -1.5%")
+  T.Eq(plain(D.EnchantLines({ pct = 1, enchants = { own = "Crusader", yours = "Stamina +10", uncounted = "Crusader" } })[1]),
+    "Its enchant (Crusader) isn't counted: judged with your Stamina +10")
+  T.Eq(#D.EnchantLines({ pct = 1 }), 0, "no enchants: no line")
+end)

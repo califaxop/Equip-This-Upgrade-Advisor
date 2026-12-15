@@ -303,6 +303,12 @@ function B.Compare(link)
     if a.link and a.link ~= link and a ~= item then c.partner = a.link end
   end
   if b.carry and b.carry[1] then c.enchant = tostring(b.carry[1]):gsub("^Enchanted: ", "") end
+  -- (5.7.1) the verdict with each enchant: "With the same enchant", or "With its ..." / "With your ..."
+  local en = b.enchant
+  if en then
+    c.enchants = { same = en.same, own = en.own, yours = en.yours, uncounted = en.uncounted, ownPct = c.pct,
+      yoursPct = en.alt and mix(en.alt) or nil }
+  end
   if item and item.effects and #item.effects > 0 then c.unread = table.concat(item.effects, " | ") end
   return c
 end

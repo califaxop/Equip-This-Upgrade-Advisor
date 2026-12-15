@@ -90,11 +90,31 @@ function D.Lines(link)
   local verdict = col .. word .. (c.kind ~= "same" and format(" %+.1f%%", c.pct or 0) or "") .. "|r"
   if partner and vs then verdict = verdict .. " " .. GREY .. "vs|r " .. vs end
   L[#L + 1] = verdict .. " " .. GREY .. "for your build (" .. D.BuildMix() .. ")|r"
-  if c.enchant then L[#L + 1] = GREY .. "with your " .. c.enchant .. " on it|r" end
+  for _, l in ipairs(D.EnchantLines(c)) do L[#L + 1] = l end
   if c.resSick then L[#L + 1] = GREY .. "Resurrection Sickness: numbers are off until it wears off|r" end
   local hit = D.HitLine(c.hitBase, c.hitNew)
   if hit then L[#L + 1] = hit end
   return L, c
+end
+
+-- (5.7.1) the verdict with each enchant: the same one on both ("With the same enchant - +4.2%"), or
+-- the item's own and yours ("With its Hit +1% - +4.2%", "With your Stamina +10 - +2.0%"); an enchant
+-- that isn't plain stats (a proc, a rune) isn't weighed, and that's said
+function D.EnchantLines(c)
+  local L, e = {}, c.enchants
+  if not e then
+    if c.enchant then L[1] = GREY .. "with your " .. c.enchant .. " on it|r" end
+    return L
+  end
+  if e.same then
+    L[1] = GREY .. "With the same enchant - |r" .. pct(c.pct or 0)
+  elseif e.uncounted then
+    L[1] = GREY .. "Its enchant (" .. e.uncounted .. ") isn't counted" .. (e.yours and (": judged with your " .. e.yours) or "") .. "|r"
+  else
+    L[1] = GREY .. "With its " .. e.own .. " - |r" .. pct(e.ownPct or 0)
+    if e.yours and e.yoursPct then L[2] = GREY .. "With your " .. e.yours .. " - |r" .. pct(e.yoursPct) end
+  end
+  return L
 end
 
 -- (5.7.1) the hit cap, on items that change your hit (or, a weapon of another type, the cap through
