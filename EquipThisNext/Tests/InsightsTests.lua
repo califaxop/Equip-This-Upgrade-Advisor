@@ -64,6 +64,11 @@ T.Test("6.0 M4: abilities: the model next to your fights (share, casts a minute,
   local small = I.Abilities(c, "small")
   T.Ok(#small.rows > 0 and not small.notReady)
   T.Ok(I.Abilities(c, "large").notReady)
+  -- under 3 fights: what you did shows, the model's numbers don't (test15)
+  FR.Add(c, key, play(0.1, 0.05, 1), {}, 30, 5, casts(0.1, 0.05), "high")
+  local large = I.Abilities(c, "large")
+  T.Ok(large.notReady and #large.rows > 0, "seen from the first fight")
+  for _, r in ipairs(large.rows) do T.Ok(r.seen and not r.model and not r.notModelled, r.name) end
 end)
 
 T.Test("6.0 M4: you next to Warcraft Logs: few fights, a different setting, missing, similar, more, a possible opportunity; never a mistake", function()

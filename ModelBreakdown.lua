@@ -988,7 +988,7 @@ function MB.BuildDPS(page)
   local ab = Part(page, 2, "Abilities").body
   page.table = B.Table(ab, ABILITY_COLUMNS, "dps/calc")
   page.none = B.Text(ab, DIM .. "No damage worked out yet.|r")
-  B.Text(ab, DIM .. "A cast: average damage each time. A min: times a minute. Click a row to see how it's worked out.|r")
+  B.Text(ab, DIM .. "The model gear is judged with (single target). A cast: average damage each time. A min: times a minute. Click a row to see how it's worked out.|r")
   local often = Part(page, 3, "How often you use them").body
   page.learn = B.Text(often, "")
   page.rotTable = B.Table(often, { { "Ability", 0 }, { "Yours", 50, "RIGHT" }, { "Default", 50, "RIGHT" }, { "Source", 58 } })

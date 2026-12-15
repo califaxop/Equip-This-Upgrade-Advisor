@@ -95,10 +95,11 @@ function I.Abilities(ctx, profile)
   local FR = ns.FightRecorder or {}
   local sp, key = specOf(ctx)
   local P = sp and sp.profiles[profile]
-  local perf = ctx.base
+  local perf, notReady = ctx.base, nil
   if profile ~= "single" then
-    if not (P and P.fights >= I.PROFILE_MIN and P.active > 0) then return { rows = {}, profile = profile, notReady = true } end
-    perf = I.PerformanceWith(ctx, FR.RotationFrom(P, profile))
+    -- (what you did shows from the first fight; the model's numbers from PROFILE_MIN: test15)
+    if P and P.fights >= I.PROFILE_MIN and P.active > 0 then perf = I.PerformanceWith(ctx, FR.RotationFrom(P, profile))
+    else perf, notReady = nil, true end
   end
   local parts = perf and perf.dpsInfo and perf.dpsInfo.parts or {}
   local total = perf and perf.dps or 0
@@ -113,7 +114,7 @@ function I.Abilities(ctx, profile)
     if (o.share or 0) >= 0.005 then
       local p = I.PartFor(parts, n)
       local r = p and byPart[p]
-      if not r then r = { name = n, notModelled = true }; rows[#rows + 1] = r end
+      if not r then r = { name = n, notModelled = not notReady or nil }; rows[#rows + 1] = r end
       local s = r.seen or { share = 0 }
       s.share = s.share + o.share
       s.perMin = o.castsPerMin or s.perMin
@@ -127,7 +128,7 @@ function I.Abilities(ctx, profile)
     if x ~= y then return x > y end
     return a.name < b.name
   end)
-  return { rows = rows, profile = profile, dps = total, seenFights = P and P.fights or 0 }
+  return { rows = rows, profile = profile, dps = total, seenFights = P and P.fights or 0, notReady = notReady }
 end
 
 ---------------------------------------------------------------------------
