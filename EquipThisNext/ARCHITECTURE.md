@@ -479,3 +479,48 @@ M5 can move earlier or run in parallel, since it's outside the addon. M6's A7 fi
   damage, wasn't counted at all before in this fixture). Raiders' learned
   up time is ~20%: unverified why that low (totem not in every group, or the model's extra attack
   worth more than Forever's).
+
+### M5: Warcraft Logs expansion (2026-12-15)
+
+- **Audit (what existed):** raid-only pulls by scratch scripts outside the repository (raid kills of
+  The Barrow Deeps, Hyjal Summit, Onyxia: damage, casts, healing, damage taken, player details);
+  `tools/next/build_forever.py` and `build_rotations.py` made RaidData.lua, Data/Builds.lua (talents,
+  enchants) and Data/Rotations.lua. No metadata beyond a date in comments; no dungeon or trash data;
+  no enemy counts; no distributions; gear read but only enchants kept. **Found:** the 5.7.0 data
+  commit had dropped the healers' overheal shares from Rotations.lua (5.7.0's changelog says they're
+  shown); regenerating from the same pull restores them (no number changes: all healing counts).
+- **Pipeline (`tools/wcl/`, README there):** `wcl.py` (token from `WCL_TOKEN_FILE`, never printed;
+  points budget; 429 waits), `pull.py` (raid kills; dungeon pulls and raid trash with enemy counts
+  from each fight's enemy NPC instance counts; resumable; raw pulls only in `WCL_OUT`, outside the
+  repository), `build.py` (runs build_forever.py, then Data/Benchmarks.lua; prints a quality
+  report). build_forever/build_rotations moved from tools/next.
+- **API facts (verified):** fights have `enemyNPCs { gameID instanceCount petOwner }` and
+  `friendlyPlayers`; tables give per-player active time and item level; player details give spec,
+  stats, gear (slot, item, enchant, set) and talents. No player level and no buffs in tables (buffs
+  would need events: not pulled). Forever's dungeons are zone 3000 whose "encounters" are whole runs;
+  the pulls are separate fights outside the runs' time.
+- **Data/Benchmarks.lua:** `REFERENCE_META` (version, built, source, game, and for raids and packs:
+  pulled, window in days, reports, fights, players); `BENCHMARKS[spec][raid|single|small|large]`
+  (damage a second, healers' effective healing a second: n, fights, P25/P50/P75 with 10+ players, P90
+  with 20+); `PACK_ROTATIONS` (damage split in pulls of 2-3 and 4+); `SETUPS` (weapon setups, up to 3
+  common items per slot, set bonuses of 2+ pieces: popularity, and apart, with 10+ players, the median
+  damage of those players against the spec's median). Setups and pack rotations are compact strings
+  (`Reference.DecodeSetup/DecodePack`, decoded per spec on first use): 40 KB of Lua memory instead of
+  360 KB as tables.
+- **Quality rules:** a player counts once per spec and context (median of their fights); fights
+  under 30 s (raids) / 20 s (pulls) out; players active under 70% out; tanks out of benchmarks; role
+  mismatches out; over 5x the spec's median out; dungeon players under item level 50 out (no level in
+  the logs: unverified cut). Only averages and counts are written.
+- **Runtime:** `Reference.Meta/AgeDays/Benchmark/PackRotation/Setup/Prune`. Every reference table is
+  cut to your class at login (712 KB freed in the bench, 512 before). `Insights.Benchmark` (where your
+  DPS sits: a band only at 60, damage dealers, 3+ fights of that kind; else why not),
+  `Insights.VsReference(ctx, profile)` (packs: players in pulls of that size), freshness from the
+  data's date (over 180 days: medium, said in Model health). `ModelInspector.Build` adds weapon setup,
+  common items in slots where you wear none of them, set bonuses.
+- **UI:** DPS's "You and Warcraft Logs raiders" follows the fights switch (single target: raid
+  bosses; packs: dungeon and trash pulls) with the P25-P90 line and your band; Overview's build part
+  lists weapons, items and sets, "a correlation, not a cause". `/eqn model`: a "reference:" line and
+  raiders' spread.
+- **Left out (not available or not reliable):** buffs and consumables (events only), player level,
+  encounter difficulty (Forever logs one difficulty), gear progression cohorts (too few players per
+  spec), stat distributions (combatant stats are in the raid pull; not shown yet).
