@@ -287,7 +287,9 @@ function Diag.Model()
     or "assumed (/eqn measure learns yours)")
   local trail = ns.ModelInputs.TrailText(ctx.rotationTrail)
   if trail then f("  where from, in order tried: %s", trail) end
-  if rot.source == "measured" and (ctx.melee or ctx.ranged) and next(rot.rates or {}) then
+  if rot.source == "measured" and next(rot.scale or {}) then
+    P("  (casts a minute counted in your fights; damage a cast as in your fights, so each ability keeps its share of your damage: Forever's spells can hit harder than Blizzard's data says, and the target's armor, which the model leaves out, cuts physical hits)")
+  elseif rot.source == "measured" and (ctx.melee or ctx.ranged) and next(rot.rates or {}) then
     P("  (spells' casts a minute read high by the target's armor, which the model leaves out; that keeps their share of your damage, which is what the verdicts use, as in your fights)")
   end
   -- the fight recorder (6.0): fights by how many enemies, how sure each profile is, and what it left out
@@ -299,7 +301,7 @@ function Diag.Model()
       local x = pr[name]
       if x then
         parts[#parts + 1] = string.format("%s %d (confidence: %s%s%s)", ({ single = "single target", small = "small packs (2-3)", large = "large packs (4+)" })[name],
-          x.fights, x.confidence, x.se and string.format(", +/-%.1f points on %s", x.se, tostring(x.top)) or "",
+          x.fights, x.confidence, x.se and string.format(", +/-%.1f points on %s", x.se, x.top == "Attack" and "auto attack" or tostring(x.top)) or "",
           x.outliers > 0 and string.format("; %d unusual fight(s) weighted down", x.outliers) or "")
       end
     end
@@ -317,11 +319,14 @@ function Diag.Model()
       table.sort(names, function(x, y) return obs[x].share > obs[y].share end)
       for _, n in ipairs(names) do
         local o, m = obs[n], model[n]
-        local per = m and (m.perCast or (m.rate and m.rate > 0 and m.dps / m.rate)) or nil
+        local per = m and (m.modelPerCast or m.perCast or (m.rate and m.rate > 0 and m.dps / m.rate)) or nil
         rows[#rows + 1] = string.format("%s %.1f/min%s", n, o.castsPerMin,
-          o.damagePerCast and string.format(", %d a cast%s", o.damagePerCast + 0.5, per and string.format(" (model %d)", per + 0.5) or "") or "")
+          not m and " (not in the model)" or o.damagePerCast and string.format(", %d a cast%s", o.damagePerCast + 0.5, per and string.format(" (model %d)", per + 0.5) or "") or "")
       end
       if #rows > 0 then f("counted in your single-target fights: %s", table.concat(rows, "; ")) end
+      local odd = {}
+      for _, e in ipairs(log.unusual or {}) do odd[#odd + 1] = string.format("%.2f (limit %.2f)", e.d, e.limit) end
+      if #odd > 0 then f("unusual single-target fights, how far each damage split was from your usual one (0 to 2): %s", table.concat(odd, ", ")) end
     end
     if log.counts and #log.counts > 0 then
       f("enemies in your latest fights, Blizzard's meter / nameplates (latest first; 1/1 is single target): %s", table.concat(log.counts, ", "))

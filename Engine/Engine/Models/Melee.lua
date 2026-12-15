@@ -159,11 +159,15 @@ function M.DPS(state, ctx)
   if ab and #ab.strikes > 0 then
     local y = M.Special(state, ctx)
     local learned = ctx.rotation and ctx.rotation.strikes or {}
+    local scales = ctx.rotation and ctx.rotation.scale or {}
     for _, st in ipairs(ab.strikes) do
       -- how often: learned from your fights (/eqn measure: shocks share the global cooldown), else on cooldown
       local casts = learned[st.name] or 1 / st.cooldown
-      local d = casts * state.swing * st.weaponPct / 100 * (1 + (abilityPct[st.name] or 0) / 100) * (y.hit + y.crit * M.CRIT_MULT) / 100
-      parts[#parts + 1] = { name = st.name, dps = d, rate = casts, perMin = casts * 60, school = "Physical", cooldown = st.cooldown, perCast = d / casts,
+      local model = state.swing * st.weaponPct / 100 * (1 + (abilityPct[st.name] or 0) / 100) * (y.hit + y.crit * M.CRIT_MULT) / 100
+      local k = scales[st.name] or 1      -- (6.0: your damage a use / the model's, with counted uses)
+      local d = casts * model * k
+      parts[#parts + 1] = { name = st.name, dps = d, rate = casts, perMin = casts * 60, school = "Physical", cooldown = st.cooldown, perCast = model * k,
+        modelPerCast = model, scale = k ~= 1 and k or nil,
         calc = { kind = "strike", swing = state.swing, weaponPct = st.weaponPct, bonusPct = abilityPct[st.name] or 0, table = y,
           learned = learned[st.name] ~= nil } }
       dps = dps + d

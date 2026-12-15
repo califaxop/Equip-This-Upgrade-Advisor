@@ -42,7 +42,12 @@ function P.FightLog(db, key)
     local Pr = spec.profiles[name]
     local state, se, top = FR.Confidence(Pr)
     local outliers = 0
-    for _, e in ipairs(Pr.recent or {}) do if e.outlier then outliers = outliers + 1 end end
+    for _, e in ipairs(Pr.recent or {}) do
+      if e.outlier then
+        outliers = outliers + 1
+        if name == "single" and e.d then out.unusual = out.unusual or {}; out.unusual[#out.unusual + 1] = { d = e.d, limit = e.limit } end
+      end
+    end
     out.profiles[name] = { fights = Pr.fights or 0, confidence = state, se = se, top = top, outliers = outliers, inferred = Pr.inferred or false }
   end
   return out

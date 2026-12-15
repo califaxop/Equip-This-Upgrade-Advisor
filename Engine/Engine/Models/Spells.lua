@@ -34,18 +34,21 @@ function S.PerCast(sp, state, ctx, out)
   return direct + dot
 end
 
--- rates: { [name] = casts per second }. -> dps, hps, parts = { { name, dps | hps, perCast, perMin } }, manaPerSec
-function S.Output(state, ctx, spells, rates)
+-- rates: { [name] = casts per second }; scale: { [name] = your damage a cast / the model's } (6.0: with
+-- counted casts). -> dps, hps, parts = { { name, dps | hps, perCast, perMin } }, manaPerSec
+function S.Output(state, ctx, spells, rates, scale)
   local dps, hps, mana, parts = 0, 0, 0, {}
   for name, r in pairs(rates or {}) do
     local sp = spells and spells[name]
     if sp and r > 0 then
-      local per = S.PerCast(sp, state, ctx)
+      local model = S.PerCast(sp, state, ctx)
+      local k = scale and scale[name] or 1
+      local per = model * k
       local x = per * r
       if sp.kind == "heal" then hps = hps + x else dps = dps + x end
       mana = mana + (sp.mana or 0) * r
       parts[#parts + 1] = { name = name, kind = sp.kind, dps = sp.kind ~= "heal" and x or nil, hps = sp.kind == "heal" and x or nil,
-        perCast = per, perMin = r * 60, rate = r, school = sp.school, cooldown = sp.cooldown, cast = sp.cast }
+        perCast = per, modelPerCast = model, scale = k ~= 1 and k or nil, perMin = r * 60, rate = r, school = sp.school, cooldown = sp.cooldown, cast = sp.cast }
     end
   end
   table.sort(parts, function(a, b) return (a.dps or a.hps) > (b.dps or b.hps) end)

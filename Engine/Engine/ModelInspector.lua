@@ -291,6 +291,10 @@ local function AbilityRow(ctx, base, p, key, sum)
     add("Weapon damage", c.weaponPct, "%", SRC.game, "the ability's description")
     if (c.bonusPct or 0) ~= 0 then add("Bonus from your items", c.bonusPct, "%", SRC.game, "item tooltips") end
     TableSteps(add, c.table, ctx, false)
+    if p.scale then
+      add("Damage a use, the model's", p.modelPerCast, "", SRC.inferred)
+      add("Your damage a use vs that", p.scale, "x", SRC.observed, "your fights (the target's armor cuts it; the model leaves armor out)")
+    end
     add("Damage a use", p.perCast, "", SRC.inferred)
     add("Uses a minute", p.perMin, "/min", r.source, r.note)
     r.formula = "damage a use = your swing x the ability's weapon damage (+ item bonus), less misses, crits doubled"
@@ -348,6 +352,11 @@ local function AbilityRow(ctx, base, p, key, sum)
     add("Your " .. power, b.power, "", SRC.game)
     if not heal then add("Spell miss", (1 - (b.land or 1)) * 100, "%", SRC.assumed, "Classic's rules, less your spell hit") end
     if sp.direct then add("Spell crit (150% damage)", (b.crit or 0) * 100, "%", SRC.game) end
+    if p.scale then
+      add(heal and "Healing a cast, the model's" or "Damage a cast, the model's", p.modelPerCast, "", SRC.inferred)
+      add(heal and "Your healing a cast vs that" or "Your damage a cast vs that", p.scale, "x", SRC.observed,
+        "your fights (Forever's spells can hit harder than Blizzard's data says)")
+    end
     add(heal and "Healing a cast" or "Damage a cast", p.perCast, "", SRC.inferred)
     if (sp.cast or 0) > 0 then add("Cast time", sp.cast, "s", SRC.game) end
     if (sp.cooldown or 0) > 0 then add("Cooldown", sp.cooldown, "s", SRC.game) end

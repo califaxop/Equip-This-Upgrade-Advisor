@@ -72,8 +72,9 @@ FR.DECAY = 0.97           -- each new fight in a profile: the totals before it x
 FR.RING = 20              -- recent fights kept per profile (spread, confidence, unusual fights)
 FR.CONF_WEIGHT = { high = 1, medium = 1, low = 0.5 }   -- the enemy count's confidence (FR.EnemyCount)
 FR.OUTLIER_WEIGHT = 0.25  -- an unusual fight's weight
-FR.OUTLIER_MIN = 5        -- recent fights needed before any fight can be unusual
-FR.OUTLIER_FLOOR = 0.15   -- a damage split this close to your usual one (summed share differences) is never unusual
+FR.OUTLIER_MIN = 10       -- usual recent fights needed before any fight can be unusual (test12: 5 flagged 4 of
+                          -- the next 5 leveling fights; short fights' splits vary a lot)
+FR.OUTLIER_FLOOR = 0.3    -- a damage split this close to your usual one (summed share differences) is never unusual
 -- confidence from the spread of your top ability's share over the recent fights (standard error, in
 -- points of share): first match wins. (6.0 M3 starting points: tuned on real fights later.)
 FR.CONFIDENCE = { { "learning", 10 }, { "developing", 5 }, { "established", 2.5 } }
@@ -185,7 +186,8 @@ function FR.IsOutlier(recent, sh)
   for i, d in ipairs(ds) do dev[i] = math.abs(d - dmed) end
   local mad = median(dev) * 1.4826
   local d = distance(sh, med)
-  return d > math.max(FR.OUTLIER_FLOOR, dmed + 3 * mad), d
+  local limit = math.max(FR.OUTLIER_FLOOR, dmed + 3 * mad)
+  return d > limit, d, limit
 end
 
 -- how sure a profile is: state, standard error (points of share), the ability it's measured on.
@@ -220,10 +222,13 @@ function FR.Confidence(P)
 end
 
 -- the rotation a profile gives: casts a second of fighting. Your counted casts when there are some
--- (observed, 6.0), else worked out from the damage (damage / the model's damage a cast).
+-- (observed, 6.0), else worked out from the damage (damage / the model's damage a cast). With counted
+-- casts, scale[name] = the damage seen / the model's at that many casts (test12: without it, spells
+-- that hit harder on Forever than Blizzard's data says lost their share of your damage; physical
+-- hits carry the target's armor, as auto attacks do), so each ability keeps its share of your damage.
 function FR.RotationFrom(P, name)
   local rot = { rates = {}, strikes = {}, physical = {}, source = "measured", auto = true, fights = P.fights,
-    uptime = P.duration > 0 and P.active / P.duration or 1, profile = name or "single", observed = {} }
+    uptime = P.duration > 0 and P.active / P.duration or 1, profile = name or "single", observed = {}, scale = {} }
   if P.active <= 0 then return rot end
   for n, a in pairs(P.rates) do rot.rates[n] = a / P.active end
   for n, a in pairs(P.strikes) do rot.strikes[n] = a / P.active end
@@ -231,8 +236,12 @@ function FR.RotationFrom(P, name)
   if P.observedActive > 0 then
     for n, ab in pairs(P.abilities) do
       if ab.casts > 0 then
-        if rot.rates[n] then rot.rates[n] = ab.casts / P.observedActive; rot.observed[n] = true
-        elseif rot.strikes[n] then rot.strikes[n] = ab.casts / P.observedActive; rot.observed[n] = true end
+        local list = rot.rates[n] and rot.rates or rot.strikes[n] and rot.strikes
+        if list then
+          local counted = ab.casts / P.observedActive
+          rot.scale[n] = list[n] / counted
+          list[n] = counted; rot.observed[n] = true
+        end
       end
     end
   end
@@ -298,7 +307,7 @@ function FR.Add(ctx, key, dmg, heal, duration, enemies, casts, conf)
   local one = Ev.LearnRotation(ctx, rec)
   local active = duration * (one.uptime or 1)
   local sh = shares(dmg, heal)
-  local outlier = FR.IsOutlier(P.recent, sh)
+  local outlier, dist, limit = FR.IsOutlier(P.recent, sh)
   local w = (FR.CONF_WEIGHT[conf or "high"] or 1) * (outlier and FR.OUTLIER_WEIGHT or 1)
   decay(P, FR.DECAY)
   P.fights, P.weight = P.fights + 1, P.weight + w
@@ -328,7 +337,8 @@ function FR.Add(ctx, key, dmg, heal, duration, enemies, casts, conf)
   local total = 0
   for _, a in pairs(dmg or {}) do total = total + a end
   table.insert(P.recent, 1, { n = P.fights, seconds = math.floor(duration * 10 + 0.5) / 10, dps = math.floor(total / duration + 0.5),
-    enemies = enemies, conf = conf or "high", outlier = outlier or nil, w = w, shares = sh })
+    enemies = enemies, conf = conf or "high", outlier = outlier or nil, w = w, shares = sh,
+    d = dist and math.floor(dist * 100 + 0.5) / 100, limit = limit and math.floor(limit * 100 + 0.5) / 100 })
   while #P.recent > FR.RING do table.remove(P.recent) end
   if pname ~= "single" then
     tell(pname)
@@ -372,6 +382,19 @@ function FR.MigrateLogs(db)
 end
 ns.Database.MIGRATIONS = ns.Database.MIGRATIONS or {}
 ns.Database.MIGRATIONS[1] = FR.MigrateLogs
+
+-- migration 2: rotations learned by 6.0's first test build (counted casts, no damage scale) are made
+-- again from their single-target profile, with the scale. Returns how many.
+function FR.RescaleRotations(db)
+  local n = 0
+  for key, rot in pairs(db.rotation or {}) do
+    local sp = rot.auto and rot.observed and not rot.scale and FR.Spec(db, key)
+    local P = sp and sp.profiles.single
+    if P and P.learnedAt and P.active > 0 then db.rotation[key] = FR.RotationFrom(P, "single"); n = n + 1 end
+  end
+  return n
+end
+ns.Database.MIGRATIONS[2] = FR.RescaleRotations
 
 -- Retrain (5.3.2): forget what was learned for this class and spec (the fight log, the rotation,
 -- and /eqn measure's measurements of it), to learn again from the next fights. Until then the

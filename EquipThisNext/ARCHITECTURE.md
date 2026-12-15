@@ -388,11 +388,19 @@ M5 can move earlier or run in parallel, since it's outside the addon. M6's A7 fi
   by spell name. A hidden or secret spell ID makes that fight's count unusable (its damage is still
   learned). Where casts were counted they replace damage / the model's damage a cast; the rotation
   says so ("your casts counted"). Casts before combat starts (a pull) aren't counted.
+- **Damage scale (test12 fix):** counted casts alone put each ability at the model's damage a cast,
+  so spells that hit harder on Forever than Blizzard's data says lost their share (Lightning Bolt
+  946 seen vs 557 modelled, Flame Shock 1759 vs 629). The rotation now also keeps
+  `scale[name]` = the damage-based rate / the counted rate, applied to that ability's damage (not to
+  its mana or its hits for procs). Damage and shares, so verdicts, are what 5.7.1 gave; casts a
+  minute and mana are the counted ones. Physical abilities' scale carries the target's armor, as the
+  auto-attack reading does. Migration 2 rebuilds rotations test12 learned without it.
 - **Fade:** every profile's sums x0.97 a fight (about half after 23 fights), so a changed rotation
   shows within a few sessions. Replaces 5.3's halving after 60 fights.
 - **Unusual fights:** the L1 distance between a fight's damage split and the ring's median split;
-  unusual above max(0.15, median + 3 x 1.4826 x MAD), once at least 5 usual fights are in the ring.
-  They count x0.25 and are listed in `/eqn model`.
+  unusual above max(0.3, median + 3 x 1.4826 x MAD), once at least 10 usual fights are in the ring
+  (test12: with 5 and 0.15, 4 of the next 5 leveling fights were flagged). They count x0.25 and are
+  listed in `/eqn model` with their distance and the limit, for tuning (unverified).
 - **Confidence:** the standard error (points) of the top ability's share over the ring, weighted:
   under 3 fights insufficient; migrated with no ring unrated; above 10 learning, above 5
   developing, above 2.5 established, else high.

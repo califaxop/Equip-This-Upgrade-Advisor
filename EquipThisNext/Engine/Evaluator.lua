@@ -560,7 +560,7 @@ function Ev.Performance(state, ctx)
   -- spells (milestone 4b): damage added to DPS, healing as HPS
   local rates = ctx.rotation and ctx.rotation.rates
   if rates and next(rates) then
-    local sd, sh, sparts, mana = ns.SpellModel.Output(state, ctx, ctx.spells, rates)
+    local sd, sh, sparts, mana = ns.SpellModel.Output(state, ctx, ctx.spells, rates, ctx.rotation.scale)
     -- mana (milestone 6): over a fight of ctx.fightLength seconds you can spend your pool plus
     -- what you regain while casting; a rotation that costs more is cast that much less. Not for a
     -- rotation measured in your own fights: you cast that much there (regen and drinking between

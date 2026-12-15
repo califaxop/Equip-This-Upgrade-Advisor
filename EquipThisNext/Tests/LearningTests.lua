@@ -41,6 +41,24 @@ T.Test("6.0 M3: counted casts make the rotation (not damage / the model's damage
   T.Near(rot.rates["Lightning Bolt"], 0.05, 1e-9, "Lightning Bolt: as cast, not twice")
   T.Near(rot.strikes["Stormstrike"], 0.1, 1e-9, "Stormstrike: as cast")
   T.Ok(rot.observed["Lightning Bolt"] and rot.observed["Stormstrike"], "marked observed")
+  T.Near(rot.scale["Lightning Bolt"], 2, 1e-9, "hits twice as hard as the model says")
+  T.Near(rot.scale["Stormstrike"], 1, 1e-9)
+  -- test12: counted casts alone dropped Lightning Bolt to the model's damage a cast. Its damage (and
+  -- so its share, what the verdicts use) is the same as from damage alone
+  local function lbDps(r)
+    local c = Ev.Context(DB.Copy(ns.profile), { targetOffset = 0, maxLevel = 60, rotation = { [key] = r } })
+    for _, p in ipairs(c.base.dpsInfo.parts) do if p.name == "Lightning Bolt" then return p.dps, p, c end end
+  end
+  local withCasts, part = lbDps(rot)
+  T.Near(part.perMin, 3, 1e-9, "counted casts a minute"); T.Near(part.perCast, lbPer * 2, 1e-6, "damage a cast as seen")
+  T.Near(part.modelPerCast, lbPer, 1e-6)
+  fresh()
+  local fromDamage
+  for _ = 1, 10 do fromDamage = FR.Add(ctx, key, play(0.1, 0.05, 2), {}, 30, 1, nil, "high") or fromDamage end
+  T.Near(withCasts, (lbDps(fromDamage)), 1e-6, "the same damage either way")
+  T.Near(lbPer * 2 * 0.05, withCasts, 1e-6)
+  fresh()
+  for _ = 1, 10 do rot = FR.Add(ctx, key, play(0.1, 0.05, 2), {}, 30, 1, casts(0.1, 0.05), "high") or rot end
   local src, note = ns.ModelInspector.RotationSource(rot)
   T.Eq(src, "Learned"); T.Ok(note:find("your casts counted", 1, true), note)
   -- without counts (a hidden spell ID): worked out from the damage, as before
@@ -89,19 +107,21 @@ end)
 
 T.Test("6.0 M3: a fight far from your usual damage split counts for a quarter and is listed; usual ones don't", function()
   fresh()
-  for i = 1, 8 do FR.Add(ctx, key, play(0.1 + i * 0.001, 0.05), {}, 30, 1, nil, "high") end
+  for i = 1, 12 do FR.Add(ctx, key, play(0.1 + i * 0.001, 0.05), {}, 30, 1, nil, "high") end
   local P = FR.Spec(ns.db, key).profiles.single
   T.Eq(P.recent[1].outlier, nil, "usual")
   -- all Lightning Bolt, no melee to speak of (kiting a caster mob?)
   local odd = play(0.0, 0.5); odd.Attack = odd.Attack * 0.3
   FR.Add(ctx, key, odd, {}, 30, 1, nil, "high")
   T.Eq(P.recent[1].outlier, true, "unusual"); T.Eq(P.recent[1].w, 0.25)
+  T.Ok(P.recent[1].d > P.recent[1].limit and P.recent[1].limit >= 0.3, "how far, and the limit, kept")
+  T.Eq(#ns.Personal.FightLog(ns.db, key).unusual, 1)
   FR.Add(ctx, key, play(0.1, 0.05), {}, 30, 1, nil, "high")
   T.Eq(P.recent[1].outlier, nil, "the next usual one isn't")
   T.Eq(ns.Personal.FightLog(ns.db, key).profiles.single.outliers, 1, "listed")
-  -- too few fights to know what's usual: never unusual
+  -- too few fights to know what's usual (under 10): never unusual
   fresh()
-  for _ = 1, 3 do FR.Add(ctx, key, play(0.1, 0.05), {}, 30, 1) end
+  for _ = 1, 9 do FR.Add(ctx, key, play(0.1, 0.05), {}, 30, 1) end
   FR.Add(ctx, key, odd, {}, 30, 1)
   T.Eq(FR.Spec(ns.db, key).profiles.single.recent[1].outlier, nil)
 end)
@@ -180,7 +200,7 @@ T.Test("6.0 M3: migration 1: a 5.7.1 log becomes the single-target profile, once
   local n = LoadAddon()
   MOCK.Fire("ADDON_LOADED", "EquipThisNext")
   local db = n.db
-  T.Eq(db.migrated, 1)
+  T.Eq(db.migrated, 2)
   local sp = n.FightRecorder.Spec(db, key2)
   T.Ok(sp, "migrated")
   local P = sp.profiles.single
@@ -198,4 +218,24 @@ T.Test("6.0 M3: migration 1: a 5.7.1 log becomes the single-target profile, once
   n.Database.Migrate(db)
   T.Eq(n.FightRecorder.Spec(db, key2).profiles.single.fights, 99, "not run twice")
   T.Eq(n.errors.count, 0)
+end)
+
+T.Test("6.0 M3: migration 2: a rotation learned by test12 (counted casts, no damage scale) is made again with the scale", function()
+  MOCK.Reset()
+  local n = LoadAddon()
+  MOCK.Fire("ADDON_LOADED", "EquipThisNext")
+  local FR2 = n.FightRecorder
+  local db = { learn = true, migrated = 1, rotation = {} }
+  local sp = FR2.Spec(db, "SHAMAN:Enhancement", true)
+  local P = sp.profiles.single
+  P.fights, P.learnedAt, P.duration, P.active, P.observedActive = 10, 10, 300, 240, 240
+  P.rates["Lightning Bolt"] = 0.1 * 240                      -- from damage: 0.1 a second
+  P.abilities["Lightning Bolt"] = { damage = 1, healing = 0, casts = 0.05 * 240, castsSeen = 10 }  -- counted: 0.05
+  db.rotation["SHAMAN:Enhancement"] = { auto = true, source = "measured", rates = { ["Lightning Bolt"] = 0.05 }, strikes = {}, observed = { ["Lightning Bolt"] = true } }
+  db.rotation["PRIEST:Holy"] = { rates = {}, strikes = {} }
+  n.Database.Migrate(db)
+  T.Eq(db.migrated, 2)
+  local rot = db.rotation["SHAMAN:Enhancement"]
+  T.Near(rot.rates["Lightning Bolt"], 0.05, 1e-9); T.Near(rot.scale["Lightning Bolt"], 2, 1e-9)
+  T.Eq(db.rotation["PRIEST:Holy"].scale, nil, "others untouched")
 end)
