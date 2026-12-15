@@ -1,7 +1,8 @@
 -- Reference (6.0 M2): the Reference model layer. Everything Equip This! knows from other players,
 -- never from you: the rotations, overhealing, talents and enchants in WoW: Forever's logged raid
--- kills (Data/Rotations.lua, Data/Builds.lua) and item proc rates measured there
--- (Data/MeasuredProcs.lua). All of it was pulled offline from forever.warcraftlogs.com and ships
+-- kills (Data/Rotations.lua, Data/Builds.lua), item proc rates measured there
+-- (Data/MeasuredProcs.lua), and (6.0 M5) damage and healing distributions, pack-fight rotations,
+-- weapon setups, common items and set bonuses (Data/Benchmarks.lua, tools/wcl/build.py). All of it was pulled offline from forever.warcraftlogs.com and ships
 -- with the addon: nothing here touches the network, and nothing here ever writes.
 -- Its tables are shared: callers read them and never change them (Tests/IsolationTests.lua).
 local _, ns = ...
@@ -40,13 +41,62 @@ function Ref.ProcRate(itemID)
   return itemID and ns.MEASURED_PPM and ns.MEASURED_PPM[itemID]
 end
 
--- what the reference data is: { source, pulled, specs, players } (players: the sum over the logged
--- specs, a player counted once per spec they were logged as)
-Ref.PULLED = "December 2026"   -- (the date in Data/Rotations.lua's and Data/Builds.lua's headers)
+-- what the reference data is (6.0 M5: Data/Benchmarks.lua's REFERENCE_META): { source, game, pulled
+-- (the raid pull's date, "YYYY-MM-DD"), built, specs, players (summed over the logged specs, a player
+-- counted once per spec), raids, packs = { pulled, days, reports, fights, players } }
 function Ref.Meta()
   local specs, players = 0, 0
   for _, r in pairs(ns.ROTATIONS or {}) do
     if not r.classic then specs = specs + 1; players = players + (r.players or 0) end
   end
-  return { source = Ref.SOURCE, pulled = Ref.PULLED, specs = specs, players = players }
+  local m = ns.REFERENCE_META or {}
+  return { source = m.source or Ref.SOURCE, game = m.game, pulled = Ref.PULLED, built = m.built, version = m.version,
+    specs = specs, players = players, raids = m.raids, packs = m.packs }
+end
+Ref.PULLED = (ns.REFERENCE_META and ns.REFERENCE_META.raids and ns.REFERENCE_META.raids.pulled) or "2026-12-14"
+
+-- how many days old the data of a context is ("raids" or "packs"), or nil if there's none or no date
+function Ref.AgeDays(which, now)
+  local m = ns.REFERENCE_META and ns.REFERENCE_META[which or "raids"]
+  local y, mo, d = tostring(m and m.pulled or ""):match("^(%d+)-(%d+)-(%d+)$")
+  if not y or not time then return nil end
+  local t = time({ year = tonumber(y), month = tonumber(mo), day = tonumber(d), hour = 12 })
+  now = now or time()
+  return t and now and math.max(0, math.floor((now - t) / 86400)) or nil
+end
+Ref.STALE_DAYS = 180
+
+-- a spec's damage (healers: healing) a second on Warcraft Logs, for a context: "raid" (boss kills),
+-- "single", "small" or "large" (pulls by enemy count). { n, fights, p25, p50, p75, p90 } (p25-p75 only
+-- with 10+ players, p90 with 20+), or nil
+function Ref.Benchmark(key, context)
+  local b = ns.BENCHMARKS and ns.BENCHMARKS[key]
+  return b and b[context or "raid"]
+end
+
+-- a spec's damage split in pulls of 2-3 ("small") or 4+ ("large") enemies, or nil
+function Ref.PackRotation(key, profile)
+  local r = ns.PACK_ROTATIONS and ns.PACK_ROTATIONS[key]
+  return r and r[profile]
+end
+
+-- a spec's weapon setups, common items per slot and set bonuses (Data/Benchmarks.lua's SETUPS), or nil
+function Ref.Setup(key)
+  return ns.SETUPS and ns.SETUPS[key]
+end
+
+-- (6.0 M5) keep only your class's reference data: the other classes' rows are never read (borrowing
+-- stays within a class). Saves memory in game; called once your class is known. Returns the rows dropped.
+Ref.PRUNED = nil
+function Ref.Prune(class)
+  if not class or Ref.PRUNED then return 0 end
+  local prefix, n = tostring(class) .. ":", 0
+  for _, t in ipairs({ ns.ROTATIONS, ns.BUILDS, ns.BENCHMARKS, ns.PACK_ROTATIONS, ns.SETUPS }) do
+    local drop = {}
+    for k in pairs(t or {}) do if k:sub(1, #prefix) ~= prefix then drop[#drop + 1] = k end end
+    for _, k in ipairs(drop) do t[k] = nil end
+    n = n + #drop
+  end
+  Ref.PRUNED = class
+  return n
 end

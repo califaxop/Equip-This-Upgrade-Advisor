@@ -1482,3 +1482,27 @@ T.Test("6.0 M4: DPS: your fights by profile, the model next to them, you next to
   T.Ok(found, table.concat(L, " | "))
   E.db.personal = nil; E.db.rotation = nil
 end)
+
+T.Test("6.0 M5: Model Breakdown: where your damage sits among players of your spec, and weapons, items and sets next to raiders'", function()
+  local ns = loadEQT()
+  local MB = ns.ModelBreakdown
+  local ref = { n = 96, fights = 181, p25 = 459, p50 = 603, p75 = 721, p90 = 847 }
+  local t = plain(MB.BenchText({ context = "raid", metric = "dps", ref = ref, enough = true, you = 512, band = "P25 to the median" }))
+  T.Ok(t:find("P25 459 / median 603 / P75 721 / P90 847", 1, true) and t:find("Yours: 512 (P25 to the median)", 1, true), t)
+  T.Ok(t:find("For context", 1, true), "said to be context only")
+  t = plain(MB.BenchText({ context = "small", metric = "dps", ref = ref, enough = true, why = "you're level 42: these players are 60" }))
+  T.Ok(t:find("pulls of 2-3 enemies", 1, true) and t:find("isn't placed: you're level 42", 1, true), t)
+  T.Ok(plain(MB.BenchText({ context = "raid", ref = { n = 4 }, enough = false })):find("too few for a spread", 1, true))
+  T.Eq(MB.BenchText(nil), ""); T.Eq(MB.BenchText({ none = true }), "")
+  local b = { players = 96, have = 1, common = 1, missing = {}, lower = {}, enchants = {},
+    weapons = { mine = "one-hand", list = { { setup = "two-hand", share = 1, perf = { n = 96, vsMedian = 1 } } } },
+    items = { { slot = "back", slotName = "Back", id = 272411, share = 0.46, perf = { n = 44, vsMedian = 1.1 } } },
+    sets = { { id = 77, pieces = 3, share = 0.4, mine = 0 } } }
+  t = plain(MB.BuildText(b))
+  T.Ok(t:find("two-hand (100%)", 1, true) and t:find("Yours: one-hand", 1, true), t)
+  T.Ok(t:find("Back: ", 1, true) and t:find("1.10x the spec's median (44 players)", 1, true), t)
+  T.Ok(t:find("set 77: 3 pieces", 1, true) and t:find("you wear none", 1, true), t)
+  T.Ok(t:find("correlation, not a cause", 1, true), "popularity isn't optimal: said so")
+  local v = plain(MB.VsText({ packs = true, profile = "large", players = 30, fights = 40, yourFights = 2, rows = {} }, nil))
+  T.Ok(v:find("pulls of 4+ enemies", 1, true) and v:find("dungeons and raid trash", 1, true), v)
+end)

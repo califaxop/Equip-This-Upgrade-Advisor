@@ -307,13 +307,13 @@ speed (UnitRangedDamage), ranged attack power and crit, moved by gear and a rang
 ranged abilities (Multi-Shot...) as physical parts scaling with the ranged weapon. Agility's ranged
 crit per point is taken as melee's, and "Attack Power" gear as counting for ranged (both assumed).
 
-**Default rotations from Warcraft Logs** (Data/Rotations.lua, tools/next/build_forever.py, which
+**Default rotations from Warcraft Logs** (Data/Rotations.lua, tools/wcl/build_forever.py, which
 calls build_rotations.py): 5.7.0 uses WoW: Forever's own raids, from forever.warcraftlogs.com's API
 (The Barrow Deeps, Hyjal Summit, Onyxia's Lair; recent public kills, one per report per boss): every
 player's damage and healing per ability, kept to their class's own abilities plus auto attacks /
 Auto Shot, shares averaged per spec; healers' from effective healing (overhealing left out), and
 each healing spec's overheal share (`overheal`) shown in the assumptions. Specs those logs don't have
-yet keep the last Classic Era build (tools/next/data/rotations_classic.lua, marked `classic = true`,
+yet keep the last Classic Era build (tools/wcl/data/rotations_classic.lua, marked `classic = true`,
 said in game). A spec without its own logs borrows its class's logged spec of the same kind (melee /
 ranged / caster / healer), taking only abilities in your spellbook; else the assumption. With an
 anchor (auto attack / Auto Shot), a spell is never counted as cast more often than the logs' casts
@@ -327,7 +327,15 @@ melee events' unmitigatedAmount, the swing before armor and before any crit or c
 a tank's dodged, parried and missed swings counted back in) and the common builds per spec
 (Data/Builds.lua: talents at least half of a spec's raiders take, the enchant most of them use per
 slot; shown on Model Breakdown's Overview, changing no number). Averages only: no player, guild or
-report names. Run: `python3 tools/next/build_forever.py <fights.json> <client csv folder>`.
+report names.
+
+**The Warcraft Logs pipeline** (6.0 M5, tools/wcl/; see tools/wcl/README.md): `pull.py` pulls
+(raid kills; dungeon pulls and raid trash with enemy counts) into a folder outside the repository,
+`build.py` runs build_forever.py and writes Data/Benchmarks.lua (dataset metadata, damage/healing
+distributions P25-P90 with sample sizes, pack-fight rotations, weapon setups, common items, set
+bonuses). Raw pulls hold player names and are never committed; the token is read from a file named by
+`WCL_TOKEN_FILE` and never printed. In game, every reference table is cut to your class at login
+(`Reference.Prune`).
 
 Also: spells that share a cooldown (Forever's shocks, category 19, 6 s) are one slot in an assumed
 rotation (only the best of them).

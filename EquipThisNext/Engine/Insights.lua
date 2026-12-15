@@ -2,8 +2,9 @@
 --   Profiles: your single-target, small-pack and large-pack fights side by side (fights, how long,
 --     how many enemies, the DPS seen there, the model's DPS with that profile's rotation).
 --   Abilities: per ability, what the model works out next to what was seen in your fights.
---   VsReference: how you use your abilities next to raiders on Warcraft Logs, and whether a
---     difference means anything (never called a mistake).
+--   VsReference: how you use your abilities next to raiders on Warcraft Logs (or, for packs, players
+--     in dungeon and raid trash pulls), and whether a difference means anything (never a mistake).
+--   Benchmark: where your damage a second sits among players of your spec (P25-P90), as context.
 --   Confidence: one confidence for the evaluation (source, sample, freshness, completeness,
 --     agreement), and per comparison (close calls, effects that aren't counted).
 --   Health: what was read, what's learned, what's missing.
@@ -151,19 +152,27 @@ local function knows(ctx, name)
   return false
 end
 
-function I.VsReference(ctx)
+-- profile: "single" (raiders on raid bosses, the default) or "small" / "large" (6.0 M5: players of
+-- your spec in pulls of 2-3 or 4+ enemies, level 55-60 dungeons and raid trash; damage dealers only)
+function I.VsReference(ctx, profile)
+  profile = profile or "single"
   local Ev = ns.Evaluator
-  local logs, borrowed = Ev.LogsFor(ctx)
-  if not logs then return { none = true } end
+  local logs, borrowed
+  if profile == "single" then
+    logs, borrowed = Ev.LogsFor(ctx)
+  elseif not ctx.healer then
+    logs = ns.Reference.PackRotation(Ev.RotationKey(ctx.profile), profile)
+  end
+  if not logs then return { none = true, profile = profile } end
   local sp, key = specOf(ctx)
-  local P = sp and sp.profiles.single
-  local seen = ns.Personal.Observed(db(), key, "single") or {}
+  local P = sp and sp.profiles[profile]
+  local seen = ns.Personal.Observed(db(), key, profile) or {}
   local log = ns.Personal.FightLog(db(), key)
-  local conf = log and log.profiles and log.profiles.single and log.profiles.single.confidence
+  local conf = log and log.profiles and log.profiles[profile] and log.profiles[profile].confidence
   local level = ctx.state and ctx.state.level or 0
   local out = { players = logs.players, fights = logs.fights, borrowed = borrowed, classic = logs.classic, rows = {},
-    level = level, yourFights = P and math.floor(P.fights + 0.5) or 0, confidence = conf,
-    context = level < I.MAX_LEVEL or borrowed ~= nil or logs.classic == true }
+    level = level, yourFights = P and math.floor(P.fights + 0.5) or 0, confidence = conf, profile = profile,
+    packs = profile ~= "single", context = level < I.MAX_LEVEL or borrowed ~= nil or logs.classic == true }
   local list = ctx.healer and logs.healing or logs.damage
   local seconds = P and ns.FightRecorder.ObservedDuration and ns.FightRecorder.ObservedDuration(P) or 0
   for _, a in ipairs(list or {}) do
@@ -202,6 +211,40 @@ function I.VsReference(ctx)
   return out
 end
 
+---------------------------------------------------------------------------
+-- Benchmarks (6.0 M5)
+---------------------------------------------------------------------------
+-- where your damage a second sits among players of your spec on Warcraft Logs, for a profile:
+-- single target next to raid boss kills, small/large packs next to pulls of 2-3 / 4+ enemies.
+-- { context, metric, ref = { n, fights, p25, p50, p75, p90 }, enough (P25-P75 known), you (the damage
+-- a second seen in your fights, damage dealers at level 60 with 3+ fights only), band, why (why no
+-- band) } or { none = true }. Context only: raiders have raid buffs, other gear and other fights.
+I.BANDS = { { "p90", "above P90" }, { "p75", "P75 to P90" }, { "p50", "the median to P75" }, { "p25", "P25 to the median" } }
+function I.Benchmark(ctx, profile)
+  profile = profile or "single"
+  local context = profile == "single" and "raid" or profile
+  local key = ns.Evaluator.RotationKey(ctx.profile)
+  local b = ns.Reference.Benchmark(key, context)
+  local out = { context = context, profile = profile, metric = ctx.healer and "hps" or "dps", ref = b, key = key }
+  if not b then out.none = true; return out end
+  out.enough = b.p50 ~= nil
+  local level = ctx.state and ctx.state.level or 0
+  local row
+  for _, x in ipairs(I.Profiles(ctx).list) do if x.name == profile then row = x end end
+  if ctx.healer then out.why = "your healing a second isn't kept from your fights"
+  elseif level < I.MAX_LEVEL then out.why = string.format("you're level %d: these players are 60", level)
+  elseif not row or row.fights < I.PROFILE_MIN or not row.seenDps then out.why = string.format("fewer than %d of your fights", I.PROFILE_MIN)
+  elseif not out.enough then out.why = "too few players logged"
+  else
+    out.you = row.seenDps
+    out.band = "below P25"
+    for _, bd in ipairs(I.BANDS) do
+      if b[bd[1]] and out.you >= b[bd[1]] then out.band = bd[2]; break end
+    end
+  end
+  return out
+end
+
 I.VERDICT_TEXT = {
   few = "not enough of your fights yet",
   missing = "you don't have it (talent or level)",
@@ -217,7 +260,6 @@ I.VERDICT_TEXT = {
 -- the evaluation's confidence: { level = "high" | "medium" | "low", factors = { { what, level, why } } }.
 -- The lowest factor decides; a factor that's only informational is "high".
 local RANK = { high = 3, medium = 2, low = 1 }
-I.PULLED = { year = 2026, month = 12 }    -- Warcraft Logs data (Reference.PULLED)
 
 function I.Confidence(ctx)
   local Ev = ns.Evaluator
@@ -244,10 +286,11 @@ function I.Confidence(ctx)
     add("Source", "medium", "a default rotation")
   end
   -- freshness: the reference's age; your fights' level
-  if rot.source == "logs" and date then
-    local now = date("*t")
-    local months = now and ((now.year - I.PULLED.year) * 12 + now.month - I.PULLED.month) or 0
-    add("Freshness", months > 6 and "medium" or "high", string.format("Warcraft Logs data from %s", ns.Reference.PULLED or "?"))
+  if rot.source == "logs" then
+    -- (6.0 M5: the date the data was pulled, Data/Benchmarks.lua's REFERENCE_META)
+    local age = ns.Reference.AgeDays("raids")
+    add("Freshness", age and age > ns.Reference.STALE_DAYS and "medium" or "high", string.format("Warcraft Logs data from %s%s",
+      ns.Reference.PULLED or "?", age and string.format(" (%d days old)", age) or ""))
   elseif rot.auto and sp then
     local last = sp.profiles.single.recent and sp.profiles.single.recent[1]
     local lvl = ctx.state and ctx.state.level or 0
@@ -333,8 +376,13 @@ function I.Health(ctx)
       Pr.list[2].fights, Pr.list[3].fights))
   local logs, borrowed = ns.Evaluator.LogsFor(ctx)
   if logs then
-    add("Warcraft Logs", (borrowed or logs.classic) and "warn" or "ok", string.format("%d raiders of %s, %s", logs.players or 0,
-      borrowed and (borrowed .. " (your spec isn't logged)") or "your spec", logs.classic and "Classic Era raids" or ("pulled " .. (ns.Reference.PULLED or "?"))))
+    local age = ns.Reference.AgeDays("raids")
+    local stale = age and age > ns.Reference.STALE_DAYS
+    local m = ns.Reference.Meta()
+    local packs = m.packs and m.packs.fights and m.packs.fights > 0 and string.format("; %d pulls of dungeons and raid trash", m.packs.fights) or ""
+    add("Warcraft Logs", (borrowed or logs.classic or stale) and "warn" or "ok", string.format("%d raiders of %s, %s%s%s", logs.players or 0,
+      borrowed and (borrowed .. " (your spec isn't logged)") or "your spec", logs.classic and "Classic Era raids" or ("pulled " .. (ns.Reference.PULLED or "?")),
+      stale and string.format(" (%d days old: Forever may have changed since)", age) or "", packs))
   else
     add("Warcraft Logs", "missing", "no logged spec for your class")
   end

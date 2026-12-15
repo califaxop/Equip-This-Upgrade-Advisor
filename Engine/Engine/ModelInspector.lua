@@ -730,7 +730,62 @@ function MI.Build(ctx)
     end
   end
   table.sort(out.enchants, function(a, c) return a.slot < c.slot end)
+  MI.AddSetups(out, ns.Reference.Setup(key), p)
   return out
+end
+
+-- (6.0 M5) weapons, items and set bonuses next to your spec's raiders (Data/Benchmarks.lua's SETUPS):
+-- out.weapons = { mine, list = { { setup, share, perf, mine } } }, out.items = { { slot, slotName, id,
+-- share, perf } } (a common item in a slot where you wear none of the common ones), out.sets = { { id,
+-- pieces, share, perf, mine (your pieces) } }. share: how many raiders (popularity); perf: apart, the
+-- median damage of those players against the spec's median, and how many.
+MI.SETUP_SLOTS = { head = { 1 }, neck = { 2 }, shoulder = { 3 }, chest = { 5 }, waist = { 6 }, legs = { 7 }, feet = { 8 },
+  wrist = { 9 }, hands = { 10 }, finger = { 11, 12 }, trinket = { 13, 14 }, back = { 15 }, mainhand = { 16 }, offhand = { 17 },
+  ranged = { 18 } }
+MI.SETUP_ORDER = { "head", "neck", "shoulder", "back", "chest", "wrist", "hands", "waist", "legs", "feet", "finger", "trinket",
+  "mainhand", "offhand", "ranged" }
+function MI.WeaponSetup(slots)
+  local mh, oh = slots[16], slots[17]
+  if not mh or mh.empty or not mh.equipLoc then return nil end
+  if mh.equipLoc == "INVTYPE_2HWEAPON" then return "two-hand" end
+  if not oh or oh.empty then return "one-hand" end
+  local o = oh.equipLoc
+  if o == "INVTYPE_WEAPON" or o == "INVTYPE_WEAPONOFFHAND" or o == "INVTYPE_WEAPONMAINHAND" then return "dual wield" end
+  if o == "INVTYPE_SHIELD" then return "one-hand and shield" end
+  if o == "INVTYPE_HOLDABLE" then return "one-hand and off-hand" end
+  return nil
+end
+function MI.AddSetups(out, su, p)
+  if not su then return end
+  local slots = p.equipment and p.equipment.slots or {}
+  local mine = MI.WeaponSetup(slots)
+  out.setupPlayers = su.players
+  out.weapons = { mine = mine, list = {} }
+  for _, w in ipairs(su.weapons or {}) do
+    out.weapons.list[#out.weapons.list + 1] = { setup = w.setup, share = w.share, perf = w.perf, mine = w.setup == mine }
+  end
+  out.items = {}
+  for _, slot in ipairs(MI.SETUP_ORDER) do
+    local list = su.items and su.items[slot]
+    if list and list[1] then
+      local worn = {}
+      for _, id in ipairs(MI.SETUP_SLOTS[slot]) do
+        local it = slots[id]
+        if it and not it.empty and it.itemID then worn[it.itemID] = true end
+      end
+      local any = false
+      for _, x in ipairs(list) do if worn[x.id] then any = true end end
+      if not any then
+        out.items[#out.items + 1] = { slot = slot, slotName = slot:gsub("^%l", string.upper), id = list[1].id, share = list[1].share, perf = list[1].perf }
+      end
+    end
+  end
+  out.sets = {}
+  for _, st in ipairs(su.sets or {}) do
+    local have = p.sets and p.sets[st.id]
+    out.sets[#out.sets + 1] = { id = st.id, pieces = st.pieces, share = st.share, perf = st.perf, mine = have and have.count or 0,
+      name = (have and have.name) or (ns.ItemAPI and ns.ItemAPI.SetName(st.id)) }
+  end
 end
 
 ---------------------------------------------------------------------------

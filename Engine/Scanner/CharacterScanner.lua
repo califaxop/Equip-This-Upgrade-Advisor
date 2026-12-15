@@ -87,7 +87,10 @@ Events.On("PLAYER_ENTERING_WORLD", "scan", function() mark(unpack(PARTS)) end)
 -- other classes' spell data isn't needed (milestone 6: memory)
 Events.On("PLAYER_LOGIN", "prune", function()
   local ok, _, class = Compat.Call("UnitClass", "player")
-  if ok and type(class) == "string" then ns.AbilityInterpreter.PruneToClass(class) end
+  if ok and type(class) == "string" then
+    ns.AbilityInterpreter.PruneToClass(class)
+    ns.Reference.Prune(class)   -- (6.0 M5: and other classes' Warcraft Logs data)
+  end
 end)
 Events.On("PLAYER_EQUIPMENT_CHANGED", "scan", function() mark("equipment", "stats", "bags") end)
 Events.On("BAG_UPDATE_DELAYED", "bags", function() mark("bags") end)

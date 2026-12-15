@@ -30,6 +30,7 @@ Data\Generated.lua
 Data\MeasuredProcs.lua
 Data\Rotations.lua
 Data\Builds.lua
+Data\Benchmarks.lua
 Engine\Reference.lua
 Engine\Personal.lua
 Engine\CharacterProfile.lua

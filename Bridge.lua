@@ -159,7 +159,7 @@ end
 
 ---------------------------------------------------------------------------
 -- Raid at 60 (5.7.0): WoW: Forever's own raids (The Barrow Deeps, Hyjal Summit, Onyxia's Lair), measured
--- on Warcraft Logs' Forever site (RaidData.lua, tools/next/build_forever.py): how much of what hits you
+-- on Warcraft Logs' Forever site (RaidData.lua, tools/wcl/build_forever.py): how much of what hits you
 -- is magic and of which schools (tanks and everyone else), and how hard its bosses swing (the median
 -- hardest hitter's raw melee swing on its tanks, before armor). Classic's raids (Molten Core to
 -- Naxxramas) were dropped in 5.7.0: a character that had one picked counts as not picked. While leveling the

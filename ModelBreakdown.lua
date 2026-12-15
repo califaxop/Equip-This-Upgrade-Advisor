@@ -701,8 +701,50 @@ function MB.BuildText(b)
       L[#L + 1] = string.format("  %s: %s %s(%d%%)|r - %s", e.slotName, e.name, DIM, e.share * 100 + 0.5, yours)
     end
   end
+  MB.SetupLines(L, b)
   L[#L + 1] = DIM .. "For you to judge: this changes no number, and a build that differs can be the right one for you.|r"
   return table.concat(L, "\n")
+end
+
+-- (6.0 M5) "1.10x the spec's median (44 players)": how those players did, kept apart from how many use it
+function MB.PerfText(perf)
+  if not perf then return "" end
+  return DIM .. string.format(" - their damage %.2fx the spec's median (%d players)", perf.vsMedian, perf.n) .. "|r"
+end
+
+function MB.ItemName(id)
+  local name = GetItemInfo and GetItemInfo(id)
+  return name and ("[" .. name .. "]") or ("item " .. tostring(id))
+end
+
+-- weapons, common items and set bonuses next to raiders' (popularity first, how they did apart)
+function MB.SetupLines(L, b)
+  if not b.weapons then return end
+  if #b.weapons.list > 0 then
+    L[#L + 1] = "Weapons:"
+    for _, w in ipairs(b.weapons.list) do
+      L[#L + 1] = string.format("  %s %s(%d%%)|r%s%s", w.setup, DIM, w.share * 100 + 0.5, w.mine and " - |cff40d040yours too|r" or "", MB.PerfText(w.perf))
+    end
+    if b.weapons.mine and not b.weapons.list[1].mine then
+      local any = false
+      for _, w in ipairs(b.weapons.list) do any = any or w.mine end
+      if not any then L[#L + 1] = string.format("  %sYours: %s (few raiders use it)|r", DIM, b.weapons.mine) end
+    end
+  end
+  if #b.items > 0 then
+    L[#L + 1] = "Common items in slots where you wear none of the common ones:"
+    for _, it in ipairs(b.items) do
+      L[#L + 1] = string.format("  %s: %s %s(%d%%)|r%s", it.slotName, MB.ItemName(it.id), DIM, it.share * 100 + 0.5, MB.PerfText(it.perf))
+    end
+  end
+  if #b.sets > 0 then
+    L[#L + 1] = "Set bonuses:"
+    for _, st in ipairs(b.sets) do
+      L[#L + 1] = string.format("  %s: %d pieces %s(%d%% of them)|r - %s%s", st.name or ("set " .. st.id), st.pieces, DIM, st.share * 100 + 0.5,
+        st.mine > 0 and string.format("you wear %d", st.mine) or (DIM .. "you wear none|r"), MB.PerfText(st.perf))
+    end
+  end
+  L[#L + 1] = DIM .. "How those players did is a correlation, not a cause: better-geared players use the best items. Raiders' items may come from raids you haven't done.|r"
 end
 
 ---------------------------------------------------------------------------
@@ -928,17 +970,47 @@ end
 -- you next to Warcraft Logs' raiders
 local VS_SHORT = { few = "too few fights", missing = "you don't have it", context = "different setting", similar = "similar",
   more = "you use it more", less = "possible opportunity" }
-function MB.VsText(vs)
-  if vs.none then return DIM .. "No logged raiders of your class yet: nothing to compare with.|r" end
-  local L = {}
-  L[#L + 1] = string.format("Raiders: %d %s on %s (Warcraft Logs, %s). You: your %d single-target fight(s).", vs.players or 0,
-    vs.borrowed and ("players of " .. vs.borrowed .. ", your class's closest logged spec") or "players of your spec",
-    vs.classic and "Classic Era raids" or "WoW: Forever's raid bosses", ns.Engine.Reference and ns.Engine.Reference.PULLED or "?", vs.yourFights or 0)
-  if vs.context and vs.level and vs.level < 60 then
-    L[#L + 1] = WARN .. string.format("You're level %d: raiders are 60 on raid bosses, so differences here are expected.", vs.level) .. "|r"
+function MB.VsText(vs, bench)
+  local pulled = ns.Engine.Reference and ns.Engine.Reference.PULLED or "?"
+  if vs.none then
+    if vs.packs then return DIM .. "No logged pulls of this kind for your spec yet: nothing to compare with.|r" .. MB.BenchText(bench) end
+    return DIM .. "No logged raiders of your class yet: nothing to compare with.|r"
   end
+  local L = {}
+  if vs.packs then
+    L[#L + 1] = string.format("Players: %d of your spec in %d pulls of %s enemies (level 55-60 dungeons and raid trash, Warcraft Logs). You: your %d fight(s) of that kind.",
+      vs.players or 0, vs.fights or 0, vs.profile == "small" and "2-3" or "4+", vs.yourFights or 0)
+  else
+    L[#L + 1] = string.format("Raiders: %d %s on %s (Warcraft Logs, %s). You: your %d single-target fight(s).", vs.players or 0,
+      vs.borrowed and ("players of " .. vs.borrowed .. ", your class's closest logged spec") or "players of your spec",
+      vs.classic and "Classic Era raids" or "WoW: Forever's raid bosses", pulled, vs.yourFights or 0)
+  end
+  if vs.context and vs.level and vs.level < 60 then
+    L[#L + 1] = WARN .. string.format("You're level %d: these players are 60, so differences here are expected.", vs.level) .. "|r"
+  end
+  local bt = MB.BenchText(bench)
+  if bt ~= "" then L[#L + 1] = bt:sub(2) end
   L[#L + 1] = DIM .. "Different isn't wrong: your talents, level, gear and fights decide what's right for you. Click a row for more.|r"
   return table.concat(L, "\n")
+end
+
+-- (6.0 M5) "\nDamage a second, players of your spec: P25 459 / median 603 / P75 721 / P90 847 (96 players). Yours: 512 (P25 to the median)."
+local BENCH_WHERE = { raid = "on raid bosses", single = "in pulls of 1 enemy", small = "in pulls of 2-3 enemies", large = "in pulls of 4+ enemies" }
+function MB.BenchText(b)
+  if not b or b.none then return "" end
+  local r = b.ref
+  local what = b.metric == "hps" and "Healing a second" or "Damage a second"
+  if not b.enough then
+    return "\n" .. DIM .. string.format("%s %s: only %d player(s) logged, too few for a spread.|r", what, BENCH_WHERE[b.context] or "", r.n or 0)
+  end
+  local s = string.format("%s of players of your spec %s: P25 %s / median %s / P75 %s%s %s(%d players, %d fights)|r.", what, BENCH_WHERE[b.context] or "",
+    Num(r.p25, 0), Num(r.p50, 0), Num(r.p75, 0), r.p90 and (" / P90 " .. Num(r.p90, 0)) or "", DIM, r.n, r.fights or 0)
+  if b.you then
+    s = s .. string.format(" Yours: %s (%s).", Num(b.you, 0), b.band)
+  elseif b.why then
+    s = s .. DIM .. " Yours isn't placed: " .. b.why .. ".|r"
+  end
+  return "\n" .. s .. "\n" .. DIM .. "For context: they have raid buffs, other gear and other fights.|r"
 end
 
 function MB.VsRows(vs)
@@ -1012,8 +1084,9 @@ function MB.BuildDPS(page)
     local rows = MB.SeenRows(I.Abilities(ctx, MB.profileView))
     page.seenTable.SetRows(rows)
     page.seenTable.visible = #rows > 0
-    local v = I.VsReference(ctx)
-    page.vsText.SetText(MB.VsText(v))
+    local v = I.VsReference(ctx, MB.profileView)
+    local okB, bench = pcall(I.Benchmark, ctx, MB.profileView)
+    page.vsText.SetText(MB.VsText(v, okB and bench or nil))
     local vr = MB.VsRows(v)
     page.vsTable.SetRows(vr)
     page.vsTable.visible = #vr > 0
