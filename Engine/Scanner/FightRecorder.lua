@@ -149,6 +149,10 @@ FR.OUTLIER_FLOOR = 0.3    -- a damage split this close to your usual one (summed
 -- points of share): first match wins. (6.0 M3 starting points: tuned on real fights later.)
 FR.CONFIDENCE = { { "learning", 10 }, { "developing", 5 }, { "established", 2.5 } }
 FR.CONFIDENCE_MIN = 3     -- fights before any confidence
+-- (6.0.1) few fights can't be sure however alike they are (3 identical fights read "high"): under 5
+-- fights at most "developing", under 10 at most "established"
+FR.CONFIDENCE_CAP = { { 5, "developing" }, { 10, "established" } }
+FR.CONFIDENCE_RANK = { insufficient = 0, unrated = 0, learning = 1, developing = 2, established = 3, high = 4 }
 
 -- (6.0.1) healSeconds: the (weighted) fight seconds whose healing was read, next to duration (all
 -- of them): healing a second is the healing over those, never over seconds it wasn't read in
@@ -214,6 +218,13 @@ function FR.CheckStore(db)
   return n
 end
 ns.Database.CHECKS[#ns.Database.CHECKS + 1] = FR.CheckStore
+
+-- a fight's counted casts, kept in its ring entry (6.0.1: how steady your casting is, fight to fight)
+function FR.CopyCounts(t)
+  local out = {}
+  for n, c in pairs(t) do if type(c) == "number" and c > 0 then out[n] = c end end
+  return out
+end
 
 -- (6.0.1) where a fight was: "world", "dungeon", "raid" (not a boss), "boss" (a raid boss: an encounter
 -- began while in a raid), "pvp", or "unknown" (not read, or from before 6.0.1). GetInstanceInfo's
@@ -408,8 +419,12 @@ function FR.Confidence(P, field)
   var = var / wsum
   local nEff = wsum * wsum / w2      -- (effective number of fights: weighted-down ones count less)
   local se = math.sqrt(var / nEff) * 100
-  for _, c in ipairs(FR.CONFIDENCE) do if se > c[2] then return c[1], se, top end end
-  return "high", se, top
+  local level = "high"
+  for _, c in ipairs(FR.CONFIDENCE) do if se > c[2] then level = c[1]; break end end
+  for _, cap in ipairs(FR.CONFIDENCE_CAP) do
+    if P.fights < cap[1] and FR.CONFIDENCE_RANK[level] > FR.CONFIDENCE_RANK[cap[2]] then level = cap[2]; break end
+  end
+  return level, se, top
 end
 
 -- the rotation a profile gives: casts a second of fighting. Your counted casts when there are some
@@ -573,7 +588,7 @@ function FR.Add(ctx, key, dmg, heal, duration, enemies, casts, conf, where)
     ds = ds, hs = hs, level = ctx.state and ctx.state.level,
     tf = build and build.fp, tp = build and build.points, gf = gear and gear.fp, gw = gear and gear.weapons,
     d = r2(dist), limit = r2(limit), dH = primary ~= "hs" and r2(dH) or nil,
-    cx = cxKey, boss = where and where.boss or nil })
+    cx = cxKey, boss = where and where.boss or nil, c = casts and FR.CopyCounts(casts) or nil })
   while #P.recent > FR.RING do table.remove(P.recent) end
   if pname ~= "single" then
     tell(pname)

@@ -356,3 +356,46 @@ T.Test("6.0.1 I: 6.0.0's profiles get their fights under unknown once (migration
   P.contexts = "bad"
   T.Ok(FR.CheckStore(ns.db) >= 1 and not FR.Spec(ns.db, key), "a broken one starts the spec over")
 end)
+
+-- Group F: how sure, each on its own ----------------------------------------------------------
+T.Test("6.0.1 F: rotation, damage and healing sureness apart: steady fights high, uneven low, too few not rated", function()
+  fresh()
+  local I = ns.Insights
+  FR.Add(ctx, key, play(30), {}, 30, 1, { Stormstrike = 3, ["Lightning Bolt"] = 2 }, "high")
+  T.Eq(single().recent[1].c.Stormstrike, 3, "the fight's casts kept")
+  local x = I.Profiles(ctx).list[1]
+  T.Eq(x.dims.rotation.level, "insufficient"); T.Eq(x.dims.damage.level, "insufficient")
+  for _ = 1, 5 do FR.Add(ctx, key, play(30), {}, 30, 1, { Stormstrike = 3, ["Lightning Bolt"] = 2 }, "high") end
+  x = I.Profiles(ctx).list[1]
+  T.Eq(x.dims.rotation.level, "high", x.dims.rotation.why); T.Eq(x.dims.damage.level, "high", x.dims.damage.why)
+  T.Eq(x.dims.healing.level, "insufficient", "no healing in these fights")
+  -- uneven: casts and damage swing fight to fight
+  fresh()
+  for i = 1, 6 do
+    local k = i % 2 == 0 and 0.4 or 1.6
+    FR.Add(ctx, key, play(30, nil, k), {}, 30, 1, { Stormstrike = i % 2 == 0 and 1 or 6 }, "high")
+  end
+  x = I.Profiles(ctx).list[1]
+  T.Eq(x.dims.rotation.level, "low", x.dims.rotation.why); T.Ok(x.dims.damage.level ~= "high", x.dims.damage.why)
+  -- healing read: its own
+  fresh()
+  for _ = 1, 4 do FR.Add(ctx, key, play(30), { ["Healing Wave"] = 30000 }, 30, 1, nil, "high") end
+  x = I.Profiles(ctx).list[1]
+  T.Eq(x.dims.healing.level, "high", x.dims.healing.why); T.Eq(x.dims.rotation.level, "insufficient", "no casts counted")
+end)
+
+T.Test("6.0.1 F: placement and reference sureness: fights like theirs and how many; their players logged", function()
+  fresh()
+  local I = ns.Insights
+  local p60 = DB.Copy(ns.profile); p60.identity.level = 60
+  local c60 = Ev.Context(p60, { targetOffset = 0, maxLevel = 60 })
+  local b = I.Benchmark(c60, "single")
+  T.Eq(b.dims.placement.level, "insufficient")
+  T.Eq(b.dims.reference.level, (b.ref.n >= 20 and "high") or (b.ref.n >= 10 and "moderate") or "low")
+  for _ = 1, 4 do FR.Add(ctx, key, play(30), {}, 30, 1, nil, "high", { cx = "world" }) end
+  T.Eq(I.Benchmark(c60, "single").dims.placement.level, "low", "out in the world")
+  for _ = 1, 3 do FR.Add(ctx, key, play(30), {}, 30, 1, nil, "high", { cx = "raid", boss = true }) end
+  T.Eq(I.Benchmark(c60, "single").dims.placement.level, "moderate", "3 raid bosses")
+  for _ = 1, 7 do FR.Add(ctx, key, play(30), {}, 30, 1, nil, "high", { cx = "raid", boss = true }) end
+  T.Eq(I.Benchmark(c60, "single").dims.placement.level, "high", "10 raid bosses")
+end)

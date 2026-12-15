@@ -130,9 +130,13 @@ T.Test("6.0 M3: confidence from the spread of your top ability's share (insuffic
   local function P(list, fights)
     local recent = {}
     for i, x in ipairs(list) do recent[i] = { w = 1, ds = { Attack = x, Other = 1 - x } } end
-    return { fights = fights or #list, recent = recent }
+    return { fights = fights or 10, recent = recent }   -- (6.0.1: 10+ fights, so no cap below)
   end
-  T.Eq(FR.Confidence(P({ 0.5, 0.5 })), "insufficient", "2 fights")
+  T.Eq(FR.Confidence(P({ 0.5, 0.5 }, 2)), "insufficient", "2 fights")
+  -- (6.0.1) few fights can't be sure however alike: under 5 at most developing, under 10 established
+  T.Eq(FR.Confidence(P({ 0.5, 0.5, 0.5, 0.5 }, 4)), "developing", "4 identical fights")
+  T.Eq(FR.Confidence(P({ 0.5, 0.5, 0.5, 0.5, 0.5, 0.5 }, 6)), "established", "6 identical fights")
+  T.Eq(FR.Confidence(P({ 0.2, 0.8, 0.2, 0.8 }, 4)), "learning", "a wide spread stays as low as it is")
   T.Eq(FR.Confidence({ fights = 40, recent = {} }), "unrated", "migrated: no spread kept")
   local state, se, top = FR.Confidence(P({ 0.5, 0.5, 0.5, 0.5 }))
   T.Eq(state, "high"); T.Near(se, 0, 1e-9); T.Eq(top, "Attack")

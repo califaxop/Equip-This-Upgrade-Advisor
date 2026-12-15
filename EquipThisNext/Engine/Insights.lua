@@ -143,6 +143,8 @@ function I.Profiles(ctx)
       -- (6.0.1) where the fights were: { [context] = { seconds, damage, healing, healSeconds, fights, dps, hps } }
       x.contexts = {}
       for k in pairs(P.contexts or {}) do x.contexts[k] = FR.ContextTotals(P, { k }) end
+      x.dims = { rotation = I.RotationSureness(P), damage = I.OutputSureness(P, "dps", "damage"),
+        healing = I.OutputSureness(P, "hps", "healing") }
       x.ready = P.fights >= I.PROFILE_MIN and P.active > 0
       if x.ready then
         local perf = I.ProfilePerformance(ctx, P, name)
@@ -317,6 +319,63 @@ end
 -- a second seen in your fights, damage dealers at level 60 with 3+ fights only), band, why (why no
 -- band) } or { none = true }. Context only: raiders have raid buffs, other gear and other fights.
 I.BANDS = { { "p90", "above P90" }, { "p75", "P75 to P90" }, { "p50", "the median to P75" }, { "p25", "P25 to the median" } }
+---------------------------------------------------------------------------
+-- (6.0.1) How sure, apart
+---------------------------------------------------------------------------
+-- each of these on its own: "insufficient", "low", "moderate", "high" { level, why }
+--   rotation: how steady your casts a minute are, fight to fight (your fights' counted casts)
+--   damage / healing: how steady your damage (healing) a second is (the standard error of its mean)
+--   placement: where you sit among the logged players: how alike your fights are to theirs, and how many
+--   reference: how many logged players are behind their numbers
+I.DIM_MIN = 3                       -- fights with the number before any level
+I.ROTATION_CV = { 0.15, 0.30 }      -- casts a minute: spread over mean at or under: high, moderate (else low)
+I.OUTPUT_SE = { 0.05, 0.10 }        -- damage/healing a second: standard error over mean at or under: high, moderate
+I.PLACEMENT_FIGHTS = { 10, 3 }      -- your fights like theirs from: high, moderate (other places: low)
+I.REFERENCE_N = { 20, 10 }          -- logged players from: high, moderate (fewer: low)
+local function byLimits(x, lim, lowerIsBetter)
+  if lowerIsBetter then return x <= lim[1] and "high" or (x <= lim[2] and "moderate" or "low") end
+  return x >= lim[1] and "high" or (x >= lim[2] and "moderate" or "low")
+end
+local function meanSd(list)
+  local n, sum = #list, 0
+  for _, v in ipairs(list) do sum = sum + v end
+  local mean = sum / n
+  local var = 0
+  for _, v in ipairs(list) do var = var + (v - mean) ^ 2 end
+  return mean, math.sqrt(n > 1 and var / (n - 1) or 0)
+end
+function I.OutputSureness(P, field, what)
+  local list = {}
+  for _, e in ipairs(P and P.recent or {}) do if type(e[field]) == "number" and e[field] > 0 then list[#list + 1] = e[field] end end
+  if #list < I.DIM_MIN then return { level = "insufficient", why = string.format("%s read in %d fight(s)", what, #list) } end
+  local mean, sd = meanSd(list)
+  local rel = mean > 0 and sd / math.sqrt(#list) / mean or 1
+  return { level = byLimits(rel, I.OUTPUT_SE, true), why = string.format("+/-%d%% over your last %d fights", math.floor(rel * 100 + 0.5), #list) }
+end
+function I.RotationSureness(P)
+  local fights, total = {}, {}
+  for _, e in ipairs(P and P.recent or {}) do
+    if type(e.c) == "table" and (e.seconds or 0) > 0 then
+      fights[#fights + 1] = e
+      for n, c in pairs(e.c) do total[n] = (total[n] or 0) + c end
+    end
+  end
+  if #fights < I.DIM_MIN then return { level = "insufficient", why = string.format("casts counted in %d fight(s)", #fights) } end
+  local names = {}
+  for n in pairs(total) do names[#names + 1] = n end
+  table.sort(names, function(a, b) if total[a] ~= total[b] then return total[a] > total[b] end return a < b end)
+  local cvSum, wSum = 0, 0
+  for i = 1, math.min(3, #names) do
+    local n, list = names[i], {}
+    for _, e in ipairs(fights) do list[#list + 1] = (e.c[n] or 0) / e.seconds * 60 end
+    local mean, sd = meanSd(list)
+    if mean > 0 then cvSum, wSum = cvSum + sd / mean * total[n], wSum + total[n] end
+  end
+  if wSum <= 0 then return { level = "insufficient", why = "no casts counted" } end
+  local cv = cvSum / wSum
+  return { level = byLimits(cv, I.ROTATION_CV, true), why = string.format("your top spells' casts a minute vary +/-%d%% fight to fight (%d fights)", math.floor(cv * 100 + 0.5), #fights) }
+end
+
 -- (6.0.1) a tank (ctx.tank: a Protection spec, Bear Form, Defensive Stance, Righteous Fury, or the
 -- setting) is only ever placed among tanks: Warcraft Logs' tanks of the spec on raid bosses
 -- (Reference.TankBenchmark), never the spec's damage dealers (a bear among cats). Adds tank = true,
@@ -382,6 +441,12 @@ function I.Benchmark(ctx, profile)
       out.why = string.format("fewer than %d of your fights were %s, as theirs are", I.PROFILE_MIN, I.WHERE[context])
     end
   end
+  out.dims = {
+    reference = { level = byLimits(b.n or 0, I.REFERENCE_N), why = string.format("%d %s logged", b.n or 0, ctx.tank and "tanks" or "players") },
+    placement = out.match == "direct" and { level = byLimits(out.youFights or 0, I.PLACEMENT_FIGHTS), why = string.format("%d of your fights %s", out.youFights or 0, I.WHERE[context]) }
+      or out.match and { level = "low", why = out.match == "contextual" and "your fights were in other instances" or "your fights were out in the world (or from before 6.0.1)" }
+      or { level = "insufficient", why = out.why or "not placed" },
+  }
   return out
 end
 -- (6.0.1) which of your fights are like the reference's (direct), or near them (contextual)

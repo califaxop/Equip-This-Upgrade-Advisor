@@ -914,6 +914,23 @@ function MB.GearLine(pr)
 end
 
 -- the summary of one profile
+-- (6.0.1) how sure, each on its own: "How sure: rotation high, damage moderate, healing not enough yet."
+-- (hover-free: the reasons are in /eqn status)
+local DIM_WORDS = { insufficient = "not enough yet", low = "low", moderate = "moderate", high = "high" }
+local DIM_NAMES = { rotation = "rotation", damage = "damage", healing = "healing", placement = "your place among them", reference = "their numbers" }
+function MB.DimsText(dims, order)
+  if not dims then return nil end
+  local parts = {}
+  for _, k in ipairs(order) do
+    local d = dims[k]
+    if d and not (k == "healing" and d.level == "insufficient" and d.why and d.why:find("^healing read in 0")) then
+      parts[#parts + 1] = DIM_NAMES[k] .. " " .. (DIM_WORDS[d.level] or d.level)
+    end
+  end
+  if #parts == 0 then return nil end
+  return DIM .. "How sure: " .. table.concat(parts, ", ") .. ".|r"
+end
+
 function MB.ProfileText(pr, name)
   local x
   for _, p in ipairs(pr.list) do if p.name == name then x = p end end
@@ -938,6 +955,8 @@ function MB.ProfileText(pr, name)
     if x.seenHps then
       L[#L + 1] = string.format("Healing: %s%s|r a second %s(all your healing over the time it was read in).|r", WHITE, Num(x.seenHps, 0), DIM)
     end
+    local dt = MB.DimsText(x.dims, { "rotation", "damage", "healing" })
+    if dt then L[#L + 1] = dt end
     local hist = Ins() and Ins().HistoryText and Ins().HistoryText(x.history)
     if hist then L[#L + 1] = DIM .. hist .. "|r" end
     if x.modelDps then
@@ -1063,6 +1082,7 @@ function MB.TankText(b)
   swings("Boss swings blocked", b.block, sh.block)
   L[#L + 1] = DIM .. "Warcraft Logs keeps no threat, so damage is the closest number. Their swings include every attacker in the fight"
     .. (sh.attacker and string.format("; yours are against a level %d attacker", sh.attacker) or "") .. ". For context: they have raid buffs and other gear.|r"
+  L[#L + 1] = MB.DimsText(b.dims, { "placement", "reference" })
   return "\n" .. table.concat(L, "\n")
 end
 
@@ -1077,7 +1097,8 @@ function MB.BenchText(b)
   local s = string.format("%s of players of your spec %s: P25 %s / median %s / P75 %s%s %s(%d players, %d fights)|r.", what, BENCH_WHERE[b.context] or "",
     Num(r.p25, 0), Num(r.p50, 0), Num(r.p75, 0), r.p90 and (" / P90 " .. Num(r.p90, 0)) or "", DIM, r.n, r.fights or 0)
   s = s .. MB.YoursText(b)
-  return "\n" .. s .. "\n" .. DIM .. "For context: they have raid buffs, other gear and other fights.|r"
+  local dt = MB.DimsText(b.dims, { "placement", "reference" })
+  return "\n" .. s .. "\n" .. DIM .. "For context: they have raid buffs, other gear and other fights.|r" .. (dt and ("\n" .. dt) or "")
 end
 
 function MB.VsRows(vs)

@@ -342,6 +342,18 @@ function Diag.Model()
     local wparts = {}
     for _, k in ipairs(FR.CONTEXTS) do if seen[k] then wparts[#wparts + 1] = string.format("%s %d", WHERE[k], seen[k]) end end
     if #wparts > 0 then f("where: %s (now: %s)", table.concat(wparts, ", "), WHERE[FR.Where()] or "?") end
+    -- (6.0.1) how sure, each on its own (single target), with why
+    local okP, pr = pcall(ns.Insights.Profiles, ctx)
+    local okB2, bb = pcall(ns.Insights.Benchmark, ctx, "single")
+    local dims = {}
+    for k, d in pairs(okP and pr.list[1] and pr.list[1].dims or {}) do dims[k] = d end
+    for k, d in pairs(okB2 and bb and bb.dims or {}) do dims[k] = d end
+    local dparts = {}
+    for _, k in ipairs({ "rotation", "damage", "healing", "placement", "reference" }) do
+      local d = dims[k]
+      if d then dparts[#dparts + 1] = string.format("%s %s (%s)", k, d.level, d.why or "") end
+    end
+    if #dparts > 0 then f("how sure (single target): %s", table.concat(dparts, "; ")) end
     local obs = ns.Personal.Observed(ns.db, key, "single")
     if obs then
       local model = {}

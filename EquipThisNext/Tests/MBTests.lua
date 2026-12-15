@@ -1555,3 +1555,18 @@ T.Test("6.0.1 H: Model Breakdown: a tank next to tanks of the spec (damage, swin
   b.block = { n = 31, p25 = 0, p50 = 0, p75 = 0 }
   T.Ok(not plain(MB.BenchText(b)):find("blocked", 1, true))
 end)
+
+T.Test("6.0.1 F: Model Breakdown says how sure, each on its own; not placed shows your number and why", function()
+  local ns = loadEQT()
+  local MB = ns.ModelBreakdown
+  local t = plain(MB.DimsText({ rotation = { level = "high" }, damage = { level = "moderate" }, healing = { level = "insufficient", why = "healing read in 0 fight(s)" } },
+    { "rotation", "damage", "healing" }))
+  T.Eq(t, "How sure: rotation high, damage moderate.", "no healing at all: left out")
+  T.Eq(MB.DimsText(nil, { "rotation" }), nil)
+  local ref = { n = 96, fights = 181, p25 = 459, p50 = 603, p75 = 721, p90 = 847 }
+  t = plain(MB.BenchText({ context = "raid", metric = "dps", ref = ref, enough = true, you = 512, match = "approximate",
+    why = "fewer than 3 of your fights were on raid bosses, as theirs are",
+    dims = { placement = { level = "low" }, reference = { level = "high" } } }))
+  T.Ok(t:find("Yours: 512, not placed: fewer than 3 of your fights were on raid bosses", 1, true) and t:find("out in the world", 1, true), t)
+  T.Ok(t:find("How sure: your place among them low, their numbers high.", 1, true), t)
+end)
