@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.0.1
+
+- We've updated Equip This!'s spell and item data to Forever's latest client (1.60.1.71427): Mend Pet's larger heals and the new Taldramir, the Whispering Wood. No verdict changes.
+
 ## 6.0.0
 
 - We've made Equip This! start over any part of its saved data it can't read (a damaged or hand-edited SavedVariables file), with a line in chat at login, instead of stopping with an error; your settings and other fights are kept. Also fixed: /eqn status listed every equipment slot as missing on Forever, and two /eqn help lines showed garbled (/eqn diagnostics now works too).

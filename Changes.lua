@@ -2,6 +2,9 @@
 -- first, in players' words ("We've fixed...", "We've added..."). Updated with each release.
 local _, ns = ...
 ns.Suite.Changes("Equip This!", {
+  { "6.0.1", {
+    "We've updated Equip This!'s spell and item data to Forever's latest client (1.60.1.71427): Mend Pet's larger heals and the new Taldramir, the Whispering Wood. No verdict changes.",
+  } },
   { "6.0.0", {
     "We've made Equip This! start over any part of its saved data it can't read (a damaged or hand-edited SavedVariables file), with a line in chat at login, instead of stopping with an error; your settings and other fights are kept. Also fixed: /eqn status listed every equipment slot as missing on Forever, and two /eqn help lines showed garbled (/eqn diagnostics now works too).",
     "We've made tooltips stay ready while nothing about your character changed: a buff renewing or Blizzard sending your stats again no longer makes every item compare again (20 buff renewals with tooltips open went from ~45 ms to ~14 ms in our tests). Model Breakdown's pack tables and Model health also reuse your packs' numbers until your next fight.",
@@ -19,13 +22,5 @@ ns.Suite.Changes("Equip This!", {
     "We've added where you stand among players of your spec on WoW: Forever's Warcraft Logs: Model Breakdown's DPS section shows their damage a second (from the slower quarter to the top tenth, with how many players) on raid bosses, and, when you switch to small or large packs, in dungeon pulls of that size, along with how they use their abilities there. At level 60 it places your own fights among them. The Overview also lists their weapon setups, the items most of them wear where you wear none of those, and their set bonuses, with how those players did kept apart from how many use them. It's for context only and changes no number. Equip This! keeps only your class's data once you log in, and says which dates the data covers (the new raids' first clears, and the last 30 days of dungeons).",
     "We've fixed healers' overhealing in Forever's raids not being shown since 5.7.0: the share is back in Model Breakdown and the tooltips' assumptions.",
     "We've added a Buffs line to Model health: it names the temporary buffs on you (world buffs, flasks, food, blessings), since your numbers include them while they're on.",
-  } },
-  { "5.7.0", {
-    "We've switched Raid at 60 to WoW: Forever's own raids: The Barrow Deeps, Hyjal Summit and Onyxia's Lair. How much of what hits you is magic, its schools and how hard the bosses swing are now measured on Forever's own Warcraft Logs from recent public raid kills. If you had a Classic raid picked, pick one of these.",
-    "We've rebuilt the default rotations (used until Equip This! learns yours) from those Forever raid kills for all 27 specs, healers included.",
-    "We've added \"Your build next to other raiders'\" to Model Breakdown's Overview: the talents at least half of your spec's raiders take that you don't (or take fewer ranks of), and the enchant most of them use in each slot. It's for you to judge: it changes no number.",
-    "We've fixed spells that hit harder on Forever than Blizzard's spell data says (a hunter's Serpent Sting, an Enhancement shaman's Lightning Bolt) being counted as cast far more often than players cast them, which made spell damage look worth much more for those specs.",
-    "We've shown how much of your spec's healing is overhealing in Forever's raids (Model Breakdown and the tooltips' assumptions). All of your healing still counts, so no verdict changes.",
-    "We've measured how often the Highborne Research Tablet's Arcane damage goes off on Forever's raid logs (about 6.6 times a minute for melee and ranged), instead of assuming once a minute.",
   } },
 })
