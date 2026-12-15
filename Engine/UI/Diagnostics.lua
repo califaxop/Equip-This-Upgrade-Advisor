@@ -289,7 +289,7 @@ function Diag.Model()
   local trail = ns.ModelInputs.TrailText(ctx.rotationTrail)
   if trail then f("  where from, in order tried: %s", trail) end
   if rot.source == "measured" and next(rot.scale or {}) then
-    P("  (casts a minute counted in your fights; damage a cast as in your fights, so each ability keeps its share of your damage: Forever's spells can hit harder than Blizzard's data says, and the target's armor, which the model leaves out, cuts physical hits)")
+    P("  (casts counted in your fights and damage a cast as seen there, so each ability keeps its share of your damage: Forever's spells can hit harder than Blizzard's data says, and the target's armor, which the model leaves out, cuts physical hits. DPS parts' casts a minute are a minute of auto-attacking as measured, which the target's armor shortens, so they read high; the counted line below is a minute of fighting)")
   elseif rot.source == "measured" and (ctx.melee or ctx.ranged) and next(rot.rates or {}) then
     P("  (spells' casts a minute read high by the target's armor, which the model leaves out; that keeps their share of your damage, which is what the verdicts use, as in your fights)")
   end
@@ -323,8 +323,9 @@ function Diag.Model()
         local per = m and (m.modelPerCast or m.perCast or (m.rate and m.rate > 0 and m.dps / m.rate)) or nil
         rows[#rows + 1] = string.format("%s %.1f/min%s", n, o.castsPerMin,
           not m and " (not in the model)" or o.damagePerCast and string.format(", %d a cast%s", o.damagePerCast + 0.5, per and string.format(" (model %d)", per + 0.5) or "") or "")
+          .. ((m and (m.cooldown or 0) > 0 and o.castsPerMin > 60 / m.cooldown * 1.05) and string.format(" (more than its %ss cooldown allows: please report)", tostring(m.cooldown)) or "")
       end
-      if #rows > 0 then f("counted in your single-target fights: %s", table.concat(rows, "; ")) end
+      if #rows > 0 then f("counted in your single-target fights, a minute of fighting: %s", table.concat(rows, "; ")) end
       local odd = {}
       for _, e in ipairs(log.unusual or {}) do odd[#odd + 1] = string.format("%.2f (limit %.2f)", e.d, e.limit) end
       if #odd > 0 then f("unusual single-target fights, how far each damage split was from your usual one (0 to 2): %s", table.concat(odd, ", ")) end

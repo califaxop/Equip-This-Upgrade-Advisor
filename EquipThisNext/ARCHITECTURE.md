@@ -395,6 +395,12 @@ M5 can move earlier or run in parallel, since it's outside the addon. M6's A7 fi
   its mana or its hits for procs). Damage and shares, so verdicts, are what 5.7.1 gave; casts a
   minute and mana are the counted ones. Physical abilities' scale carries the target's armor, as the
   auto-attack reading does. Migration 2 rebuilds rotations test12 learned without it.
+- **Casts a minute (test13 fix):** the counted line showed casts per minute of auto-attacking as
+  measured (the target's armor shortens it), so Stormstrike read 26.7 a minute against an 8 s
+  cooldown. Profiles now keep the fight seconds casts were counted over (`observedDuration`; test13
+  profiles estimate it from the auto-attacking seconds) and the line is a minute of fighting, with a
+  flag when a count is above what the ability's cooldown allows. The model's rates stay per
+  auto-attacking second (that is what keeps shares right against the armorless auto attack).
 - **Fade:** every profile's sums x0.97 a fight (about half after 23 fights), so a changed rotation
   shows within a few sessions. Replaces 5.3's halving after 60 fights.
 - **Unusual fights:** the L1 distance between a fight's damage split and the ring's median split;

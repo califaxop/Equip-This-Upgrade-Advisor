@@ -70,7 +70,7 @@ T.Test("6.0 M3: counted casts make the rotation (not damage / the model's damage
   fresh()
   for _ = 1, 3 do FR.Add(ctx, key, play(0.1, 0.05, 2), {}, 30, 1, casts(0.1, 0.05), "high") end
   local obs = ns.Personal.Observed(ns.db, key, "single")
-  T.Near(obs["Lightning Bolt"].castsPerMin, 3, 1e-9)
+  T.Near(obs["Lightning Bolt"].castsPerMin, 3 * 0.8, 1e-9, "a minute of fighting (auto-attacking 80% of it)")
   T.Near(obs["Lightning Bolt"].damagePerCast, lbPer * 2, 1e-6, "damage a cast as seen (twice the model's)")
 end)
 
@@ -238,4 +238,17 @@ T.Test("6.0 M3: migration 2: a rotation learned by test12 (counted casts, no dam
   local rot = db.rotation["SHAMAN:Enhancement"]
   T.Near(rot.rates["Lightning Bolt"], 0.05, 1e-9); T.Near(rot.scale["Lightning Bolt"], 2, 1e-9)
   T.Eq(db.rotation["PRIEST:Holy"].scale, nil, "others untouched")
+end)
+
+T.Test("6.0 M3: casts a minute are a minute of fighting; test13's profiles (no fight seconds kept) are estimated", function()
+  local FR2 = ns.FightRecorder
+  local P = FR2.NewProfile()
+  P.duration, P.active, P.observedActive = 300, 90, 90
+  P.observedDuration = nil
+  T.Near(FR2.ObservedDuration(P), 300, 1e-9)
+  P.abilities.Stormstrike = { damage = 7462, healing = 0, casts = 37.5, castsSeen = 10 }
+  ns.db = { learn = true, personal = { schema = 1, specs = { [key] = FR2.NewSpec() } } }
+  ns.db.personal.specs[key].profiles.single = P; P.fights = 10
+  local obs = ns.Personal.Observed(ns.db, key, "single")
+  T.Near(obs.Stormstrike.castsPerMin, 7.5, 1e-9, "not 25 (a minute of auto-attacking)")
 end)

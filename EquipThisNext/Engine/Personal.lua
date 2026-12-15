@@ -52,7 +52,7 @@ function P.FightLog(db, key)
   return out
 end
 
--- what you were seen doing in a profile, per ability, copied: { [name] = { castsPerMin, damagePerCast,
+-- what you were seen doing in a profile, per ability, copied: { [name] = { castsPerMin (a minute of fighting), damagePerCast,
 -- damage share } } (casts only where counted), and the profile's fights. nil when there's none.
 function P.Observed(db, key, profile)
   local FR = ns.FightRecorder or {}
@@ -64,8 +64,9 @@ function P.Observed(db, key, profile)
   local out = {}
   for name, ab in pairs(Pr.abilities) do
     local o = { share = total > 0 and (ab.damage + ab.healing) / total or 0 }
-    if Pr.observedActive > 0 and ab.casts > 0 then
-      o.castsPerMin = ab.casts / Pr.observedActive * 60
+    local seconds = FR.ObservedDuration and FR.ObservedDuration(Pr) or 0
+    if seconds > 0 and ab.casts > 0 then
+      o.castsPerMin = ab.casts / seconds * 60      -- (a minute of fighting: test13 had a minute of auto-attacking)
       if ab.damage > 0 then o.damagePerCast = ab.damage / ab.casts end
     end
     out[name] = o

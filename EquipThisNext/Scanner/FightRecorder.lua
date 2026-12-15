@@ -81,7 +81,7 @@ FR.CONFIDENCE_MIN = 3     -- fights before any confidence
 
 local function newProfile()
   return { fights = 0, weight = 0, duration = 0, active = 0, learnedAt = 0, rates = {}, strikes = {}, physical = {},
-    abilities = {}, observedActive = 0, recent = {} }
+    abilities = {}, observedActive = 0, observedDuration = 0, recent = {} }
 end
 FR.NewProfile = newProfile
 local function newSpec()
@@ -92,10 +92,18 @@ end
 FR.NewSpec = newSpec
 local function decay(P, x)
   P.duration, P.active, P.weight, P.observedActive = P.duration * x, P.active * x, P.weight * x, P.observedActive * x
+  P.observedDuration = (P.observedDuration or FR.ObservedDuration(P)) * x
   for n, a in pairs(P.rates) do P.rates[n] = a * x end
   for n, a in pairs(P.strikes) do P.strikes[n] = a * x end
   for _, ph in pairs(P.physical) do ph.k = ph.k * x end
   for _, ab in pairs(P.abilities) do ab.damage, ab.healing, ab.casts = ab.damage * x, ab.healing * x, ab.casts * x end
+end
+
+-- the fight seconds a profile's casts were counted over (test13 kept only the auto-attacking seconds:
+-- estimated from them)
+function FR.ObservedDuration(P)
+  if P.observedDuration then return P.observedDuration end
+  return P.active > 0 and P.observedActive * P.duration / P.active or 0
 end
 
 -- your spec's learned data (db.personal), made when create
@@ -327,6 +335,7 @@ function FR.Add(ctx, key, dmg, heal, duration, enemies, casts, conf)
   for n, a in pairs(heal or {}) do local ab = ability(n); ab.healing = ab.healing + a * w end
   if casts then
     P.observedActive = P.observedActive + active * w
+    P.observedDuration = P.observedDuration + duration * w
     for n, c in pairs(casts) do
       if (dmg and dmg[n]) or (heal and heal[n]) or one.rates[n] or one.strikes[n] or P.abilities[n] then
         local ab = ability(n); ab.casts = ab.casts + c * w; ab.castsSeen = ab.castsSeen + 1
