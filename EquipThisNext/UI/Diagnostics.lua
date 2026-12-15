@@ -309,7 +309,9 @@ function Diag.Model()
     elseif okB and b and not b.none and b.enough then
       f((b.tank and "tanks'" or "raiders'") .. " %s: P25 %.0f / median %.0f / P75 %.0f%s (%d players)%s", b.metric, b.ref.p25, b.ref.p50, b.ref.p75,
         b.ref.p90 and string.format(" / P90 %.0f", b.ref.p90) or "", b.ref.n,
-        b.you and string.format("; yours %.0f (%s)", b.you, b.band) or (b.why and ("; yours not placed: " .. b.why) or ""))
+        b.you and b.band and string.format("; yours %.0f (%s, %s)", b.you, b.band, b.match or "?")
+        or (b.you and string.format("; yours %.0f not placed (%s): %s", b.you, b.match or "?", b.why or ""))
+        or (b.why and ("; yours not placed: " .. b.why) or ""))
     end
   end
   -- the fight recorder (6.0): fights by how many enemies, how sure each profile is, and what it left out
@@ -330,6 +332,16 @@ function Diag.Model()
     f("left out: %d auto-attacking under %d%% of the time, %d where enemies couldn't be counted%s",
       log.skipped.uptime, ns.FightRecorder.MIN_UPTIME * 100, log.skipped.unknown,
       log.restarts > 0 and string.format("; %d respec(s): each build learned apart", log.restarts) or "")
+    -- (6.0.1) where they were (GetInstanceInfo + ENCOUNTER_START): "world 3, raid boss 2, unknown 5"
+    local FR, sp = ns.FightRecorder, ns.FightRecorder.Spec(ns.db, key)
+    local WHERE = { world = "world", dungeon = "dungeon", raid = "raid trash", boss = "raid boss", pvp = "PvP", unknown = "unknown (before 6.0.1)" }
+    local seen = {}
+    for _, name in ipairs({ "single", "small", "large" }) do
+      for k, C in pairs(sp and sp.profiles[name] and sp.profiles[name].contexts or {}) do seen[k] = (seen[k] or 0) + (C.fights or 0) end
+    end
+    local wparts = {}
+    for _, k in ipairs(FR.CONTEXTS) do if seen[k] then wparts[#wparts + 1] = string.format("%s %d", WHERE[k], seen[k]) end end
+    if #wparts > 0 then f("where: %s (now: %s)", table.concat(wparts, ", "), WHERE[FR.Where()] or "?") end
     local obs = ns.Personal.Observed(ns.db, key, "single")
     if obs then
       local model = {}

@@ -127,8 +127,12 @@ T.Test("6.0 M5: where your damage a second sits among players of your spec: a ba
   local r = b.ref
   -- 3 single-target fights at the raiders' median damage
   for _ = 1, 3 do FR.Add(ctx, key, { Attack = r.p50 * 24 + 1 }, {}, 30, 1, nil, "high") end
+  -- (6.0.1) fights with no place recorded (before 6.0.1) are shown, never placed among raid bosses
   b = I.Benchmark(context(), "single")
-  T.Ok(b.you and b.band, b.why)
+  T.Ok(b.you and not b.band and b.match == "approximate" and b.why:find("on raid bosses", 1, true), b.why)
+  for _ = 1, 3 do FR.Add(ctx, key, { Attack = r.p50 * 24 + 1 }, {}, 30, 1, nil, "high", { cx = "raid", boss = true }) end
+  b = I.Benchmark(context(), "single")
+  T.Ok(b.you and b.band and b.match == "direct" and b.youFights == 3, b.why)
   T.Ok(b.band == "the median to P75" or b.band == "P25 to the median", b.band .. " " .. b.you)
   b = I.Benchmark(context(42), "single")
   T.Ok(not b.you and b.why:find("level 42", 1, true), "below 60: not placed")

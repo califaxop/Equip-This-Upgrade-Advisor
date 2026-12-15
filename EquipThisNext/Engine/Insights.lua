@@ -140,6 +140,9 @@ function I.Profiles(ctx)
       x.medianDps, x.medianOf = FR.MedianOf(P, "dps")
       x.medianHps = FR.MedianOf(P, "hps")
       x.history = I.History(ctx, P)
+      -- (6.0.1) where the fights were: { [context] = { seconds, damage, healing, healSeconds, fights, dps, hps } }
+      x.contexts = {}
+      for k in pairs(P.contexts or {}) do x.contexts[k] = FR.ContextTotals(P, { k }) end
       x.ready = P.fights >= I.PROFILE_MIN and P.active > 0
       if x.ready then
         local perf = I.ProfilePerformance(ctx, P, name)
@@ -359,14 +362,32 @@ function I.Benchmark(ctx, profile)
   elseif not row or row.fights < I.PROFILE_MIN or not row.seenDps then out.why = string.format("fewer than %d of your fights", I.PROFILE_MIN)
   elseif not out.enough then out.why = ctx.tank and "too few tanks logged" or "too few players logged"
   else
-    out.you = row.seenDps
-    out.band = "below P25"
-    for _, bd in ipairs(I.BANDS) do
-      if b[bd[1]] and out.you >= b[bd[1]] then out.band = bd[2]; break end
+    -- (6.0.1) placed only on fights like theirs (direct): raid bosses for raid kills, dungeons for
+    -- dungeon pulls. Otherwise your number is shown, not placed: "contextual" when most of your
+    -- seconds were in other instances, "approximate" when out in the world (or not recorded: before 6.0.1).
+    local FR = ns.FightRecorder
+    local sp = specOf(ctx)
+    local P = sp and sp.profiles[profile]
+    local direct = FR.ContextTotals(P, I.DIRECT[context])
+    if direct.fights >= I.PROFILE_MIN and direct.dps then
+      out.match, out.you, out.youFights = "direct", direct.dps, direct.fights
+      out.band = "below P25"
+      for _, bd in ipairs(I.BANDS) do
+        if b[bd[1]] and out.you >= b[bd[1]] then out.band = bd[2]; break end
+      end
+    else
+      local near = FR.ContextTotals(P, I.CONTEXTUAL[context])
+      out.match = (row.totalSeconds or 0) > 0 and near.seconds >= 0.5 * row.totalSeconds and "contextual" or "approximate"
+      out.you, out.youFights = row.seenDps, row.fights
+      out.why = string.format("fewer than %d of your fights were %s, as theirs are", I.PROFILE_MIN, I.WHERE[context])
     end
   end
   return out
 end
+-- (6.0.1) which of your fights are like the reference's (direct), or near them (contextual)
+I.DIRECT = { raid = { "boss" }, small = { "dungeon" }, large = { "dungeon" } }
+I.CONTEXTUAL = { raid = { "raid", "dungeon" }, small = { "raid", "boss" }, large = { "raid", "boss" } }
+I.WHERE = { raid = "on raid bosses", small = "in dungeons", large = "in dungeons" }
 
 I.VERDICT_TEXT = {
   few = "not enough of your fights yet",

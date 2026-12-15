@@ -153,7 +153,7 @@ FR.CONFIDENCE_MIN = 3     -- fights before any confidence
 -- of them): healing a second is the healing over those, never over seconds it wasn't read in
 local function newProfile()
   return { fights = 0, weight = 0, duration = 0, active = 0, learnedAt = 0, rates = {}, strikes = {}, physical = {},
-    abilities = {}, observedActive = 0, observedDuration = 0, totems = {}, recent = {}, healSeconds = 0 }
+    abilities = {}, observedActive = 0, observedDuration = 0, totems = {}, recent = {}, healSeconds = 0, contexts = {} }
 end
 FR.NewProfile = newProfile
 local function newSpec()
@@ -171,6 +171,9 @@ local function decay(P, x)
   for _, ph in pairs(P.physical) do ph.k = ph.k * x end
   for n, u in pairs(P.totems or {}) do P.totems[n] = u * x end
   for _, ab in pairs(P.abilities) do ab.damage, ab.healing, ab.casts = ab.damage * x, ab.healing * x, ab.casts * x end
+  for _, C in pairs(P.contexts or {}) do
+    C.seconds, C.damage, C.healing, C.healSeconds = C.seconds * x, C.damage * x, C.healing * x, C.healSeconds * x
+  end
 end
 
 -- the fight seconds a profile's casts were counted over (test13 kept only the auto-attacking seconds:
@@ -184,7 +187,7 @@ end
 -- what the recorder writes is started over (and a rotation learned from it with it); a store that
 -- isn't one at all is dropped. Returns how many parts were started over.
 local NUMS = { "fights", "weight", "duration", "active", "learnedAt", "observedActive", "healSeconds" }
-local TABLES = { "rates", "strikes", "physical", "abilities", "recent" }
+local TABLES = { "rates", "strikes", "physical", "abilities", "recent", "contexts" }
 local function goodProfile(P)
   if type(P) ~= "table" then return false end
   for _, k in ipairs(NUMS) do if P[k] ~= nil and type(P[k]) ~= "number" then return false end end
@@ -210,6 +213,42 @@ function FR.CheckStore(db)
   return n
 end
 ns.Database.CHECKS[#ns.Database.CHECKS + 1] = FR.CheckStore
+
+-- (6.0.1) where a fight was: "world", "dungeon", "raid" (not a boss), "boss" (a raid boss: an encounter
+-- began while in a raid), "pvp", or "unknown" (not read, or from before 6.0.1). GetInstanceInfo's
+-- instanceType (Forever's API docs: Blizzard_APIDocumentationGenerated/InstanceDocumentation.lua) and
+-- ENCOUNTER_START (EncounterInfoDocumentation.lua); neither is checked in game yet (/eqn status shows
+-- what was read).
+FR.CONTEXTS = { "world", "dungeon", "raid", "boss", "pvp", "unknown" }
+FR.INSTANCE_KIND = { none = "world", party = "dungeon", raid = "raid", pvp = "pvp", arena = "pvp" }
+function FR.Where()
+  local ok, _, itype = Compat.Call("GetInstanceInfo")
+  if not ok or type(itype) ~= "string" then return "unknown" end
+  return FR.INSTANCE_KIND[itype] or "unknown"
+end
+-- the context a fight is kept under: where = { cx, boss } (nil: unknown)
+function FR.ContextKey(where)
+  local cx = where and where.cx
+  if cx == "raid" and where.boss then return "boss" end
+  for _, k in ipairs(FR.CONTEXTS) do if k == cx then return cx end end
+  return "unknown"
+end
+-- a profile's fights in some contexts: { seconds, damage, healing, healSeconds, fights, dps, hps }
+-- (kinds: a list of context keys, or nil for all)
+function FR.ContextTotals(P, kinds)
+  local out = { seconds = 0, damage = 0, healing = 0, healSeconds = 0, fights = 0 }
+  local want
+  if kinds then want = {}; for _, k in ipairs(kinds) do want[k] = true end end
+  for k, C in pairs(P and P.contexts or {}) do
+    if not want or want[k] then
+      out.seconds, out.damage, out.fights = out.seconds + C.seconds, out.damage + C.damage, out.fights + (C.fights or 0)
+      out.healing, out.healSeconds = out.healing + C.healing, out.healSeconds + C.healSeconds
+    end
+  end
+  if out.seconds > 0 then out.dps = out.damage / out.seconds end
+  if out.healSeconds > 0 then out.hps = out.healing / out.healSeconds end
+  return out
+end
 
 -- your spec's learned data (db.personal), made when create
 function FR.Spec(db, key, create)
@@ -420,8 +459,9 @@ end
 -- was learned, and why the fight wasn't learned into the single-target profile when it wasn't
 -- ("uptime", "unknown": no enemy count, or the profile it went to: "small", "large").
 --   casts: { [name] = casts } counted in the fight (nil: not counted); conf: the enemy count's
---   confidence (FR.EnemyCount; nil: high)
-function FR.Add(ctx, key, dmg, heal, duration, enemies, casts, conf)
+--   confidence (FR.EnemyCount; nil: high); where: { cx = FR.Where()'s kind, boss = an encounter was
+--   on } (nil: unknown)
+function FR.Add(ctx, key, dmg, heal, duration, enemies, casts, conf, where)
   local db = ns.db
   local Ev = ns.Evaluator
   local spec = FR.Spec(db, key, true)
@@ -493,6 +533,13 @@ function FR.Add(ctx, key, dmg, heal, duration, enemies, casts, conf)
   P.fights, P.weight = P.fights + 1, P.weight + w
   P.duration, P.active = P.duration + duration * w, P.active + active * w
   if heal then P.healSeconds = (P.healSeconds or 0) + duration * w end
+  -- (6.0.1) where: each context's damage and healing over its own seconds (fights: a plain count)
+  local cxKey = FR.ContextKey(where)
+  P.contexts = P.contexts or {}
+  local C = P.contexts[cxKey] or { seconds = 0, damage = 0, healing = 0, healSeconds = 0, fights = 0 }
+  P.contexts[cxKey] = C
+  C.seconds, C.damage, C.fights = C.seconds + duration * w, C.damage + dTotal * w, C.fights + 1
+  if heal then C.healing, C.healSeconds = C.healing + (hTotal or 0) * w, C.healSeconds + duration * w end
   for n, r in pairs(one.rates) do P.rates[n] = (P.rates[n] or 0) + r * active * w end
   for n, r in pairs(one.strikes) do P.strikes[n] = (P.strikes[n] or 0) + r * active * w end
   P.totems = P.totems or {}
@@ -524,7 +571,8 @@ function FR.Add(ctx, key, dmg, heal, duration, enemies, casts, conf)
     enemies = enemies, conf = conf or "high", outlier = outlier or nil, outD = outD or nil, outH = outH or nil, w = w,
     ds = ds, hs = hs, level = ctx.state and ctx.state.level,
     tf = build and build.fp, tp = build and build.points, gf = gear and gear.fp, gw = gear and gear.weapons,
-    d = r2(dist), limit = r2(limit), dH = primary ~= "hs" and r2(dH) or nil })
+    d = r2(dist), limit = r2(limit), dH = primary ~= "hs" and r2(dH) or nil,
+    cx = cxKey, boss = where and where.boss or nil })
   while #P.recent > FR.RING do table.remove(P.recent) end
   if pname ~= "single" then
     tell(pname)
@@ -613,6 +661,27 @@ function FR.AddHealSeconds(db)
 end
 ns.Database.MIGRATIONS[5] = FR.AddHealSeconds
 
+-- migration 6 (6.0.1): profiles from before contexts were kept get them, all "unknown" (where those
+-- fights were wasn't recorded), so they're never taken for raid bosses or dungeons. Once.
+function FR.AddContexts(db)
+  local n = 0
+  for _, spec in pairs(db.personal and db.personal.specs or {}) do
+    for _, P in pairs(spec.profiles or {}) do
+      if type(P) == "table" and P.contexts == nil then
+        P.contexts = {}
+        if (P.fights or 0) > 0 and (P.duration or 0) > 0 then
+          local t = FR.Totals(P)
+          P.contexts.unknown = { seconds = P.duration, damage = t.damage, healing = t.healing,
+            healSeconds = P.healSeconds or P.duration, fights = P.fights }
+        end
+        n = n + 1
+      end
+    end
+  end
+  return n
+end
+ns.Database.MIGRATIONS[6] = FR.AddContexts
+
 -- Retrain (5.3.2): forget what was learned for this class and spec (the fight log, the rotation,
 -- and /eqn measure's measurements of it), to learn again from the next fights. Until then the
 -- rotation is the default one again (Warcraft Logs, assumed, or none). Returns true if anything went.
@@ -693,7 +762,9 @@ function FR.OnCombatEnd()
   FR.counts = { meter = meterN, plates = platesN }
   local casts = FR.lastCasts
   FR.lastCasts = nil
-  if db.learn then FR.Add(ctx, key, dmg, heal, sess.duration, enemies, casts, conf) end
+  local where = FR.lastWhere
+  FR.lastWhere = nil
+  if db.learn then FR.Add(ctx, key, dmg, heal, sess.duration, enemies, casts, conf, where) end
   FR.counts = nil
   if db.share then FR.Share(ctx, dmg, heal, sess.duration) end
 end
@@ -761,13 +832,22 @@ Events.On("UNIT_SPELLCAST_SUCCEEDED", "fightCasts", function(_, unit, _, spellID
 
 -- your own combat timer: a meter session longer than the combat that just ended isn't that fight
 local combatStart
+-- (6.0.1) where this combat is, read as it starts; a boss when an encounter was on during it
+local fightWhere, encounterOn
+Events.On("ENCOUNTER_START", "fights", function()
+  encounterOn = true
+  if fightWhere then fightWhere.boss = true end
+end)
+Events.On("ENCOUNTER_END", "fights", function() encounterOn = nil end)
 Events.On("PLAYER_REGEN_DISABLED", "fights", function()
   combatStart = GetTime(); hit = {}; FR.plateEnemies = nil
   counting = { byName = {}, hidden = 0 }; FR.lastCasts = nil
+  fightWhere = { cx = FR.Where(), boss = encounterOn or nil }
 end)
 Events.On("PLAYER_REGEN_ENABLED", "fights", function()
   FR.combatLength = combatStart and (GetTime() - combatStart) or nil
   combatStart = nil
+  FR.lastWhere, fightWhere = fightWhere, nil
   FR.plateEnemies = FR.PlateCount()
   hit = nil
   FR.lastCasts = counting and counting.hidden == 0 and counting.byName or nil

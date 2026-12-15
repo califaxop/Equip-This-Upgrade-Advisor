@@ -49,7 +49,7 @@ function MOCK.Reset()
   PRINTS = {}
   MOCK.cached, MOCK.requested = {}, {}
   MOCK.inCombat, MOCK.statsSecret, MOCK.aurasSecret, MOCK.noTalents, MOCK.windfury = false, false, false, nil, nil
-  MOCK.meter = nil
+  MOCK.meter, MOCK.instanceType, MOCK.instanceName = nil, nil, nil
   EquipThisNextDB = nil
 end
 function MOCK.RunTimers()
@@ -71,6 +71,9 @@ SlashCmdList = {}
 function UnitName() return "Thrall" end
 function GetRealmName() return "Forever" end
 function UnitGUID() return "Player-1-0001" end
+-- (6.0.1) where you are: name, instanceType, difficultyID, difficultyName, maxPlayers, dynamicDifficulty,
+-- isDynamic, instanceID, instanceGroupSize, lfgDungeonID, hasWorldTier (Forever's API docs)
+function GetInstanceInfo() return MOCK.instanceName or "Kalimdor", MOCK.instanceType or "none", 0, "", 0, 0, false, 1, 0, nil, false end
 function UnitClass() return "Shaman", "SHAMAN", 7 end
 function UnitRace() return "Orc", "Orc", 2 end
 function UnitLevel() return MOCK.level or 42 end

@@ -1023,6 +1023,18 @@ end
 
 -- (6.0 M5) "\nDamage a second, players of your spec: P25 459 / median 603 / P75 721 / P90 847 (96 players). Yours: 512 (P25 to the median)."
 local BENCH_WHERE = { raid = "on raid bosses", single = "in pulls of 1 enemy", small = "in pulls of 2-3 enemies", large = "in pulls of 4+ enemies" }
+-- " Yours: 512 (P25 to the median)." when placed among fights like yours (6.0.1: direct); else your
+-- number, not placed, and why
+local MATCH_TEXT = { contextual = "your fights were mostly in other instances", approximate = "your fights were mostly out in the world, or from before Equip This! kept where" }
+function MB.YoursText(b)
+  if b.you and b.band then return string.format(" Yours: %s (%s).", Num(b.you, 0), b.band) end
+  if b.you then
+    return string.format(" Yours: %s, %snot placed: %s (%s).|r", Num(b.you, 0), DIM, b.why or "", MATCH_TEXT[b.match] or "")
+  end
+  if b.why then return DIM .. " Yours isn't placed: " .. b.why .. ".|r" end
+  return ""
+end
+
 local function Pct(v) return v and string.format("%.0f%%", v * 100) or "?" end
 -- (6.0.1) a tank: next to tanks of the spec only; the swings they avoided and blocked, and yours from the sheet
 function MB.TankText(b)
@@ -1035,8 +1047,7 @@ function MB.TankText(b)
   if b.enough then
     local s = string.format("Damage a second of tanks of your spec on raid bosses: P25 %s / median %s / P75 %s%s %s(%d tanks, %d fights)|r.",
       Num(r.p25, 0), Num(r.p50, 0), Num(r.p75, 0), r.p90 and (" / P90 " .. Num(r.p90, 0)) or "", DIM, r.n or 0, r.fights or 0)
-    if b.you then s = s .. string.format(" Yours: %s (%s).", Num(b.you, 0), b.band)
-    elseif b.why then s = s .. DIM .. " Yours isn't placed: " .. b.why .. ".|r" end
+    s = s .. MB.YoursText(b)
     L[#L + 1] = s
   else
     L[#L + 1] = DIM .. string.format("Damage a second of tanks of your spec on raid bosses: only %d tank(s) logged, too few for a spread.|r", r.n or 0)
@@ -1065,11 +1076,7 @@ function MB.BenchText(b)
   end
   local s = string.format("%s of players of your spec %s: P25 %s / median %s / P75 %s%s %s(%d players, %d fights)|r.", what, BENCH_WHERE[b.context] or "",
     Num(r.p25, 0), Num(r.p50, 0), Num(r.p75, 0), r.p90 and (" / P90 " .. Num(r.p90, 0)) or "", DIM, r.n, r.fights or 0)
-  if b.you then
-    s = s .. string.format(" Yours: %s (%s).", Num(b.you, 0), b.band)
-  elseif b.why then
-    s = s .. DIM .. " Yours isn't placed: " .. b.why .. ".|r"
-  end
+  s = s .. MB.YoursText(b)
   return "\n" .. s .. "\n" .. DIM .. "For context: they have raid buffs, other gear and other fights.|r"
 end
 

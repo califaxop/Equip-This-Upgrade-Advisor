@@ -276,3 +276,83 @@ T.Test("6.0.1 E: the gear fingerprint tells weapons, trinkets and set pieces apa
   h = ns.Insights.History(c, single())
   T.Eq(h.unknownGear, 1); T.Ok(ns.Insights.HistoryText(h):find("without a record"))
 end)
+
+-- Group D: where a fight was ------------------------------------------------------------------
+T.Test("6.0.1 D: where a fight is: the instance's type, a raid boss when an encounter is on; unreadable is unknown", function()
+  for itype, want in pairs({ none = "world", party = "dungeon", raid = "raid", pvp = "pvp", arena = "pvp", scenario = "unknown" }) do
+    MOCK.instanceType = itype
+    T.Eq(FR.Where(), want, itype)
+  end
+  local real = GetInstanceInfo
+  GetInstanceInfo = nil
+  T.Eq(FR.Where(), "unknown", "missing in this client")
+  GetInstanceInfo = real
+  -- a raid fight with an encounter starting during it; one where it started just before the pull;
+  -- trash after the boss
+  MOCK.instanceType = "raid"
+  MOCK.Fire("PLAYER_REGEN_DISABLED"); MOCK.Fire("ENCOUNTER_START", 1, "Boss", 3, 20); MOCK.Fire("PLAYER_REGEN_ENABLED")
+  T.Ok(FR.lastWhere.cx == "raid" and FR.lastWhere.boss, "boss during combat")
+  MOCK.Fire("ENCOUNTER_END", 1, "Boss", 3, 20, 1, {})
+  MOCK.Fire("ENCOUNTER_START", 2, "Boss 2", 3, 20); MOCK.Fire("PLAYER_REGEN_DISABLED"); MOCK.Fire("PLAYER_REGEN_ENABLED")
+  T.Ok(FR.lastWhere.boss, "encounter on at the pull")
+  MOCK.Fire("ENCOUNTER_END", 2, "Boss 2", 3, 20, 1, {})
+  MOCK.Fire("PLAYER_REGEN_DISABLED"); MOCK.Fire("PLAYER_REGEN_ENABLED")
+  T.Ok(FR.lastWhere.cx == "raid" and not FR.lastWhere.boss, "trash")
+  T.Eq(FR.ContextKey({ cx = "raid", boss = true }), "boss"); T.Eq(FR.ContextKey({ cx = "dungeon", boss = true }), "dungeon")
+  T.Eq(FR.ContextKey(nil), "unknown"); T.Eq(FR.ContextKey({ cx = "moon" }), "unknown")
+  MOCK.instanceType, FR.lastWhere = nil, nil
+  MOCK.RunTimers()
+end)
+
+T.Test("6.0.1 D: each context keeps its own damage over its own seconds; together they're the profile's; the fight says where", function()
+  fresh()
+  FR.Add(ctx, key, play(30), {}, 30, 1, nil, "high", { cx = "world" })
+  FR.Add(ctx, key, play(60, nil, 2), {}, 60, 1, nil, "high", { cx = "raid", boss = true })
+  FR.Add(ctx, key, play(40), nil, 40, 1, nil, "high", { cx = "dungeon", boss = true })
+  local P = single()
+  T.Ok(P.contexts.world and P.contexts.boss and P.contexts.dungeon and not P.contexts.raid)
+  T.Eq(P.contexts.boss.fights, 1); T.Eq(P.contexts.dungeon.healSeconds, 0, "healing not read: no healing seconds")
+  local all, tot = FR.ContextTotals(P), FR.Totals(P)
+  T.Near(all.damage, tot.damage, 1e-6); T.Near(all.seconds, tot.seconds, 1e-6); T.Eq(all.fights, 3)
+  local boss = FR.ContextTotals(P, { "boss" })
+  T.Ok(boss.dps > FR.ContextTotals(P, { "world" }).dps * 1.5, "the boss fight hit twice as hard")
+  T.Ok(P.recent[1].cx == "dungeon" and P.recent[1].boss and P.recent[2].cx == "boss" and P.recent[3].cx == "world")
+  FR.Add(ctx, key, play(30), {}, 30, 1, nil, "high")
+  T.Eq(P.recent[1].cx, "unknown", "no place given: unknown")
+end)
+
+T.Test("6.0.1 D: you're placed among their fights only on fights like theirs (raid bosses / dungeons); else shown, not placed", function()
+  fresh()
+  local I = ns.Insights
+  local p60 = DB.Copy(ns.profile); p60.identity.level = 60
+  local c60 = Ev.Context(p60, { targetOffset = 0, maxLevel = 60 })
+  local b0 = ns.Reference.Benchmark(key, "raid")
+  for _ = 1, 4 do FR.Add(ctx, key, play(30), {}, 30, 1, nil, "high", { cx = "raid" }) end
+  local b = I.Benchmark(c60, "single")
+  T.Ok(b0 and b.you and not b.band and b.match == "contextual", "raid trash: near theirs, not placed")
+  fresh()
+  for _ = 1, 4 do FR.Add(ctx, key, play(30), {}, 30, 1, nil, "high", { cx = "world" }) end
+  b = I.Benchmark(c60, "single")
+  T.Ok(b.you and not b.band and b.match == "approximate", "out in the world")
+  for _ = 1, 3 do FR.Add(ctx, key, play(30), {}, 30, 1, nil, "high", { cx = "raid", boss = true }) end
+  b = I.Benchmark(c60, "single")
+  T.Ok(b.band and b.match == "direct" and b.youFights == 3, "three raid bosses: placed on those alone")
+end)
+
+T.Test("6.0.1 I: 6.0.0's profiles get their fights under unknown once (migration 6), so they're never taken for raid bosses", function()
+  fresh()
+  for _ = 1, 3 do FR.Add(ctx, key, play(30), {}, 30, 1, nil, "high", { cx = "raid", boss = true }) end
+  local P = single()
+  local tot = FR.Totals(P)
+  P.contexts = nil
+  local empty = FR.Spec(ns.db, key).profiles.large
+  empty.contexts = nil
+  T.Ok(FR.AddContexts(ns.db) >= 2)
+  T.Ok(P.contexts.unknown and not P.contexts.boss and P.contexts.unknown.fights == 3)
+  T.Near(P.contexts.unknown.damage, tot.damage, 1e-6); T.Near(P.contexts.unknown.seconds, tot.seconds, 1e-6)
+  T.Ok(type(empty.contexts) == "table" and next(empty.contexts) == nil, "no fights: none")
+  T.Eq(FR.AddContexts(ns.db), 0, "once")
+  T.Ok(not ns.Insights.Benchmark(ctx, "single").band, "not placed among raid bosses")
+  P.contexts = "bad"
+  T.Ok(FR.CheckStore(ns.db) >= 1 and not FR.Spec(ns.db, key), "a broken one starts the spec over")
+end)

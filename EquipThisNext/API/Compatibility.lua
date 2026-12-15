@@ -76,6 +76,8 @@ Compat.KNOWN = {
   ["C_DamageMeter.GetAvailableCombatSessions"] = "docs", ["C_DamageMeter.GetCombatSessionSourceFromID"] = "docs",
   ["C_DamageMeter.GetCombatSessionFromID"] = "docs", ["C_DamageMeter.GetCombatSessionSourceFromType"] = "docs",
   ["C_DamageMeter.GetSessionDurationSeconds"] = "docs", ["C_DamageMeter.ResetAllCombatSessions"] = "docs",
+  -- (6.0.1) where a fight is (FightRecorder.Where; ENCOUNTER_START marks a boss)
+  ["GetInstanceInfo"] = "docs",
   -- milestone 6: profiling and memory
   ["debugprofilestop"] = "docs", ["UpdateAddOnMemoryUsage"] = "docs", ["GetAddOnMemoryUsage"] = "docs",
 }
