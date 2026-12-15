@@ -133,7 +133,10 @@ function B.Learning()
   local log = Eng.Personal.FightLog(Eng.db, key)
   local n = (log and log.current and log.fights) or 0
   if n >= FR.LEARN_AFTER then return nil end
-  return { fights = math.floor(n), need = FR.LEARN_AFTER, relearn = rot ~= nil }
+  -- (6.0.1) the rotation in use was learned with other talents (a respec): until the new one's learned
+  local now = FR.TalentBuild and FR.TalentBuild(Eng.profile)
+  local newTalents = rot and rot.build and now and rot.build ~= now.fp or nil
+  return { fights = math.floor(n), need = FR.LEARN_AFTER, relearn = rot ~= nil, newTalents = newTalents }
 end
 -- Retrain (5.3.2): forget your rotation for this spec and learn it again from your next fights.
 -- ask = true: asks first (the settings' button, /eqt retrain).
@@ -154,6 +157,9 @@ end
 function B.LearningText()
   local l = B.Learning()
   if not l then return nil end
+  if l.newTalents then
+    return format("Relearning your rotation for your new talents: %d of %d fights (until then, the one from your previous talents)", l.fights, l.need)
+  end
   return format("%s your rotation from your fights: %d of %d", l.relearn and "Relearning" or "Learning", l.fights, l.need)
 end
 

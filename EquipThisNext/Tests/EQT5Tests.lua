@@ -580,3 +580,16 @@ T.Test("5.7.1: the tooltip's enchant lines: what each enchant adds for your buil
   local B = ns.Bridge
   T.Ok(B.SAME == 0.2)
 end)
+
+T.Test("6.0.1 M5: on Shift after a respec: relearning for your new talents, the previous talents' rotation used until then", function()
+  local ns = loadEQT(nil)
+  local B, Eng = ns.Bridge, ns.Engine
+  local key = Eng.Evaluator.RotationKey(Eng.profile)
+  local now = Eng.FightRecorder.TalentBuild(Eng.profile)
+  T.Ok(now and now.fp, "the mock's talents read")
+  Eng.db.personal = nil
+  Eng.db.rotation = { [key] = { auto = true, source = "measured", build = "00000000", rates = {}, strikes = {} } }
+  T.Eq(B.LearningText(), "Relearning your rotation for your new talents: 0 of 10 fights (until then, the one from your previous talents)")
+  Eng.db.rotation[key].build = now.fp
+  T.Eq(B.LearningText(), "Relearning your rotation from your fights: 0 of 10", "same talents: as before")
+end)

@@ -951,13 +951,16 @@ function MB.ProfileText(pr, name)
     if x.seenDps then
       -- (6.0.1) all the damage over all the time (a long fight weighs more than a short one), and the
       -- middle fight's apart
-      L[#L + 1] = string.format("In your fights: %s%s|r damage a second %s(all their damage over all their time, as a damage meter shows it: the target's armor and time not attacking included%s).|r",
+      L[#L + 1] = MB.SourceTag("Observed") .. "  " .. string.format("In your fights: %s%s|r damage a second %s(all their damage over all their time, as a damage meter shows it: the target's armor and time not attacking included%s).|r",
         WHITE, Num(x.seenDps, 0), DIM,
         x.medianDps and (x.medianOf or 0) >= 2 and string.format("; your middle fight of the last %d: %s", x.medianOf, Num(x.medianDps, 0)) or "")
     end
     if x.seenHps then
-      L[#L + 1] = string.format("Healing: %s%s|r a second %s(all your healing over the time it was read in, as Blizzard's meter counts it%s).|r", WHITE, Num(x.seenHps, 0), DIM,
+      L[#L + 1] = MB.SourceTag("Observed") .. "  " .. string.format("Healing: %s%s|r a second %s(all your healing over the time it was read in, as Blizzard's meter counts it%s).|r", WHITE, Num(x.seenHps, 0), DIM,
         x.medianHps and string.format("; your middle fight: %s", Num(x.medianHps, 0)) or "")
+    end
+    if pr.healer and not x.seenHps then
+      L[#L + 1] = MB.SourceTag("Unavailable") .. "  " .. DIM .. "Healing: not read from Blizzard's meter in these fights (never counted as none).|r"
     end
     local dt = MB.DimsText(x.dims, { "rotation", "damage", "healing" })
     if dt then L[#L + 1] = dt end
@@ -967,7 +970,7 @@ function MB.ProfileText(pr, name)
       -- (test23) over the whole fight, next to yours: the model's number while attacking counted every
       -- spell as if you were in melee throughout (1,355.8 against your 248 in a caster-heavy pack)
       local part = x.attacking and x.attacking < 0.95 and x.attacking > 0
-      L[#L + 1] = string.format("The model, playing as you did here: %s~%s|r damage a second %s(over the whole fight, before the target's armor%s).|r",
+      L[#L + 1] = MB.SourceTag("Inferred") .. "  " .. string.format("The model, playing as you did here: %s~%s|r damage a second %s(over the whole fight, before the target's armor%s).|r",
         WHITE, Num(x.modelDps * (part and x.attacking or 1), 0), DIM,
         part and string.format("; you were auto-attacking ~%d%% of it", math.floor(x.attacking * 100 + 0.5)) or "")
     elseif x.fights < min then
@@ -1062,13 +1065,13 @@ local function Pct(v) return v and string.format("%.0f%%", v * 100) or "?" end
 -- (6.0.1) a tank: next to tanks of the spec only; the swings they avoided and blocked, and yours from the sheet
 function MB.TankText(b)
   if b.none then
-    return "\n" .. DIM .. (b.profile == "single" and "No tanks of your spec logged on raid bosses yet: nothing to compare your tanking with."
+    return "\n" .. MB.SourceTag("Unavailable") .. "  " .. DIM .. (b.profile == "single" and "No tanks of your spec logged on raid bosses yet: nothing to compare your tanking with."
       or "Tanks were left out of the logged dungeon pulls: nothing to compare your tanking with here.")
       .. " Damage dealers' numbers are never used for a tank.|r"
   end
   local r, L = b.ref, {}
   if b.enough then
-    local s = string.format("Damage a second of tanks of your spec on raid bosses: P25 %s / median %s / P75 %s%s %s(%d tanks, %d fights)|r.",
+    local s = MB.SourceTag("Warcraft Logs") .. "  " .. string.format("Damage a second of tanks of your spec on raid bosses: P25 %s / median %s / P75 %s%s %s(%d tanks, %d fights)|r.",
       Num(r.p25, 0), Num(r.p50, 0), Num(r.p75, 0), r.p90 and (" / P90 " .. Num(r.p90, 0)) or "", DIM, r.n or 0, r.fights or 0)
     s = s .. MB.YoursText(b)
     L[#L + 1] = s
@@ -1077,9 +1080,9 @@ function MB.TankText(b)
   end
   local function swings(label, d, mine)
     if not (d and d.p50) or (d.p75 or 0) == 0 then return end
-    L[#L + 1] = string.format("%s: median %s%s %s(%d tanks)|r.%s", label, Pct(d.p50),
+    L[#L + 1] = MB.SourceTag("Warcraft Logs") .. "  " .. string.format("%s: median %s%s %s(%d tanks)|r.%s", label, Pct(d.p50),
       d.p25 and d.p75 and string.format(" (P25 %s to P75 %s)", Pct(d.p25), Pct(d.p75)) or "", DIM, d.n or 0,
-      mine and string.format(" Your sheet: %s (estimated).", Pct(mine)) or "")
+      mine and string.format(" Your sheet: %s (%s, estimated).", Pct(mine), MB.SourceTag("Inferred")) or "")
   end
   local sh = b.sheet or {}
   swings("Boss swings avoided (miss, dodge, parry)", b.avoid, sh.avoid)
@@ -1098,7 +1101,7 @@ function MB.BenchText(b)
   if not b.enough then
     return "\n" .. DIM .. string.format("%s %s: only %d player(s) logged, too few for a spread.|r", what, BENCH_WHERE[b.context] or "", r.n or 0)
   end
-  local s = string.format("%s of players of your spec %s: P25 %s / median %s / P75 %s%s %s(%d players, %d fights)|r.", what, BENCH_WHERE[b.context] or "",
+  local s = MB.SourceTag("Warcraft Logs") .. "  " .. string.format("%s of players of your spec %s: P25 %s / median %s / P75 %s%s %s(%d players, %d fights)|r.", what, BENCH_WHERE[b.context] or "",
     Num(r.p25, 0), Num(r.p50, 0), Num(r.p75, 0), r.p90 and (" / P90 " .. Num(r.p90, 0)) or "", DIM, r.n, r.fights or 0)
   s = s .. MB.YoursText(b)
   local dt = MB.DimsText(b.dims, { "placement", "reference" })

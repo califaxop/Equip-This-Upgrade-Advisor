@@ -1549,7 +1549,7 @@ T.Test("6.0.1 H: Model Breakdown: a tank next to tanks of the spec (damage, swin
   t = plain(MB.BenchText(b))
   T.Ok(t:find("tanks of your spec on raid bosses: P25 204 / median 249 / P75 306 / P90 383", 1, true), t)
   T.Ok(t:find("Yours: 250 (the median to P75)", 1, true), t)
-  T.Ok(t:find("avoided (miss, dodge, parry): median 33% (P25 27% to P75 41%)", 1, true) and t:find("Your sheet: 31% (estimated)", 1, true), t)
+  T.Ok(t:find("avoided (miss, dodge, parry): median 33% (P25 27% to P75 41%)", 1, true) and t:find("Your sheet: 31% (Inferred, estimated)", 1, true), t)
   T.Ok(t:find("blocked: median 47%", 1, true) and t:find("level 63 attacker", 1, true) and t:find("no threat", 1, true), t)
   -- bears don't block: no blocked line
   b.block = { n = 31, p25 = 0, p50 = 0, p75 = 0 }
@@ -1579,4 +1579,23 @@ T.Test("6.0.1 G: Model Breakdown: a healer's healing a second next to healers', 
   T.Ok(t:find("Healing a second of players of your spec on raid bosses: P25 302", 1, true) and t:find("Yours: 400 (the median to P75)", 1, true), t)
   T.Ok(t:find("leaves out overhealing (Warcraft Logs)", 1, true) and t:find("/eqn probe heal", 1, true), t)
   T.Ok(not plain(MB.BenchText({ context = "raid", metric = "dps", ref = ref, enough = true })):find("overhealing", 1, true), "not for damage")
+end)
+
+T.Test("6.0.1 M5: each number says where it's from: yours (Observed), Warcraft Logs, the model (Inferred), or Unavailable", function()
+  local ns = loadEQT()
+  local MB = ns.ModelBreakdown
+  local pr = { healer = true, list = { { name = "single", label = "Single target", fights = 4, seconds = 30, seenDps = 300, modelDps = 350, attacking = 1,
+    gear = true, dims = { damage = { level = "moderate" } } } } }
+  local t = plain(MB.ProfileText(pr, "single"))
+  T.Ok(t:find("Observed  In your fights: 300", 1, true), t)
+  T.Ok(t:find("Inferred  The model, playing as you did here", 1, true), t)
+  T.Ok(t:find("Unavailable  Healing: not read", 1, true), "a healer with no healing read: unavailable, not 0")
+  pr.list[1].seenHps = 410
+  t = plain(MB.ProfileText(pr, "single"))
+  T.Ok(t:find("Observed  Healing: 410", 1, true) and not t:find("Unavailable", 1, true), t)
+  pr.healer = nil; pr.list[1].seenHps = nil
+  T.Ok(not plain(MB.ProfileText(pr, "single")):find("Healing", 1, true), "not a healer: no healing line")
+  local ref = { n = 96, fights = 181, p25 = 459, p50 = 603, p75 = 721 }
+  T.Ok(plain(MB.BenchText({ context = "raid", metric = "dps", ref = ref, enough = true })):find("Warcraft Logs  Damage a second of players", 1, true))
+  T.Ok(plain(MB.BenchText({ tank = true, none = true, profile = "single" })):find("Unavailable  No tanks", 1, true))
 end)

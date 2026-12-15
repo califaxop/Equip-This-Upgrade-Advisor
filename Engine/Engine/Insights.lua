@@ -121,7 +121,7 @@ function I.Profiles(ctx)
   local FR = ns.FightRecorder or {}
   local sp, key = specOf(ctx)
   local log = ns.Personal.FightLog(db(), key)
-  local out = { list = {}, key = key }
+  local out = { list = {}, key = key, healer = (ctx.healer and not ctx.tank) or nil }
   for _, name in ipairs(FR.PROFILES or { "single", "small", "large" }) do
     local P = sp and sp.profiles[name]
     local x = { name = name, label = I.PROFILE_LABELS[name], fights = 0, gear = name == "single" }
