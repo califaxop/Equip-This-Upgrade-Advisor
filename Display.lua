@@ -16,7 +16,8 @@ local function Named(link)
 end
 
 local function pct(x) return x and format("%s%+.1f%%|r", x >= 0 and GREEN or RED, x) or nil end
--- the separate numbers under the verdict: "DPS +5.1%  EHP -0.3%"
+-- every number (5.7.1: Shift's "All numbers:" line; the tooltip itself has the ones your build counts):
+-- "DPS +5.1%  EHP -0.3%"
 -- (a metric the item moves less than 1 % either way is left out: "HPS -0.4%"; 5.3.4 left out
 -- only 0.0 %. The same 0.2 % as a Sidegrade verdict: Bridge.SAME. Shift's "From:" keeps them.)
 local function moves(v) return v and math.abs(v) >= B.SAME end
@@ -56,10 +57,44 @@ function D.BuildMix()
   return format("%d%% %s / %d%% survival", (1 - t) * 100 + 0.5, word, t * 100 + 0.5)
 end
 
--- The lines for an item, in order (5.0):
---   1. what it's tried with: "paired with [Savage Boar's Guard] (bags)", else "vs [Rage of the Storm]"
---   2. the numbers, apart: "DPS -20.3%  ·  EHP +19.0%"
---   3. the verdict for your build, labelled: "Downgrade -12.4% vs [Rage of the Storm] for your build (75% damage / 25% survival)"
+-- (5.7.1) a stat change as the item's own words: "+9 Spell Damage", "-56 Armor", "+1% Hit"
+local STAT_WORDS = { WEAPON = "weapon damage and speed", EFFECTS = "item effects" }
+function D.StatChange(stat, amount)
+  if STAT_WORDS[stat] then return STAT_WORDS[stat] end
+  local a = tonumber(amount) or 0
+  local r = math.floor(a + 0.5)
+  local n = math.abs(a - r) < 0.05 and format("%+d", r) or format("%+.1f", a)
+  local name = B.StatName(stat)
+  if name:sub(-2) == " %" then return n .. "% " .. name:sub(1, -3) end
+  return n .. " " .. name
+end
+
+-- (5.7.1) the numbers your build counts, each with the 2 stats that move it most:
+--   "DPS +0.8%  (+9 Spell Damage, -12 Agility)"   "EHP -7.9%  (-26 Stamina, -56 Armor)"
+-- (each stat green when it helps that number, red when it hurts; a number moved less than the
+-- Sidegrade 0.2 % is left out)
+local LABEL = { dps = "DPS", hps = "HPS", tps = "Threat", ehp = "EHP" }
+function D.CountedLines(c)
+  local L = {}
+  for _, e in ipairs(c.counted or {}) do
+    if moves(e.pct) then
+      local by = {}
+      for i = 1, math.min(2, #(e.by or {})) do
+        local d = e.by[i]
+        by[#by + 1] = (d.pct > 0 and GREEN or RED) .. D.StatChange(d.stat, d.amount) .. "|r"
+      end
+      local l = (LABEL[e.key] or e.key) .. " " .. pct(e.pct)
+      if #by > 0 then l = l .. "  " .. GREY .. "(|r" .. table.concat(by, GREY .. ", |r") .. GREY .. ")|r" end
+      L[#L + 1] = l
+    end
+  end
+  return L
+end
+
+-- The lines for an item, in order (5.7.1: the answer first, the rest on Shift):
+--   1. the verdict, what it's against: "Equip This!: Downgrade -1.0% vs [Royal Decorated Armor]"
+--   2. one line per number your build counts, with why: "EHP -7.9%  (-26 Stamina, -56 Armor)"
+--   3. only when they matter: Resurrection Sickness, the hit cap
 -- An item that can't be compared gets one line ("Equipped", "Can't use it"...). Returns the lines, the comparison.
 function D.Lines(link)
   local c = B.Compare(link)
@@ -74,23 +109,19 @@ function D.Lines(link)
   if one then return { GOLD .. "Equip This!:|r " .. one }, c end
   local vs = Named(c.vs)
   local hand = c.hand == "oh" and (" " .. GREY .. "(off-hand)|r") or ""
-  local L = {}
   local partner = Named(c.partner)
-  if partner then
-    L[1] = GOLD .. "Equip This!:|r " .. GREY .. "paired with|r " .. partner .. " " .. GREY .. "(bags)|r"
-  elseif c.kind == "new" then
-    L[1] = GOLD .. "Equip This!:|r " .. GREY .. "into your empty slot|r" .. hand
-  else
-    L[1] = GOLD .. "Equip This!:|r " .. GREY .. "vs|r " .. (vs or "?") .. hand
-  end
-  local m = D.Metrics(c)
-  if m ~= "" then L[#L + 1] = m .. (c.confidence == "low" and (GREY .. "  ·  " .. ORANGE .. "rough|r") or "") end
   local col = (c.kind == "upgrade" or c.kind == "new") and GREEN or (c.kind == "downgrade" and RED or GREY)
   local word = (c.kind == "upgrade" or c.kind == "new") and "Upgrade" or (c.kind == "downgrade" and "Downgrade" or "Sidegrade")
-  local verdict = col .. word .. format(" %+.1f%%", c.pct or 0) .. "|r"
-  if partner and vs then verdict = verdict .. " " .. GREY .. "vs|r " .. vs end
-  L[#L + 1] = verdict .. " " .. GREY .. "for your build (" .. D.BuildMix() .. ")|r"
-  for _, l in ipairs(D.EnchantLines(c)) do L[#L + 1] = l end
+  local l = GOLD .. "Equip This!:|r " .. col .. word .. format(" %+.1f%%", c.pct or 0) .. "|r"
+  if c.kind == "new" and not partner then
+    l = l .. " " .. GREY .. "into your empty slot|r" .. hand
+  else
+    if vs then l = l .. " " .. GREY .. "vs|r " .. vs .. hand end
+    if partner then l = l .. GREY .. ", paired with|r " .. partner .. " " .. GREY .. "(bags)|r" end
+  end
+  if c.confidence == "low" then l = l .. GREY .. "  ·  " .. ORANGE .. "rough|r" end
+  local L = { l }
+  for _, x in ipairs(D.CountedLines(c)) do L[#L + 1] = x end
   if c.resSick then L[#L + 1] = GREY .. "Resurrection Sickness: numbers are off until it wears off|r" end
   local hit = D.HitLine(c.hitBase, c.hitNew)
   if hit then L[#L + 1] = hit end
@@ -153,6 +184,30 @@ function D.HitLine(base, new)
   return GREY .. format("You're at %s: this item's hit is wasted", cap) .. "|r"
 end
 
+-- (5.7.1) holding Shift: every number, the enchants, where it comes from, effects it couldn't count,
+-- how sure it is, what it assumes, the build it's for
+function D.DetailLines(c)
+  local L = {}
+  local m = D.Metrics(c)
+  if m ~= "" then L[#L + 1] = GREY .. "All numbers:|r " .. m end
+  for _, l in ipairs(D.EnchantLines(c)) do L[#L + 1] = l end
+  local parts = D.Parts(c, 5)
+  if #parts > 0 then L[#L + 1] = GREY .. "From:|r " .. table.concat(parts, ", ") end
+  if c.unread then L[#L + 1] = ORANGE .. "Not counted: " .. c.unread .. "|r" end
+  if c.confidence then
+    L[#L + 1] = GREY .. "Confidence " .. c.confidence .. ((c.reasons and #c.reasons > 0) and (": " .. table.concat(c.reasons, "; ")) or "") .. "|r"
+  end
+  -- what the model assumes for you (Classic mechanics not confirmed for Forever, what isn't counted)
+  if c.assumptions and #c.assumptions > 0 then
+    L[#L + 1] = GREY .. "Assumed: " .. table.concat(c.assumptions, "; ") .. "|r"
+  end
+  -- (a custom build's label has its survival % already)
+  L[#L + 1] = GREY .. "For " .. B.ScoringLabel() .. (B.Build() == "custom" and "" or (" (" .. D.BuildMix() .. ")")) .. "|r"
+  local learning = B.LearningText()
+  if learning then L[#L + 1] = GREY .. learning .. "|r" end
+  return L
+end
+
 ---------------------------------------------------------------------------
 -- Item tooltips
 ---------------------------------------------------------------------------
@@ -190,21 +245,9 @@ local function OnItemTooltip(tip, data)
         if shown < 3 and not n:find("from your bags") then shown = shown + 1; tip:AddLine(GREY .. n .. "|r", 1, 1, 1, true) end
       end
     end
-    -- holding Shift: where it comes from, effects it couldn't count, how sure it is
+    -- holding Shift: the details
     if IsShiftKeyDown and IsShiftKeyDown() and c and c.metrics then
-      local parts = D.Parts(c, 5)
-      if #parts > 0 then tip:AddLine(GREY .. "From:|r " .. table.concat(parts, ", "), 1, 1, 1, true) end
-      if c.unread then tip:AddLine(ORANGE .. "Not counted: " .. c.unread .. "|r", 1, 1, 1, true) end
-      if c.confidence then
-        tip:AddLine(GREY .. "Confidence " .. c.confidence .. ((c.reasons and #c.reasons > 0) and (": " .. table.concat(c.reasons, "; ")) or "") .. "|r", 1, 1, 1, true)
-      end
-      -- what the model assumes for you (Classic mechanics not confirmed for Forever, what isn't counted)
-      if c.assumptions and #c.assumptions > 0 then
-        tip:AddLine(GREY .. "Assumed: " .. table.concat(c.assumptions, "; ") .. "|r", 1, 1, 1, true)
-      end
-      tip:AddLine(GREY .. "For " .. B.ScoringLabel() .. "|r", 1, 1, 1, true)
-      local learning = B.LearningText()
-      if learning then tip:AddLine(GREY .. learning .. "|r", 1, 1, 1, true) end
+      for _, l in ipairs(D.DetailLines(c)) do tip:AddLine(l, 1, 1, 1, true) end
     end
     tip:Show()
   end

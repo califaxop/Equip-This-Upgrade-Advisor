@@ -296,6 +296,20 @@ function B.Compare(link)
     local v = mix(p)
     if v then c.parts[p.stat] = (c.parts[p.stat] or 0) + v end
   end
+  -- (5.7.1) the numbers your build counts (the main metric unless it's all survival; EHP unless it's
+  -- none), each with what moves it: { key, pct, by = { { stat, amount, pct }... } }, biggest first
+  local key, t = Ev.MainMetric(ctx), math.max(0, math.min(1, ctx.mix or 0))
+  c.counted = {}
+  local function count(k)
+    local e = { key = k, pct = b[k], by = {} }
+    for _, p in ipairs(b.parts or {}) do
+      if p[k] and math.abs(p[k]) >= 0.05 then e.by[#e.by + 1] = { stat = p.stat, amount = p.amount, pct = p[k] } end
+    end
+    table.sort(e.by, function(x, y) return math.abs(x.pct) > math.abs(y.pct) end)
+    c.counted[#c.counted + 1] = e
+  end
+  if key ~= "ehp" and t < 1 then count(key) end
+  if key == "ehp" or t > 0 then count("ehp") end
   if #(b.removed or {}) == 0 then c.kind = "new"
   elseif math.abs(c.pct) < B.SAME then c.kind = "same"
   else c.kind = c.pct > 0 and "upgrade" or "downgrade" end

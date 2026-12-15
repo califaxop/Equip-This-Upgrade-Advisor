@@ -973,6 +973,7 @@ function Ev.EnchantOptions(ctx, changes, label, notes, candidate)
     end
   end
   local yours = #names > 0 and table.concat(names, " + ") or nil
+  local given = notes and { unpack(notes) }
   local base = Ev.Evaluate(ctx, changes, label, notes)
   if base.status ~= "ok" then return base end
   local own = candidate and candidate.enchantText and IT.EnchantName(candidate.enchantText)
@@ -983,7 +984,7 @@ function Ev.EnchantOptions(ctx, changes, label, notes, candidate)
   if yours and mineRead and next(mine) then
     local minus = {}
     for k, v in pairs(mine) do minus[k] = -v end
-    bare = Ev.Evaluate(ctx, changes, label, notes, minus)
+    bare = Ev.Evaluate(ctx, changes, label, given and { unpack(given) }, minus)
     if bare.status ~= "ok" then bare = nil end
   elseif not yours then
     bare = base
@@ -1000,7 +1001,8 @@ function Ev.EnchantOptions(ctx, changes, label, notes, candidate)
   local extra = {}
   for k, v in pairs(ownStats) do extra[k] = (extra[k] or 0) + v end
   for k, v in pairs(mine) do extra[k] = (extra[k] or 0) - v end
-  local asIs = Ev.Evaluate(ctx, changes, label, notes, extra)
+  -- (its own copy of the notes: each Evaluate adds its own to the table it's given)
+  local asIs = Ev.Evaluate(ctx, changes, label, given and { unpack(given) }, extra)
   if asIs.status ~= "ok" then return base end
   asIs.enchant = { own = own, yours = yours, alt = yours and base or nil, bare = bare }
   return asIs

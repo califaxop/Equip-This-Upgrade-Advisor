@@ -59,16 +59,18 @@ T.Test("5.0: Equip This! loads with the engine inside; the tooltip line comes fr
   MOCK.tooltipHook(tt, {})
   local all = table.concat(tt.lines, "\n")
   OUT("    tooltip: " .. all:gsub("\n", " / "))
-  -- the order: what it's tried with, the numbers apart, the verdict for your build (labelled)
-  T.Ok(tt.lines[1] and tt.lines[1]:find("Equip This!:") and tt.lines[1]:find("vs") and tt.lines[1]:find("Band of Sets"), "1: " .. tostring(tt.lines[1]))
-  T.Ok(tt.lines[2] and tt.lines[2]:find("DPS") and tt.lines[2]:find("EHP"), "2: the numbers (EHP +0.2 %: 0.2 % or more shows since 5.7.1): " .. tostring(tt.lines[2]))
-  T.Ok(tt.lines[3] and (tt.lines[3]:find("Upgrade") or tt.lines[3]:find("Downgrade") or tt.lines[3]:find("Sidegrade")) and tt.lines[3]:find("for your build %(75%% damage / 25%% survival%)"), "3: " .. tostring(tt.lines[3]))
+  -- (5.7.1) the order: the verdict and what it's against, then each number your build counts with why
+  T.Ok(tt.lines[1] and tt.lines[1]:find("Equip This!:") and (tt.lines[1]:find("Upgrade") or tt.lines[1]:find("Downgrade") or tt.lines[1]:find("Sidegrade"))
+    and tt.lines[1]:find("vs") and tt.lines[1]:find("Band of Sets"), "1: " .. tostring(tt.lines[1]))
+  T.Ok(tt.lines[2] and tt.lines[2]:find("^DPS ") and tt.lines[2]:find("Crit") and tt.lines[2]:find("Attack Power"), "2: DPS and why: " .. tostring(tt.lines[2]))
+  T.Ok(tt.lines[3] and tt.lines[3]:find("^EHP ") and tt.lines[3]:find("Agility"), "3: EHP and why: " .. tostring(tt.lines[3]))
+  T.Ok(not all:find("for your build", 1, true) and not all:find("HPS", 1, true), "the mix and HPS (not counted) only on Shift")
   IsShiftKeyDown = function() return true end
   local tt2 = MOCK.MakeTooltip("|cff0070dd|Hitem:1008::::::::42|h[Ring of Procs]|h|r"); function tt2:Show() end
   GameTooltip = tt2
   MOCK.tooltipHook(tt2, {})
   local all2 = table.concat(tt2.lines, "\n")
-  T.Ok(all2:find("Confidence") and all2:find("For "), "Shift: confidence and the build: " .. all2)
+  T.Ok(all2:find("Confidence") and all2:find("For ") and all2:find("75% damage / 25% survival", 1, true) and all2:find("All numbers:", 1, true), "Shift: every number, confidence and the build: " .. all2)
   IsShiftKeyDown = function() return false end
   T.Eq(ns.Engine.errors.count, 0, "no engine errors")
 end)
@@ -165,9 +167,12 @@ T.Test("5.0: a one-hander paired with a shield from your bags: the pairing first
   GameTooltip = tt
   MOCK.tooltipHook(tt, {})
   local all = table.concat(tt.lines, " / ")
-  T.Ok(tt.lines[1]:find("paired with") and tt.lines[1]:find("Shield of Bags") and tt.lines[1]:find("%(bags%)"), "1: " .. all)
-  T.Ok(tt.lines[2]:find("DPS") and tt.lines[2]:find("EHP"), "2: " .. all)
-  T.Ok(tt.lines[3]:find("vs") and tt.lines[3]:find("Axe of Testing") and tt.lines[3]:find("for your build"), "3: " .. all)
+  T.Ok(tt.lines[1]:find("paired with") and tt.lines[1]:find("Shield of Bags") and tt.lines[1]:find("%(bags%)")
+    and tt.lines[1]:find("vs") and tt.lines[1]:find("Axe of Testing") and tt.lines[1]:find("grade"), "1: " .. all)
+  T.Ok(tt.lines[2]:find("^DPS ") and tt.lines[2]:find("weapon damage and speed", 1, true), "2: " .. all)
+  T.Ok(tt.lines[3]:find("^EHP ") and tt.lines[3]:find("Armor"), "3: " .. all)
+  local _, n = all:gsub("your skill with this weapon type", "")
+  T.Eq(n, 1, "each note once (regression: 5.7.1's enchant evaluations added theirs again)")
   T.Ok(not all:find("from your bags"), "the pairing isn't repeated as a note: " .. all)
   MOCK.BAGS = {}
 end)
@@ -516,6 +521,40 @@ T.Test("5.7.1: the tooltip's hit cap line: how much more hit you need, and what 
   local want = D.HitLine(c.hitBase, c.hitNew)
   if want then T.Ok(table.concat(L, " "):find(want, 1, true), "shown") end
   OUT("    " .. tostring(plain(want)) .. " / " .. tostring(c.hitBase and c.hitBase.kind))
+end)
+
+T.Test("5.7.1: the tooltip leads with the verdict, then each number your build counts with the 2 stats that move it most", function()
+  local ns = loadEQT(nil)
+  local D, B = ns.Display, ns.Bridge
+  local function plain(s) return (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+  T.Eq(D.StatChange("STA", -26), "-26 Stamina"); T.Eq(D.StatChange("ARMOR", -56.0001), "-56 Armor")
+  T.Eq(D.StatChange("HIT_PCT", 1), "+1% Hit"); T.Eq(D.StatChange("AGI", 2.5), "+2.5 Agility")
+  T.Eq(D.StatChange("WEAPON", 0), "weapon damage and speed"); T.Eq(D.StatChange("EFFECTS", 0), "item effects")
+  local L = D.CountedLines({ counted = {
+    { key = "dps", pct = 0.8, by = { { stat = "SPELLPOWER", amount = 9, pct = 0.9 }, { stat = "AGI", amount = -12, pct = -0.3 }, { stat = "STR", amount = -9, pct = -0.1 } } },
+    { key = "ehp", pct = -7.9, by = { { stat = "STA", amount = -26, pct = -5.1 }, { stat = "ARMOR", amount = -56, pct = -2.6 } } },
+    { key = "hps", pct = 0.1, by = {} } } })
+  T.Eq(#L, 2, "a number moved under 0.2 %: left out")
+  T.Eq(plain(L[1]), "DPS +0.8%  (+9 Spell Power, -12 Agility)")
+  T.Eq(plain(L[2]), "EHP -7.9%  (-26 Stamina, -56 Armor)")
+  T.Eq(plain(D.CountedLines({ counted = { { key = "tps", pct = 3, by = {} } } })[1]), "Threat +3.0%", "no stat moves it 0.05 %: just the number")
+  -- which numbers: the build's own (all damage: no EHP; all survival: only EHP)
+  local link = "|cff0070dd|Hitem:1008::::::::42|h[Ring of Procs]|h|r"
+  local function keys() local k = {}; for _, e in ipairs(B.Compare(link).counted) do k[#k + 1] = e.key end; return table.concat(k, " ") end
+  T.Eq(keys(), "dps ehp", "75% damage / 25% survival")
+  B.SetBuild("damage"); B.Sync(); ns.Engine.Cache.Invalidate("evaluation")
+  T.Eq(keys(), "dps", "all damage: EHP isn't counted")
+  B.SetMix(1); B.Sync(); ns.Engine.Cache.Invalidate("evaluation")
+  T.Eq(keys(), "ehp", "all survival")
+  B.ResetBuild(); B.Sync(); ns.Engine.Cache.Invalidate("evaluation")
+  -- Shift: the details (every number, the mix, the enchant lines)
+  local c = B.Compare(link)
+  c.enchants = { yours = "Stamina +10", yoursWorth = 0.6 }
+  local det = plain(table.concat(D.DetailLines(c), " / "))
+  T.Ok(det:find("All numbers:", 1, true) and det:find("If enchanted with [Stamina +10] (yours): +0.6% for your build", 1, true)
+    and det:find("(75% damage / 25% survival)", 1, true), det)
+  T.Ok(not plain(table.concat(D.Lines(link), " / ")):find("enchanted", 1, true), "enchant lines only on Shift")
+  OUT("    " .. plain(table.concat(D.Lines(link), " / ")))
 end)
 
 T.Test("5.7.1: the tooltip's enchant lines: what each enchant adds for your build, only when one's in the picture", function()
