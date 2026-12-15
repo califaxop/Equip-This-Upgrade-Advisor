@@ -2304,7 +2304,6 @@ function MB.BuildRecommend(page)
     -- the buttons on the right, the slider in what's left of the line under the label
     local x = w - 8
     page.mine:ClearAllPoints(); page.mine:SetPoint("TOPRIGHT", f, "TOPLEFT", x, -26); x = x - page.mine:GetWidth() - 14
-    if page.save:IsShown() then page.save:ClearAllPoints(); page.save:SetPoint("TOPRIGHT", f, "TOPLEFT", x, -26); x = x - page.save:GetWidth() - 14 end
     if not s then return 46 end
     -- level with the buttons: the slider's middle on theirs
     s:ClearAllPoints(); s:SetPoint("LEFT", f, "TOPLEFT", 0, -26 - page.mine:GetHeight() / 2)
@@ -2321,15 +2320,14 @@ function MB.BuildRecommend(page)
       function() page.Refresh(); MB.Relayout() end)
     if ok then page.slider = s end
   end
-  page.mine = BoxButton(wf, "Your build's", function() MB.recommendMix = nil; page.Refresh(); MB.Relayout() end)
-  -- the weighing tried here, made your build's (the Overview's slider, and Settings')
-  page.save = BoxButton(wf, "Save to build", function()
+  -- (test24) one button: "Your build" while the slider is on your build's weighing; moved, it reads
+  -- "Save to build" and makes the weighing tried here your build's (the Overview's slider, and Settings')
+  page.mine = BoxButton(wf, "Your build", function()
     local v = MB.recommendMix
-    if v == nil then return end
     MB.recommendMix = nil
-    MB.SetBuildMix(v, true)
+    if v ~= nil then MB.SetBuildMix(v, true) end
+    page.Refresh(); MB.Relayout()
   end)
-  page.save:Hide()
   page.line = B.Text(p1, "")
   page.bars = B.Bars(p1, 104, 52)
   page.rest = B.Text(p1, "")
@@ -2355,13 +2353,13 @@ function MB.BuildRecommend(page)
     local main = ranked.main
     local build = ns.Bridge and ns.Bridge.ScoringLabel and ns.Bridge.ScoringLabel() or "your build"
     local tried = MB.recommendMix ~= nil and math.abs(MB.recommendMix - (ctx.mix or 0)) > 1e-9
-    page.head.SetText(string.format("For %s: the stats that help you most, best first.%s", build,
-      tried and ("\n" .. WARN .. "A weighing tried here (Save to build keeps it); your build's: " .. MB.WeighText(main, ctx.mix or 0) .. ".|r") or ""))
+    page.head.SetText(string.format("For %s: the stats that help you most, best first.", build))
     page.weigh.visible = main ~= "ehp"
     if page.slider then page.slider.Refresh() end
     page.weighLabel:SetText("Weighing: " .. WHITE .. MB.WeighText(main, ranked.mix) .. "|r")
-    if MB.recommendMix ~= nil then page.mine:Enable(); page.mine:SetAlpha(1) else page.mine:Disable(); page.mine:SetAlpha(0.45) end
-    page.save:SetShown(tried and true or false)
+    if not tried then MB.recommendMix = nil end   -- (moved back onto your build's weighing: nothing to save)
+    page.mine.SetLabel(tried and "Save to build" or "Your build")
+    if tried then page.mine:Enable(); page.mine:SetAlpha(1) else page.mine:Disable(); page.mine:SetAlpha(0.45) end
     local line = MB.RecommendLine(ranked, 5)
     page.line.SetText(line and (GOLD .. "Best now:|r " .. line) or (DIM .. "No stat helps you right now.|r"))
     page.bars.SetBars(MB.RecommendBars(ranked))

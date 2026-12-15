@@ -929,9 +929,17 @@ T.Test("5.5.0: Recommended Stats: your build's best stats, by its weighing; a we
   MB.recommendMix = 1; page.Refresh()
   local tank = MI.Rank(ctx, MI.GetWeights(10), 1)
   T.Eq(page.table.data[1].key, tank.rows[1].key, "all survivability: re-ranked")
-  T.Ok(plain(page.head.fs:GetText()):find("tried here", 1, true))
-  T.Eq(ctx.mix, mix0); T.Eq(ns.Bridge.Mix(), mix0, "your build's weighing unchanged")
-  page.mine:Click(); T.Eq(MB.recommendMix, nil, "back to your build's")
+  -- (test24) no "tried here" line; the one button says what it'll do
+  T.Ok(not plain(page.head.fs:GetText()):find("tried here", 1, true), "no 'tried here' line")
+  T.Eq(page.mine.text:GetText(), "Save to build")
+  T.Eq(ctx.mix, mix0); T.Eq(ns.Bridge.Mix(), mix0, "your build's weighing unchanged until saved")
+  MB.recommendMix = mix0; page.Refresh()
+  T.Eq(page.mine.text:GetText(), "Your build", "back on your build's weighing: nothing to save")
+  T.Eq(MB.recommendMix, nil)
+  MB.recommendMix = 1; page.Refresh(); page.mine:Click()
+  T.Near(ns.Bridge.Mix(), 1, 1e-9, "Save to build: your build's weighing now")
+  T.Eq(MB.recommendMix, nil); T.Eq(page.mine.text:GetText(), "Your build")
+  MB.SetBuildMix(mix0, true); page.Refresh()
   T.Eq(page.table.data[1].key, ranked.rows[1].key)
   -- What-If changes don't reach it: your character as it is
   local st = MB.WhatIfStore()
@@ -1057,13 +1065,14 @@ T.Test("5.5.0 M7: your build's weighing on the Overview; Recommended Stats can s
   -- Recommended Stats: a weighing tried, then saved as your build's
   MB.Select("recommend")
   local rp = MB.pages.recommend
-  T.Eq(rp.save:IsShown(), false, "nothing tried: no save")
+  -- (test24) one button: "Your build", then "Save to build" once the slider moves
+  T.Eq(rp.mine.text:GetText(), "Your build", "nothing tried: nothing to save")
   MB.recommendMix = 1; rp.Refresh()
-  T.Eq(rp.save:IsShown(), true)
+  T.Eq(rp.mine.text:GetText(), "Save to build")
   T.Eq(Br.Mix(), 0.5, "trying changes nothing")
-  rp.save:Click()
+  rp.mine:Click()
   T.Eq(MB.recommendMix, nil); T.Eq(Br.Mix(), 1); T.Eq(E.Context().mix, 1, "saved and synced at once")
-  T.Eq(rp.save:IsShown(), false)
+  T.Eq(rp.mine.text:GetText(), "Your build")
   T.Eq(E.errors.count, 0)
 end)
 
@@ -1243,7 +1252,7 @@ T.Test("5.5.0 M9: the whole tab used end to end changes nothing of yours but Wha
   end
   -- Stat Weights' steps, Recommended's weighing tried (not saved)
   MB.Select("weights"); for _, btn in ipairs(MB.pages.weights.steps and MB.pages.weights.steps.buttons or {}) do btn:Click() end
-  MB.Select("recommend"); MB.recommendMix = 0.8; MB.pages.recommend.Refresh(); MB.pages.recommend.mine:Click()
+  MB.Select("recommend"); MB.recommendMix = 0.8; MB.pages.recommend.Refresh(); MB.recommendMix = nil; MB.pages.recommend.Refresh()   -- (tried, then the slider back: not saved)
   -- What-If: stats, equipment, compare, scenarios
   MB.Select("whatif")
   local wp, st = MB.pages.whatif, MB.WhatIfStore()
