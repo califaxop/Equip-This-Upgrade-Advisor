@@ -86,7 +86,7 @@ SD.NAMES = {
   RES_FROST = "Frost Res.", RES_SHADOW = "Shadow Res.", RES_ARCANE = "Arcane Res.",
   -- (5.3.0: every key the engine counts has a name, never the key itself on a tooltip)
   DEFENSE_SKILL = "Defense", MANA = "Mana", SPELLPOWER = "Spell Power",
-  CRIT_PCT = "Crit %", HIT_PCT = "Hit %", SPELLCRIT_PCT = "Spell Crit %", HASTE_PCT = "Haste %",
+  CRIT_PCT = "Crit %", HIT_PCT = "Hit %", SPELLHIT_PCT = "Spell Hit %", RANGEDHIT_PCT = "Ranged Hit %", OHHIT_PCT = "Off-hand Hit %", SPELLCRIT_PCT = "Spell Crit %", HASTE_PCT = "Haste %",
   DODGE_PCT = "Dodge %", PARRY_PCT = "Parry %", BLOCK_PCT = "Block %",
   CRIT_MELEE_RATING = "Melee Crit Rating", CRIT_RANGED_RATING = "Ranged Crit Rating", CRIT_SPELL_RATING = "Spell Crit Rating",
   HIT_MELEE_RATING = "Melee Hit Rating", HIT_RANGED_RATING = "Ranged Hit Rating", HIT_SPELL_RATING = "Spell Hit Rating",

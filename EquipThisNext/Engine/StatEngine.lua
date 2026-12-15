@@ -252,7 +252,7 @@ function SE.Apply(state, delta, talents, weapons)
   local dRAP = g("RAP") + g("AP") + g("AGI") * (state.slope.rapPerAGI or 0) + g("STR") * (state.slope.rapPerSTR or 0)
   s.RAP = (state.RAP or 0) + dRAP
   s.rangedCrit = (state.rangedCrit or 0) + g("AGI") * state.slope.critPerAGI + rate(s, "CR_CRIT_RANGED", g("CRIT_RATING") + g("CRIT_RANGED_RATING")) + g("CRIT_PCT")
-  s.rangedHit = (state.rangedHit or 0) + rate(s, "CR_HIT_RANGED", g("HIT_RATING") + g("HIT_RANGED_RATING")) + g("HIT_PCT")
+  s.rangedHit = (state.rangedHit or 0) + rate(s, "CR_HIT_RANGED", g("HIT_RATING") + g("HIT_RANGED_RATING")) + g("HIT_PCT") + g("RANGEDHIT_PCT")
   if state.rangedSwing and state.rangedSpeed then
     s.rangedSwing = state.rangedSwing + dRAP / SE.AP_PER_DPS * state.rangedSpeed
   end
@@ -283,8 +283,9 @@ function SE.Apply(state, delta, talents, weapons)
   -- stats given in % (set bonuses: "+1% crit"...)
   s.crit = s.crit + g("CRIT_PCT")
   s.hit = s.hit + g("HIT_PCT")
-  s.ohHit = s.ohHit + g("HIT_PCT")
+  s.ohHit = s.ohHit + g("HIT_PCT") + g("OHHIT_PCT")   -- (5.7.1: "with Off Hand attacks")
   s.spellCrit = s.spellCrit + g("SPELLCRIT_PCT") + g("CRIT_PCT")
+  s.spellHit = s.spellHit + g("SPELLHIT_PCT")   -- (5.7.1: "chance to hit with spells by 1%")
   s.dodge = s.dodge + g("DODGE_PCT")
   s.parry = s.parry + g("PARRY_PCT")
   -- no parry on the sheet: you can't parry (druids, shamans without the talent): gear doesn't change that

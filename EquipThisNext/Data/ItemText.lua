@@ -54,6 +54,9 @@ end
 -- An "Equip:" stat the item's stat table doesn't have (e.g. "+2% block" on a non-shield): engine stats.
 -- A % line is already covered when the item has the matching rating (its % is that rating's).
 local COVERED_BY = { CRIT_PCT = { "CRIT_RATING", "CRIT_MELEE_RATING" }, HIT_PCT = { "HIT_RATING", "HIT_MELEE_RATING" },
+  -- (5.7.1: spell and ranged hit given in %: only the matching rating covers them; plain Hit Rating
+  -- reads "Improves your chance to hit by N%", never "with spells")
+  SPELLHIT_PCT = { "HIT_SPELL_RATING" }, RANGEDHIT_PCT = { "HIT_RANGED_RATING" },
   SPELLCRIT_PCT = { "CRIT_RATING", "CRIT_SPELL_RATING" }, DODGE_PCT = { "DODGE_RATING" }, PARRY_PCT = { "PARRY_RATING" },
   BLOCK_PCT = { "BLOCK_RATING" },
   -- "Equip: Increased Defense +4." is also in Forever's stat table, as 4 Defense Rating (1 skill a
@@ -102,11 +105,23 @@ local NAMED = {
   ["Nature Resistance"] = "RES_NATURE", ["Shadow Resistance"] = "RES_SHADOW", ["Arcane Resistance"] = "RES_ARCANE",
   ["Weapon Damage"] = "WEAPON_DMG", ["mana every 5 sec"] = "MP5", ["Mana every 5 sec"] = "MP5",
   ["Critical Strike Rating"] = "CRIT_RATING", ["Hit Rating"] = "HIT_RATING", ["Haste Rating"] = "HASTE_RATING",
+  ["Spell Hit Rating"] = "HIT_SPELL_RATING", ["Ranged Hit Rating"] = "HIT_RANGED_RATING", ["Melee Hit Rating"] = "HIT_MELEE_RATING",
 }
 local SENTENCES = {
   { "^Increases attack power by (%d+)%.?$", "AP" },
   { "^Improves your chance to get a critical strike by (%d+%.?%d*)%%%.?$", "CRIT_PCT" },
   { "^Improves your chance to hit by (%d+%.?%d*)%%%.?$", "HIT_PCT" },
+  -- (5.7.1) every hit wording on Forever's items, enchants and sets (its spell data, build 71346):
+  { "^Increases your chance to hit by (%d+%.?%d*)%%%.?$", "HIT_PCT" },
+  { "^Improves your chance to hit with attacks by (%d+%.?%d*)%%%.?$", "HIT_PCT" },
+  { "^Improves your chance to hit with spells by (%d+%.?%d*)%%%.?$", "SPELLHIT_PCT" },
+  { "^Increases your chance to hit with spells by (%d+%.?%d*)%%%.?$", "SPELLHIT_PCT" },
+  { "^Improves your chance to hit with ranged weapons by (%d+%.?%d*)%%%.?$", "RANGEDHIT_PCT" },
+  { "^Improves your chance to hit with all spells and attacks by (%d+%.?%d*)%%%.?$", "HIT_PCT", "SPELLHIT_PCT" },
+  { "^Increases your chance to hit with all spells and attacks by (%d+%.?%d*)%%%.?$", "HIT_PCT", "SPELLHIT_PCT" },
+  { "^Improves your hit rating by (%d+)%.?$", "HIT_RATING" },
+  { "^Improves your chance to hit with Off Hand attacks by (%d+%.?%d*)%%%.?$", "OHHIT_PCT" },
+  { "^Increases your [Ss]pell [Hh]it chance by (%d+%.?%d*)%%%.?$", "SPELLHIT_PCT" },
   { "^Improves your chance to get a critical strike with spells by (%d+%.?%d*)%%%.?$", "SPELLCRIT_PCT" },
   { "^Increases damage and healing done by magical spells and effects by up to (%d+)%.?$", "SP", "HEAL" },
   { "^Increases healing done by spells and effects by up to (%d+)%.?$", "HEAL" },

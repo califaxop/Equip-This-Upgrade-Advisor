@@ -383,3 +383,56 @@ T.Test("0.3.1: effects that touch neither DPS nor EHP don't lower confidence (re
   hat.effects = { "Chance on hit: Blasts the enemy for 80 Fire damage." }
   T.Eq(Ev.Compare(Ev.Context(p, { targetOffset = 0 }), hat).confidence, "low", "a damage proc still does")
 end)
+
+T.Test("5.7.1: every hit wording on Forever's items is read: melee, spell, ranged, all; equip, set, use, proc; never twice", function()
+  local IT, IE = ns.ItemText, ns.ItemEffects
+  local function Dump(t)
+    local keys = {}
+    for k, v in pairs(t or {}) do keys[#keys + 1] = k .. "=" .. tostring(v) end
+    table.sort(keys)
+    return table.concat(keys, ",")
+  end
+  local cases = {
+    { "Equip: Improves your chance to hit by 1%.", { HIT_PCT = 1 } },
+    { "Equip: Increases your chance to hit by 2%.", { HIT_PCT = 2 } },
+    { "Equip: Improves your chance to hit with attacks by 1%.", { HIT_PCT = 1 } },
+    { "Equip: Improves your chance to hit with spells by 1%.", { SPELLHIT_PCT = 1 } },
+    { "Equip: Increases your chance to hit with spells by 2%.", { SPELLHIT_PCT = 2 } },
+    { "Equip: Improves your chance to hit with ranged weapons by 1.5%.", { RANGEDHIT_PCT = 1.5 } },
+    { "Equip: Improves your chance to hit with all spells and attacks by 1%.", { HIT_PCT = 1, SPELLHIT_PCT = 1 } },
+    { "Equip: Increases your chance to hit with all spells and attacks by 3%.", { HIT_PCT = 3, SPELLHIT_PCT = 3 } },
+    { "Equip: +8 Spell Hit Rating", { HIT_SPELL_RATING = 8 } },
+    { "Equip: Improves your chance to hit with Off Hand attacks by 2.0%.", { OHHIT_PCT = 2 } },
+    { "Equip: Increases your Spell Hit chance by 1%.", { SPELLHIT_PCT = 1 } },
+  }
+  for _, c in ipairs(cases) do
+    local extra = IT.ExtraStats({ c[1] }, {})
+    T.Eq(Dump(extra), Dump(c[2]), c[1])
+    T.Eq(#IE.Uncounted({ c[1] }), 0, "not an uncounted effect: " .. c[1])
+  end
+  -- a spell hit % isn't covered by plain Hit Rating (that one reads "chance to hit by"), only by spell hit rating
+  T.Eq(IT.ExtraStats({ "Equip: Improves your chance to hit with spells by 1%." }, SD.Normalize({ ITEM_MOD_HIT_RATING_SHORT = 10 })).SPELLHIT_PCT, 1)
+  T.Eq(next((IT.ExtraStats({ "Equip: Improves your chance to hit with spells by 1%." }, SD.Normalize({ ITEM_MOD_HIT_SPELL_RATING_SHORT = 10 })))), nil, "given as spell hit rating: once")
+  -- a set bonus
+  T.Eq(IT.ParseStatText("Improves your chance to hit with spells by 1%.").SPELLHIT_PCT, 1)
+  -- the stats land where they count
+  local b = SE.Baseline(fixture())
+  local s = SE.Apply(b, { SPELLHIT_PCT = 1, RANGEDHIT_PCT = 2 }, nil)
+  T.Near(s.spellHit, b.spellHit + 1, 1e-9, "spell hit + 1"); T.Near(s.rangedHit, (b.rangedHit or 0) + 2, 1e-9, "ranged hit + 2")
+  T.Near(s.hit, b.hit, 1e-9, "melee hit unchanged")
+  local a = SE.Apply(b, { HIT_PCT = 1, SPELLHIT_PCT = 1 }, nil)
+  T.Near(a.hit, b.hit + 1, 1e-9); T.Near(a.spellHit, b.spellHit + 1, 1e-9)
+  -- timed: use effects and procs
+  local u = IE.Model("Use: Improves your chance to hit with attacks by 3% for 20 sec. (2 Min Cooldown)")
+  T.Ok(u and u.kind == "useStat" and u.stats.HIT_PCT == 3 and u.duration == 20 and u.cooldown == 120, "use: attacks")
+  local u2 = IE.Model("Use: Increases your chance to hit with all spells and attacks by 2% for 15 sec. (1 Min Cooldown)")
+  T.Ok(u2 and u2.stats.HIT_PCT == 2 and u2.stats.SPELLHIT_PCT == 2, "use: all spells and attacks")
+  local u3 = IE.Model("Use: Increases your Spell Hit chance by 2% for 30 sec. (3 Min Cooldown)")
+  T.Ok(u3 and u3.stats.SPELLHIT_PCT == 2 and u3.duration == 30, "use: Spell Hit chance (Eye of the Beast)")
+  local u4 = IE.Model("Use: Increases the chance to hit with spells by 10% for 15 sec. (3 Min Cooldown)")
+  T.Ok(u4 and u4.stats.SPELLHIT_PCT == 10, "use: the chance to hit with spells (Nat Pagle's Broken Reel)")
+  local o = SE.Apply(b, { OHHIT_PCT = 2 }, nil)
+  T.Near(o.ohHit, (b.ohHit or b.hit) + 2, 1e-9, "off-hand hit + 2"); T.Near(o.hit, b.hit, 1e-9)
+  local pr = IE.Model("Chance on hit: Improves your chance to hit with spells by 5% for 10 sec.", 1)
+  T.Ok(pr and pr.kind == "procStat" and pr.stats.SPELLHIT_PCT == 5, "a proc")
+end)

@@ -3,6 +3,7 @@
 ## 5.7.1
 
 - We've added your hit cap: on items that change your hit, the tooltip says how much more hit you need so your melee, ranged or spell attacks stop missing and what the item changes (for example "You need 3% more hit for the melee hit cap (9%); 1.5% with this item"), or that its hit would be wasted. Model Breakdown's Overview and Stat Weights say it too. Against a raid boss the cap is 9% for melee and ranged, dual wielders included, and 16% for spells. Healers don't get the line: heals can't miss.
+- We've made every way Forever's items word hit count: spell hit ("chance to hit with spells", "Spell Hit chance"), ranged hit ("with ranged weapons"), off-hand hit, "all spells and attacks", and the same on use effects, procs and set bonuses. Before, items with these lines showed them as "Not counted" and their hit wasn't valued.
 
 ## 5.7.0
 

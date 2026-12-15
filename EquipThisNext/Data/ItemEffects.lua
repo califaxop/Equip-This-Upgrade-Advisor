@@ -13,6 +13,16 @@ IE.STAT_LINES = {
   "^Equip: Increases attack power by %d+%.?$",
   "^Equip: %+%d+ Attack Power",
   "^Equip: Improves your chance to hit by %d+%.?%d*%%%.?$",
+  -- (5.7.1) spell, ranged and all hit in % (ItemText reads them: SPELLHIT_PCT, RANGEDHIT_PCT)
+  "^Equip: Increases your chance to hit by %d+%.?%d*%%%.?$",
+  "^Equip: Improves your chance to hit with attacks by %d+%.?%d*%%%.?$",
+  "^Equip: Improves your chance to hit with spells by %d+%.?%d*%%%.?$",
+  "^Equip: Increases your chance to hit with spells by %d+%.?%d*%%%.?$",
+  "^Equip: Improves your chance to hit with ranged weapons by %d+%.?%d*%%%.?$",
+  "^Equip: Improves your chance to hit with all spells and attacks by %d+%.?%d*%%%.?$",
+  "^Equip: Increases your chance to hit with all spells and attacks by %d+%.?%d*%%%.?$",
+  "^Equip: Improves your chance to hit with Off Hand attacks by %d+%.?%d*%%%.?$",
+  "^Equip: Increases your Spell Hit chance by %d+%.?%d*%%%.?$",
   "^Equip: Improves your chance to get a critical strike by %d+%.?%d*%%%.?$",
   "^Equip: Improves your critical strike rating by %d+%.?$",
   "^Equip: Improves your hit rating by %d+%.?$",
@@ -98,6 +108,18 @@ local function statFor(text)
   stats = ns.ItemText and ns.ItemText.ParseStatText("+" .. n .. " " .. titled(name))
   if stats then return stats, tonumber(dur) end
 end
+-- (5.7.1) "Use: Improves your chance to hit with attacks by 3% for 20 sec." -> { HIT_PCT = 3 }, 20
+local HIT_SCOPE = { attacks = { "HIT_PCT" }, spells = { "SPELLHIT_PCT" }, ["ranged weapons"] = { "RANGEDHIT_PCT" },
+  ["all spells and attacks"] = { "HIT_PCT", "SPELLHIT_PCT" } }
+local function hitFor(text)
+  local scope, p, dur = text:match("chance to hit with (.-) by (%d+%.?%d*)%% for (%d+) sec")
+  if not scope then p, dur = text:match("[Ii]ncreases? your chance to hit by (%d+%.?%d*)%% for (%d+) sec"); scope = p and "attacks" end
+  if not scope then p, dur = text:match("[Ss]pell [Hh]it chance by (%d+%.?%d*)%% for (%d+) sec"); scope = p and "spells" end
+  if not (scope and HIT_SCOPE[scope]) then return nil end
+  local out = {}
+  for _, k in ipairs(HIT_SCOPE[scope]) do out[k] = tonumber(p) end
+  return out, tonumber(dur)
+end
 local function hasteFor(text)
   local p, dur = text:match("attack speed by (%d+)%%? for (%d+) sec")
   if p then return { HASTE_PCT = tonumber(p) }, tonumber(dur) end
@@ -134,6 +156,7 @@ function IE.Model(line, itemID)
     if ex then return { kind = "procExtra", attacks = tonumber(ex), rate = rate } end
     local stats, dur = statFor(body)
     if not stats then stats, dur = hasteFor(body) end
+    if not stats then stats, dur = hitFor(body) end
     if stats then return { kind = "procStat", stats = stats, duration = dur, rate = rate } end
     return nil
   end
@@ -144,6 +167,7 @@ function IE.Model(line, itemID)
     local cd = tonumber(n) * ((unit:find("Min") and 60) or (unit:find("Hour") and 3600) or 1)
     local stats, dur = statFor(use)
     if not stats then stats, dur = hasteFor(use) end
+    if not stats then stats, dur = hitFor(use) end
     if stats and dur and cd > 0 then return { kind = "useStat", stats = stats, duration = dur, cooldown = cd } end
   end
   return nil
