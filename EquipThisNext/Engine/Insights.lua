@@ -66,6 +66,8 @@ function I.Profiles(ctx)
       if x.ready then
         local perf = I.PerformanceWith(ctx, FR.RotationFrom(P, name))
         x.modelDps = perf and perf.dps
+        -- (test20) the share of the fights you were attacking: the model's number over the whole fight
+        if P.duration > 0 then x.attacking = math.min(1, P.active / P.duration) end
       end
     end
     out.list[#out.list + 1] = x
@@ -111,11 +113,20 @@ function I.Abilities(ctx, profile)
     rows[#rows + 1] = r; byPart[p] = r
   end
   local seen = ns.Personal.Observed(db(), key, profile)
+  -- (test20) before a pack profile has its own model, names as the single-target model has them
+  -- ("Attack" is auto attack, "Windfury Weapon" your imbue's part), and one row each
+  local named = {}
+  local baseParts = notReady and ctx.base and ctx.base.dpsInfo and ctx.base.dpsInfo.parts or {}
   for n, o in pairs(seen or {}) do
     if (o.share or 0) >= 0.005 then
       local p = I.PartFor(parts, n)
       local r = p and byPart[p]
-      if not r then r = { name = n, notModelled = not notReady or nil }; rows[#rows + 1] = r end
+      local bp = not r and notReady and I.PartFor(baseParts, n)
+      if bp then r = named[bp.name] end
+      if not r then
+        r = { name = bp and bp.name or n, notModelled = not notReady or nil }; rows[#rows + 1] = r
+        if bp then named[bp.name] = r end
+      end
       local s = r.seen or { share = 0 }
       s.share = s.share + o.share
       s.perMin = o.castsPerMin or s.perMin

@@ -475,6 +475,14 @@ M5 can move earlier or run in parallel, since it's outside the addon. M6's A7 fi
   rotation just learned; capped at 1. `FightRecorder` keeps it per profile like the other sums
   (fading, weights). Never a physical part (Warcraft Logs tags it Physical: counted twice before) and
   never matched to the imbue (`PartMatches`).
+- test20 (from test19 in game: "not in the model"): fights recorded before test17 had its damage but
+  no learned uptime. `RotationFrom` now also carries its damage a second of attacking
+  (`rotation.totemDps`) when no uptime was learned, and `Melee.lua` works the uptime out from it
+  (same ratio); migration 3 remakes saved learned rotations so it shows at once.
+- Rotations.lua's `players` counted player-fights (Enhancement 181); now distinct players (96), as
+  the benchmarks count them. Pack profiles' "the model, playing as you did" is per second of
+  attacking; MB adds the share of the fight you were attacking and the number over the whole fight
+  (large packs, test19: 1,249 attacking ~20% of the time, ~250 over the fight vs 254 seen).
 - Golden: Enhancement's base DPS 181.96 -> 186.30 (the logs' Windfury Totem, ~3.5% of auto attack
   damage, wasn't counted at all before in this fixture). Raiders' learned
   up time is ~20%: unverified why that low (totem not in every group, or the model's extra attack

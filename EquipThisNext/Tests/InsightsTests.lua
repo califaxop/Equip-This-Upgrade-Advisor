@@ -40,6 +40,8 @@ T.Test("6.0 M4: profiles: nothing yet, then single target learned and judged on;
   T.Eq(small.fights, 3); T.Ok(small.ready and small.modelDps and small.modelDps > 0); T.Near(small.enemies, 3, 1e-9)
   T.Ok(math.abs(small.modelDps - single.modelDps) > 1, "its own rotation (Lightning Bolt hit half as hard there)")
   T.Eq(large.fights, 0); T.Ok(not large.ready and not large.modelDps)
+  -- (test20) the share of the fights you were attacking, for the model's number over the whole fight
+  T.Ok(small.attacking and small.attacking > 0 and small.attacking <= 1, "attacking share")
   T.Ok(single.seenDps > 0, "the DPS seen in your fights")
   -- nothing in the context changed working out the packs
   local dps, rot = c.base.dps, c.rotation
@@ -71,6 +73,10 @@ T.Test("6.0 M4: abilities: the model next to your fights (share, casts a minute,
   local large = I.Abilities(c, "large")
   T.Ok(large.notReady and #large.rows > 0, "seen from the first fight")
   for _, r in ipairs(large.rows) do T.Ok(r.seen and not r.model and not r.notModelled, r.name) end
+  -- (test20) named as the single-target model names them: the meter's "Attack" is auto attack, once
+  local lrow = {}
+  for _, r in ipairs(large.rows) do T.Eq(lrow[r.name], nil, "one row: " .. r.name); lrow[r.name] = r end
+  T.Ok(lrow["auto attack"] and not lrow["Attack"], "auto attack, not the meter's Attack")
 end)
 
 T.Test("6.0 M4: you next to Warcraft Logs: few fights, a different setting, missing, similar, more, a possible opportunity; never a mistake", function()

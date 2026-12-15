@@ -218,10 +218,14 @@ function M.DPS(state, ctx)
   -- main-hand hits (at most one each 0.1 s) give 1 extra attack with its attack power. How much of
   -- the time it was up is learned from its damage in your fights (rotation.totems, 0-1)
   local wft = ctx.rotation and ctx.rotation.totems and ctx.rotation.totems["Windfury Totem"]
-  if wft and wft > 0 then
+  local wtSeen = ctx.rotation and ctx.rotation.totemDps and ctx.rotation.totemDps["Windfury Totem"]
+  if (wft and wft > 0) or (wtSeen and wtSeen > 0) then
     local ap, rank, guessed = M.WindfuryTotemAP(ctx)
-    local lambda = M.ProcRate({ chance = M.WINDFURY_TOTEM.chance, icd = M.WINDFURY_TOTEM.icd }, landed.mh, state.speed) * wft
+    local full = M.ProcRate({ chance = M.WINDFURY_TOTEM.chance, icd = M.WINDFURY_TOTEM.icd }, landed.mh, state.speed)
     local per = (state.swing + ap / SE_AP_PER_DPS() * state.speed) * perSwing
+    -- (its damage a second of attacking, seen: the time it was up = that / the model's with it always up)
+    if not (wft and wft > 0) then wft = (full * per > 0) and math.min(1, wtSeen / (full * per)) or 0 end
+    local lambda = full * wft
     local d = lambda * per
     parts[#parts + 1] = { name = "Windfury Totem", dps = d, procsPerMin = lambda * 60, school = "Physical",
       calc = { kind = "windfuryTotem", chance = M.WINDFURY_TOTEM.chance, icd = M.WINDFURY_TOTEM.icd, attacks = 1, ap = ap, rank = rank,

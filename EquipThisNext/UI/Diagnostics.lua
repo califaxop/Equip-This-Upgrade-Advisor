@@ -305,7 +305,8 @@ function Diag.Model()
       Ref.Span("packs") or "", m.packs and m.packs.pulled or "none", m.packs and m.packs.fights or 0)
     local okB, b = pcall(ns.Insights.Benchmark, ctx, "single")
     if okB and b and not b.none and b.enough then
-      f("raiders' %s: P25 %.0f / median %.0f / P75 %.0f (%d players)%s", b.metric, b.ref.p25, b.ref.p50, b.ref.p75, b.ref.n,
+      f("raiders' %s: P25 %.0f / median %.0f / P75 %.0f%s (%d players)%s", b.metric, b.ref.p25, b.ref.p50, b.ref.p75,
+        b.ref.p90 and string.format(" / P90 %.0f", b.ref.p90) or "", b.ref.n,
         b.you and string.format("; yours %.0f (%s)", b.you, b.band) or (b.why and ("; yours not placed: " .. b.why) or ""))
     end
   end

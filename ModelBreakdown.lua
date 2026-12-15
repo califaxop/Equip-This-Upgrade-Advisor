@@ -919,6 +919,10 @@ function MB.ProfileText(pr, name)
     if x.modelDps then
       L[#L + 1] = string.format("The model, playing as you did here: %s%s|r damage a second %s(while attacking, before the target's armor).|r",
         WHITE, Num(x.modelDps, 1), DIM)
+      if x.attacking and x.attacking < 0.95 then
+        L[#L + 1] = DIM .. string.format("You were attacking ~%d%% of these fights (auto attacks against the model's): over the whole fight that's ~%s.",
+          math.floor(x.attacking * 100 + 0.5), Num(x.modelDps * x.attacking, 0)) .. "|r"
+      end
     elseif x.fights < min then
       L[#L + 1] = DIM .. string.format("The model's numbers show from %d fights.", min) .. "|r"
     end

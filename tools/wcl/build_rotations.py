@@ -37,6 +37,7 @@ def main():
     schools = collections.defaultdict(dict)
     stats = collections.defaultdict(lambda: collections.defaultdict(list))
     nfights = collections.defaultdict(set)
+    pnames = collections.defaultdict(set)   # (distinct players: names stay in memory, never written)
     for key, f in fights.items():
         if not f or not f.get("ms"):
             continue
@@ -67,6 +68,7 @@ def main():
                     continue
                 store[skey].append({n: v / tot for n, v in own.items()})
                 nfights[skey].add(key)
+                pnames[skey].add(e.get("name"))
                 for n in own:
                     c = casts.get(e["id"], {}).get(n if n not in ANCHOR.values() else None)
                     if c:
@@ -91,8 +93,8 @@ def main():
             names_ = set(n for r in rows for n in r)
             out = {n: sum(r.get(n, 0) for r in rows) / len(rows) for n in names_}
             return sorted([(n, s) for n, s in out.items() if s >= 0.01], key=lambda x: -x[1])
-        players = max(len(dmg[skey]), len(heal[skey]))
-        if players < 3:
+        players = len(pnames[skey])   # (rows: one per player and fight, averaged)
+        if max(len(dmg[skey]), len(heal[skey])) < 3:
             continue
         L.append('  ["%s"] = { players = %d, fights = %d,' % (skey, players, len(nfights[skey])))
         for kind, rows in (("damage", dmg[skey]), ("healing", heal[skey])):

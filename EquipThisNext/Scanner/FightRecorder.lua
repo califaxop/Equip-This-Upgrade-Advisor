@@ -242,6 +242,12 @@ function FR.RotationFrom(P, name)
   for n, a in pairs(P.strikes) do rot.strikes[n] = a / P.active end
   for n, ph in pairs(P.physical) do rot.physical[n] = { k = ph.k / P.active, ranged = ph.ranged } end
   for n, u in pairs(P.totems or {}) do rot.totems = rot.totems or {}; rot.totems[n] = math.min(1, u / P.active) end
+  -- (test20) Windfury Totem's damage a second of attacking, for fights recorded before 6.0 learned its
+  -- uptime: the melee model works the uptime out from it (Models/Melee.lua)
+  local wt = P.abilities and P.abilities["Windfury Totem"]
+  if wt and wt.damage > 0 and not (rot.totems and rot.totems["Windfury Totem"]) then
+    rot.totemDps = { ["Windfury Totem"] = wt.damage / P.active }
+  end
   if P.observedActive > 0 then
     for n, ab in pairs(P.abilities) do
       if ab.casts > 0 then
@@ -407,6 +413,19 @@ function FR.RescaleRotations(db)
   return n
 end
 ns.Database.MIGRATIONS[2] = FR.RescaleRotations
+
+-- migration 3 (test20): learned rotations made again from their single-target profile, so Windfury
+-- Totem's damage in fights from before its model counts (rot.totemDps). Returns how many.
+function FR.RemakeRotations(db)
+  local n = 0
+  for key, rot in pairs(db.rotation or {}) do
+    local sp = rot.auto and FR.Spec(db, key)
+    local P = sp and sp.profiles.single
+    if P and P.learnedAt and P.learnedAt > 0 and P.active > 0 then db.rotation[key] = FR.RotationFrom(P, "single"); n = n + 1 end
+  end
+  return n
+end
+ns.Database.MIGRATIONS[3] = FR.RemakeRotations
 
 -- Retrain (5.3.2): forget what was learned for this class and spec (the fight log, the rotation,
 -- and /eqn measure's measurements of it), to learn again from the next fights. Until then the

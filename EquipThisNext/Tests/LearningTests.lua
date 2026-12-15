@@ -200,7 +200,7 @@ T.Test("6.0 M3: migration 1: a 5.7.1 log becomes the single-target profile, once
   local n = LoadAddon()
   MOCK.Fire("ADDON_LOADED", "EquipThisNext")
   local db = n.db
-  T.Eq(db.migrated, 2)
+  T.Eq(db.migrated, #n.Database.MIGRATIONS)
   local sp = n.FightRecorder.Spec(db, key2)
   T.Ok(sp, "migrated")
   local P = sp.profiles.single
@@ -234,7 +234,7 @@ T.Test("6.0 M3: migration 2: a rotation learned by test12 (counted casts, no dam
   db.rotation["SHAMAN:Enhancement"] = { auto = true, source = "measured", rates = { ["Lightning Bolt"] = 0.05 }, strikes = {}, observed = { ["Lightning Bolt"] = true } }
   db.rotation["PRIEST:Holy"] = { rates = {}, strikes = {} }
   n.Database.Migrate(db)
-  T.Eq(db.migrated, 2)
+  T.Eq(db.migrated, #n.Database.MIGRATIONS)
   local rot = db.rotation["SHAMAN:Enhancement"]
   T.Near(rot.rates["Lightning Bolt"], 0.05, 1e-9); T.Near(rot.scale["Lightning Bolt"], 2, 1e-9)
   T.Eq(db.rotation["PRIEST:Holy"].scale, nil, "others untouched")
@@ -283,4 +283,25 @@ T.Test("6.0: Windfury Totem: how much of the time it was up is learned from its 
     if up < 1 then T.Near(dps, full.dps * up, 1e-6, "its damage as seen")
     else T.Ok(dps < full.dps * up, "capped: less than seen") end
   end
+  -- (test20) fights recorded before its uptime was learned: the totem's damage alone gives the same part,
+  -- and migration 3 remakes saved rotations so it shows (test19: "Windfury Totem: not in the model")
+  fresh()
+  for _ = 1, 10 do
+    local d = play(0.1, 0.05)
+    d["Windfury Totem"] = full.dps * 0.4 * 24
+    FR.Add(ctx, key, d, {}, 30, 1, casts(0.1, 0.05), "high")
+  end
+  local P = FR.Spec(ns.db, key).profiles.single
+  local learned = FR.RotationFrom(P, "single").totems["Windfury Totem"]
+  P.totems = nil
+  ns.db.rotation[key] = { auto = true, source = "measured", rates = {}, strikes = {} }   -- (saved before test17)
+  ns.db.migrated = 2
+  ns.Database.Migrate(ns.db)
+  local rot = ns.db.rotation[key]
+  T.Ok(rot.totemDps and not rot.totems, "its damage carried, uptime left to the model")
+  local c = Ev.Context(DB.Copy(ns.profile), { targetOffset = 0, maxLevel = 60, rotation = { [key] = rot } })
+  local wt
+  for _, p in ipairs(c.base.dpsInfo.parts) do if p.name == "Windfury Totem" then wt = p end end
+  T.Ok(wt, "a Windfury Totem part from fights without a learned uptime")
+  T.Ok(math.abs(wt.calc.uptime - learned) < 0.1, "about the uptime learned fight by fight: " .. wt.calc.uptime .. " vs " .. learned)
 end)
