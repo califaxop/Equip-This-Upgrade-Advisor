@@ -19,6 +19,9 @@ The full list of functions read, and what was found while verifying them, is in 
 | `C_SkillInfo.GetSkillLineInfoByID(3014)` | A druid's Feral Combat skill, used in Cat and Bear Form | Documented by Forever's UI (`FERAL_WEAPON_SKILL = 3014`, `Camelot/PaperDollFrameStats.lua`, and the skills frame lists it as a weapon skill). Not read in game yet; unread is 5 × level, listed as assumed |
 | `C_DamageMeter.GetCombatSessionSourceFromID(id, 0 or 2, guid)` | Your damage and healing per spell in a fight (the fight recorder) | Verified in Forever (read since 0.4.x) |
 | `C_DamageMeter.GetCombatSessionFromID(id, 10)` | Enemies that took damage in a fight (`combatSources`, `totalAmount`): a fight with more than one isn't learned from | Verified in Forever (5.3.0 test: a single enemy read as 1, a pack as more than one; none unread). Documented in `DamageMeterDocumentation` (`DamageMeterType.EnemyDamageTaken` = 10, build 71091). Unreadable is "unknown", never 1 |
+| `GetInstanceInfo()` → name, instanceType, … | Where a fight is (none, party, raid, pvp, arena) | Documented (`InstanceDocumentation`, build 71346). 6.0.1: not verified in game yet (`/eqn model` "where:") |
+| `ENCOUNTER_START` / `ENCOUNTER_END` | A raid boss fight | Documented (`EncounterInfoDocumentation`). Not verified in game yet |
+| `DamageMeterCombatSpell.overkillAmount` (healing) | Overhealing, for `/eqn probe heal` | Documented. Whether healing's `totalAmount` leaves it out isn't confirmed |
 
 ## Forever's UI code (client 1.60.1.71091) the defense model follows
 

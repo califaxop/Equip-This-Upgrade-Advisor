@@ -294,3 +294,15 @@ pulls), common builds, Model health and the confidence line are documented with 
 in `EquipThisNext/ARCHITECTURE.md` (Progress: M3-M7). The page reads `Insights`; nothing on it
 changes the evaluation (`Tests/InsightsTests.lua`, `Tests/MBTests.lua`).
 
+## 6.0.1: sources, places, tanks and healers
+
+- Every number added in 6.0.1 carries the Methodology legend's tag: **Observed** (your fights),
+  **Warcraft Logs** (other players), **Inferred** (the model's estimate, a tank's sheet avoidance),
+  **Unavailable** (no tank numbers for the spec, a healer with no healing read).
+- Your fights: damage a second (all over all the time) and the middle fight's, healing a second for
+  anyone who healed, a history line (fights with other talents or gear), and "How sure" (rotation,
+  damage, healing).
+- The comparison: your number is placed (a band) only on fights like the players' (raid bosses /
+  dungeons); otherwise shown with why. Tanks see tanks' numbers and avoided / blocked swings; healers
+  see healing a second with the overhealing caveat. "How sure" for the comparison: your place among
+  them, and their numbers.

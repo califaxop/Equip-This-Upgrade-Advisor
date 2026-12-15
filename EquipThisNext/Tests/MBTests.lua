@@ -1598,4 +1598,6 @@ T.Test("6.0.1 M5: each number says where it's from: yours (Observed), Warcraft L
   local ref = { n = 96, fights = 181, p25 = 459, p50 = 603, p75 = 721 }
   T.Ok(plain(MB.BenchText({ context = "raid", metric = "dps", ref = ref, enough = true })):find("Warcraft Logs  Damage a second of players", 1, true))
   T.Ok(plain(MB.BenchText({ tank = true, none = true, profile = "single" })):find("Unavailable  No tanks", 1, true))
+  local sh = plain(MB.BenchText({ tank = true, none = true, notTankClass = true, profile = "single" }))
+  T.Ok(sh:find("doesn't list your class as a tank", 1, true) and sh:find("survival (effective health) and threat still count", 1, true), sh)
 end)

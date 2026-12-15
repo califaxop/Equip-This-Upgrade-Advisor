@@ -219,6 +219,7 @@ T.Test("6.0.1 H: a tank is placed among tanks only: none without tank numbers, n
   c.tank = true
   local b = I.Benchmark(c, "single")
   T.Ok(b.none and b.tank and not b.ref, "a shaman tank: no tank numbers, and not Enhancement's damage numbers")
+  T.Ok(b.notTankClass, "shamans aren't logged as tanks: said so, not 'none yet'")
   T.Ok(I.Benchmark(c, "small").none, "packs: tanks were left out of the dungeon pulls")
   -- with tank numbers for the spec: placed by damage among tanks, swings kept for the sheet
   ns.TANK_BENCHMARKS = ns.TANK_BENCHMARKS or {}

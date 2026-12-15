@@ -80,6 +80,30 @@ check that `Engine/` is the bundled `EquipThisNext/`.
 Passing tests only mean the code does what the mock and the fixtures describe. Whether they match
 Forever is what the in-game checks are for (DEVELOPMENT.md, and below).
 
+### Data integrity (6.0.1, `Tests/IntegrityTests.lua` and others)
+
+| Group | What it proves | Where |
+|---|---|---|
+| A | Damage and healing shares are each over their own table; healing not read is `nil`, not 0; unusual fights checked apart | IntegrityTests |
+| B | Damage a second is all damage over all time; weights apply to both damage and seconds | IntegrityTests |
+| C | Talent fingerprint, leveling vs respec, archive and restore, 6.0.0's by-name talents | IntegrityTests |
+| D | Places (world, dungeon, raid, raid boss), encounter events, per-place totals, direct / contextual / approximate | IntegrityTests |
+| E | Gear fingerprint (weapons, trinkets, set pieces), history counts | IntegrityTests |
+| F | Confidence caps; rotation, damage, healing, placement and reference ratings; Model Breakdown's "How sure" | IntegrityTests, LearningTests, MBTests |
+| G | Openers before a pull, healer placement, `/eqn probe heal` | IntegrityTests, MBTests |
+| H | Tank numbers: shape, tanks placed among tanks only, never damage dealers; shamans told they aren't logged as tanks | ReferenceTests, MBTests |
+| I | Migrations 5 and 6 (once each), `CheckStore` on the new fields | IntegrityTests |
+
+### In-game checks (6.0.1)
+
+1. `/eqn model` after a world fight, a dungeon fight and a raid boss: "where:" counts each. (GetInstanceInfo and ENCOUNTER_START aren't verified in game before this.)
+2. Cast a damage spell, pull within 2.5 s: `/eqn model` says "last fight: 1 cast(s) from the 2.5 s before the pull counted with it". Verified 2026-12-15.
+3. On a tank (Defensive Stance, Bear Form, Righteous Fury, or `/eqn role tank`): Model Breakdown's comparison says "tanks of your spec", or for a shaman that Warcraft Logs doesn't list the class as a tank.
+4. A healer: `/eqn probe heal` after a fight, next to the meter window's healing and overhealing: does totalAmount leave out overhealing? (Not checked: no healer available.)
+5. Model Breakdown, Your fights: lines tagged Observed, Inferred, Warcraft Logs; "How sure" lines.
+6. After a respec: Shift on a tooltip says it's relearning for your new talents.
+7. `/eqn model`'s "how sure (single target)": rotation, damage, placement, reference with reasons. Verified 2026-12-15 (rotation then reworked to a standard error).
+
 ## Fixtures
 
 | Fixture | What |

@@ -3,6 +3,14 @@
 local _, ns = ...
 ns.Suite.Changes("Equip This!", {
   { "6.0.1", {
+    "We've made the damage and healing a second Equip This! learns from your fights add up all of your damage (or healing) over all of your fight time, as a damage meter does, so a 10-second burst no longer counts as much as a 5-minute fight. Damage and healing are also kept apart: off-healing no longer shrinks your damage shares, and healing that couldn't be read is left out instead of counted as none.",
+    "We've made Equip This! remember your talents and gear with each fight: a respec keeps your old build's learning apart (going back to it brings it back), points added while leveling keep learning going, and Model Breakdown says how many of your recent fights were with other talents or gear. After a respec, holding Shift on a tooltip says it's relearning for your new talents.",
+    "We've made Equip This! note where each fight was (out in the world, a dungeon, a raid, or a raid boss) and place you among Warcraft Logs players only on fights like theirs: raid bosses for raid kills, dungeons for dungeon pulls. Otherwise your number is shown, not placed, with why. /eqn model counts your fights by place.",
+    "We've added tank numbers from Forever's Warcraft Logs: Protection warriors, Protection paladins and bear druids are compared with tanks of their spec (damage a second, and the share of boss swings they avoided and blocked, next to your character sheet's), never with damage dealers. Bears no longer get Feral cats' damage numbers. Shamans can tank on Forever but Warcraft Logs doesn't list them as tanks, so a shaman tank is told there's nothing to compare with.",
+    "We've added healers' healing a second next to healers of your spec on raid bosses, with a note that Warcraft Logs leaves out overhealing (whether Blizzard's meter does isn't confirmed yet). New: /eqn probe heal shows your last fight's healing and overhealing per spell.",
+    "We've made \"how sure\" stricter and clearer: a few alike fights can't read \"high\" any more (under 5 fights at most \"developing\", under 10 at most \"established\"), and Model Breakdown rates your rotation, damage, healing, your place among other players, and their numbers each on its own.",
+    "We've made a spell you cast just before a pull (within 2.5 seconds, like an opening Lightning Bolt) count with that fight, so its damage a cast isn't overstated.",
+    "We've tagged every new number in Model Breakdown with where it comes from (Observed: your fights; Warcraft Logs; Inferred: Equip This!'s estimate), and say Unavailable instead of showing 0 when something can't be read.",
     "We've updated Equip This!'s spell and item data to Forever's latest client (1.60.1.71427): Mend Pet's larger heals and the new Taldramir, the Whispering Wood. No verdict changes.",
   } },
   { "6.0.0", {

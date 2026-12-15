@@ -389,7 +389,14 @@ end
 function I.TankBenchmark(ctx, profile, key)
   local out = { context = profile == "single" and "raid" or profile, profile = profile, metric = "dps", tank = true, key = key }
   local t = profile == "single" and ns.Reference.TankBenchmark(key) or nil
-  if not t or not t.dps then out.none = true; return out end
+  if not t or not t.dps then
+    -- (a class Warcraft Logs never lists as a tank: shamans tank on Forever, but are logged as damage
+    -- dealers or healers, so no tank numbers will come for them)
+    local class = tostring(key):match("^(.-):")
+    out.none, out.notTankClass = true, true
+    for k in pairs(ns.TANK_BENCHMARKS or {}) do if k:sub(1, #class + 1) == class .. ":" then out.notTankClass = nil end end
+    return out
+  end
   local d = t.dps
   out.ref = { n = d.n, fights = t.fights, p25 = d.p25, p50 = d.p50, p75 = d.p75, p90 = d.p90 }
   out.avoid, out.block = t.avoid, t.block

@@ -1064,6 +1064,10 @@ end
 local function Pct(v) return v and string.format("%.0f%%", v * 100) or "?" end
 -- (6.0.1) a tank: next to tanks of the spec only; the swings they avoided and blocked, and yours from the sheet
 function MB.TankText(b)
+  if b.none and b.notTankClass and b.profile == "single" then
+    return "\n" .. MB.SourceTag("Unavailable") .. "  " .. DIM .. "Warcraft Logs doesn't list your class as a tank (it logs you as damage or healing), so there are no tanks of your class to compare with."
+      .. " Your survival (effective health) and threat still count on tooltips; damage dealers' numbers are never used for a tank.|r"
+  end
   if b.none then
     return "\n" .. MB.SourceTag("Unavailable") .. "  " .. DIM .. (b.profile == "single" and "No tanks of your spec logged on raid bosses yet: nothing to compare your tanking with."
       or "Tanks were left out of the logged dungeon pulls: nothing to compare your tanking with here.")

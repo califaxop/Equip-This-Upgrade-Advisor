@@ -306,3 +306,28 @@ low before learning; learning doesn't add those spells either.
 | Behaviour | Class |
 |---|---|
 | Resurrection Sickness on you: numbers said to be off, confidence low (not corrected) | Seen in game: a +4 Defense ring read EHP −2.8 % with it on (about −2 % without). The debuff found by name, or Classic's spell ID 15007 (Inferred for Forever) |
+
+## Your fights' numbers (6.0.1)
+
+- **Damage (healing) a second** is all of it over all the fight seconds, as a damage meter shows it:
+  the target's armor, misses and time not attacking are in it. The model's number is before armor.
+- **Healing** is Blizzard's meter's `totalAmount` for your spells. Whether it leaves out overhealing
+  (`overkillAmount`, assumed to be overhealing) isn't confirmed in game; Warcraft Logs' healing does.
+  `/eqn probe heal` shows both. Healing that couldn't be read (hidden) is unavailable, never 0.
+- **Places** come from `GetInstanceInfo`'s instance type and `ENCOUNTER_START` (Forever's API docs;
+  not checked in game before 6.0.1). A raid boss is a raid fight with an encounter on; a dungeon boss
+  stays "dungeon". Fights before 6.0.1 are "unknown".
+- **Placement among Warcraft Logs players** only on fights like theirs: your raid-boss fights for raid
+  kills (3 or more), your dungeon fights for dungeon pulls. Other fights are shown, not placed.
+- **Tanks** are compared with tanks of their spec on raid bosses: damage a second (Warcraft Logs keeps
+  no threat), and the share of melee swings missed, dodged or parried, and blocked, every attacker in
+  the fight included. Yours is estimated from the sheet against the boss level used (Survival model).
+  Shamans can tank on Forever but Warcraft Logs logs them as damage dealers or healers: none of the 200
+  raid kills pulled had a shaman taking more than 6% of a fight's melee swings, so there are no shaman
+  tank numbers. A shaman is treated as a tank with `/eqn role tank`.
+- **Openers**: casts within 2.5 s before combat count with the fight when the fight has that spell's
+  damage or healing and no fight ended in those seconds.
+- **How sure**: rotation and damage/healing are the standard error of their mean over recent fights
+  (rotation: 8% / 15% for high / moderate; output: 5% / 10%); placement by your fights like theirs
+  (10 / 3); reference by logged players (20 / 10). Overall confidence is capped: under 5 fights at
+  most "developing", under 10 at most "established".

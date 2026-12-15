@@ -618,3 +618,37 @@ Limitation: a buff's stack count (Lightning Shield charges) still counts as a ch
   addons). In-game checks are listed in DEVELOPMENT.md and in each test build's notes.
 - **Version:** 6.0.0 (5.7.1 was never released; its changes are in 6.0.0).
 
+### 6.0.1: data integrity, learning accuracy, benchmark reliability (2026-12-15)
+
+The personal store (`db.personal.specs[key].profiles[name]`, `Scanner/FightRecorder.lua`) changed shape;
+everything below is additive, and 6.0.0's saved fights keep working (migrations 5 and 6).
+
+- **Damage and healing apart.** `FR.Shares(t)` splits one table; a fight keeps `ds` (damage split) and
+  `hs` (healing split), and each is checked for unusual fights on its own (`outD`, `outH`). The fight's
+  weight follows the profile's primary metric (`FR.Primary`: healing when it outweighs damage).
+- **All of it over all the time.** `FR.Totals(P)`: damage over `duration`, healing over `healSeconds`
+  (the seconds healing was read in; `nil` healing never adds to them). Decayed with the profile.
+- **Ring entry (v = 2):** `n, seconds, dps, hps, enemies, conf, outlier, outD, outH, w, ds, hs, level,
+  tf/tp` (talent fingerprint and points), `gf/gw` (gear fingerprint and weapons), `cx/boss` (place),
+  `c` (counted casts), `d/limit/dH` (how unusual).
+- **Builds.** `FR.TalentBuild` hashes every "nodeID:entryID" with rank > 0 (djb2, `FR.Hash`);
+  `FR.BuildChange` tells a respec (a point taken away or moved) from leveling (points only added). A
+  respec archives the old build's profiles and rotation in `spec.archive` (2 kept) and restores a
+  matching one; leveling only marks fights (Insights.History). `FR.GearBuild` hashes slot, item and enchant.
+- **Places.** `FR.Where()` (GetInstanceInfo's instance type) at PLAYER_REGEN_DISABLED, a boss when
+  ENCOUNTER_START is on: `P.contexts[world|dungeon|raid|boss|pvp|unknown] = { seconds, damage, healing,
+  healSeconds, fights }`, decayed like the rest; `FR.ContextTotals(P, kinds)`.
+- **Openers.** Casts out of combat are kept 2.5 s (`FR.Prepull`) and merged into the fight's counts
+  only for spells in its damage or healing (`FR.MergePrepull`), never when a fight ended in that window.
+- **Confidence.** `FR.Confidence` is capped by fight count (`FR.CONFIDENCE_CAP`). Insights rates
+  rotation, damage, healing (`I.RotationSureness`, `I.OutputSureness`: standard error of the mean),
+  placement and reference (`I.Benchmark().dims`), thresholds as commented constants.
+- **Reference.** `ns.TANK_BENCHMARKS["CLASS:Tree:tank"]` (tools/wcl/build.py `tank_numbers`, from the
+  raid pull's tanks), `Reference.TankBenchmark`; `Insights.Benchmark` places a tank among tanks only,
+  a healer by healing a second, and anyone only on fights like the reference's (`match`: direct,
+  contextual, approximate; the band only when direct).
+- **Migrations.** 5: `healSeconds` = `duration` on old profiles. 6: `contexts.unknown` holds old
+  profiles' totals, so they're never taken for raid bosses. `CheckStore` checks `contexts` and `archive`.
+
+Known limits: a druid's bear and cat fights share one fight log and one Warcraft Logs rotation
+("DRUID:Feral Combat"); shamans have no tank numbers (Warcraft Logs never lists them as tanks).
