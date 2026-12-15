@@ -651,4 +651,4 @@ everything below is additive, and 6.0.0's saved fights keep working (migrations 
   profiles' totals, so they're never taken for raid bosses. `CheckStore` checks `contexts` and `archive`.
 
 Known limits: a druid's bear and cat fights share one fight log and one Warcraft Logs rotation
-("DRUID:Feral Combat"); shamans have no tank numbers (Warcraft Logs never lists them as tanks).
+("DRUID:Feral Combat"); shamans have no tank numbers (no raid or dungeon log shows one tanking; MODEL_ASSUMPTIONS.md).

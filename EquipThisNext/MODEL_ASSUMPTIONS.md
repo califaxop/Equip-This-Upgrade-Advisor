@@ -322,9 +322,10 @@ low before learning; learning doesn't add those spells either.
 - **Tanks** are compared with tanks of their spec on raid bosses: damage a second (Warcraft Logs keeps
   no threat), and the share of melee swings missed, dodged or parried, and blocked, every attacker in
   the fight included. Yours is estimated from the sheet against the boss level used (Survival model).
-  Shamans can tank on Forever but Warcraft Logs logs them as damage dealers or healers: none of the 200
-  raid kills pulled had a shaman taking more than 6% of a fight's melee swings, so there are no shaman
-  tank numbers. A shaman is treated as a tank with `/eqn role tank`.
+  Shamans can tank on Forever but Warcraft Logs logs them as damage dealers or healers, and no log
+  shows one tanking: in the 200 raid kills pulled no shaman took more than 6% of a fight's melee swings,
+  and in 283 endgame dungeon reports of the last 30 days (709 shamans) none took the most melee damage
+  (at most 13%, third most). So there are no shaman tank numbers. A shaman is treated as a tank with `/eqn role tank`.
 - **Openers**: casts within 2.5 s before combat count with the fight when the fight has that spell's
   damage or healing and no fight ended in those seconds.
 - **How sure**: rotation and damage/healing are the standard error of their mean over recent fights
