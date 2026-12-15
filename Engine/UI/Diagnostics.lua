@@ -328,7 +328,7 @@ function Diag.Model()
       log.fights < ns.FightRecorder.LEARN_AFTER and string.format(" (learns at %d)", ns.FightRecorder.LEARN_AFTER) or "")
     f("left out: %d auto-attacking under %d%% of the time, %d where enemies couldn't be counted%s",
       log.skipped.uptime, ns.FightRecorder.MIN_UPTIME * 100, log.skipped.unknown,
-      log.restarts > 0 and string.format("; started over after a respec %d time(s)", log.restarts) or "")
+      log.restarts > 0 and string.format("; %d respec(s): each build learned apart", log.restarts) or "")
     local obs = ns.Personal.Observed(ns.db, key, "single")
     if obs then
       local model = {}

@@ -44,19 +44,89 @@ local function byName(spells)
   return out
 end
 
--- your talent points by talent name (to see a respec); nil when the talents weren't read
-local function ranks(profile)
-  local t = profile.talents
+-- (6.0.1) Builds. A short, stable fingerprint of a text (djb2, 8 hex digits): the same input always
+-- gives the same one, whatever order the game listed things in (the parts are sorted first).
+function FR.Hash(text)
+  local h = 5381
+  for i = 1, #text do h = (h * 33 + text:byte(i)) % 4294967296 end
+  return string.format("%08x", h)
+end
+-- your talent points, every talent of every tree, by node and choice ("nodeID:entryID" -> rank),
+-- with their fingerprint and total points; nil when the talents weren't read (then nothing is
+-- compared: unknown, never "the same"). 6.0.0 kept them by talent name (spec.talents).
+function FR.TalentBuild(profile)
+  local t = profile and profile.talents
   if not (t and t.readable) then return nil end
-  local out = {}
+  local ranks, parts, points = {}, {}, 0
   for _, n in ipairs(t.nodes or {}) do
+    local r = n.rank or 0
+    if r > 0 then
+      local k = tostring(n.nodeID or n.name) .. ":" .. tostring(n.entryID or 0)
+      ranks[k] = (ranks[k] or 0) + r
+      points = points + r
+    end
+  end
+  for k, r in pairs(ranks) do parts[#parts + 1] = k .. "=" .. r end
+  table.sort(parts)
+  return { fp = FR.Hash(table.concat(parts, ",")), ranks = ranks, points = points }
+end
+local function talentsByName(profile)
+  local out = {}
+  for _, n in ipairs(profile.talents and profile.talents.nodes or {}) do
     if (n.rank or 0) > 0 then out[n.name] = (out[n.name] or 0) + n.rank end
   end
   return out
 end
-local function respecced(before, now)
-  for name, r in pairs(before or {}) do if (now[name] or 0) < r then return true end end
-  return false
+-- how a build changed: "same", "grew" (points only added: leveling; the fights before are marked,
+-- learning goes on) or "respec" (a point taken away or moved: a different build, learned apart)
+function FR.BuildChange(before, now)
+  if not before then return "same" end
+  local grew = false
+  for k, r in pairs(before) do if (now[k] or 0) < r then return "respec" end end
+  for k, r in pairs(now) do if r > (before[k] or 0) then grew = true end end
+  return grew and "grew" or "same"
+end
+-- your gear: the weapons (main hand, off hand, ranged item IDs) and a fingerprint of every worn
+-- item and its enchant (set bonuses come with the items); nil when nothing was read
+FR.WEAPON_SLOTS = { 16, 17, 18 }
+function FR.GearBuild(profile)
+  local slots = profile and profile.equipment and profile.equipment.slots
+  if type(slots) ~= "table" then return nil end
+  local parts, w = {}, {}
+  for id, it in pairs(slots) do
+    if type(it) == "table" and it.itemID and not it.empty then parts[#parts + 1] = tostring(id) .. ":" .. it.itemID .. ":" .. tostring(it.enchantID or 0) end
+  end
+  if #parts == 0 then return nil end
+  table.sort(parts)
+  for i, id in ipairs(FR.WEAPON_SLOTS) do local it = slots[id]; w[i] = it and not it.empty and it.itemID or 0 end
+  return { fp = FR.Hash(table.concat(parts, ",")), weapons = table.concat(w, "/") }
+end
+-- (6.0.1) a respec keeps the build you leave (its three profiles and learned rotation) instead of
+-- wiping it: the last ARCHIVE builds per spec. Coming back to one of them picks up where it was.
+FR.ARCHIVE = 2
+local function switchBuild(db, key, spec, build)
+  spec.archive = spec.archive or {}
+  local rot = db.rotation and db.rotation[key]
+  table.insert(spec.archive, 1, { fp = spec.build and spec.build.fp, ranks = spec.build and spec.build.ranks or spec.talents,
+    points = spec.build and spec.build.points, profiles = spec.profiles, rotation = rot and rot.auto and rot or nil, at = time and time() or 0 })
+  local back
+  for i = 2, #spec.archive do
+    if spec.archive[i].fp == build.fp then back = table.remove(spec.archive, i); break end
+  end
+  while #spec.archive > FR.ARCHIVE do table.remove(spec.archive) end
+  -- (the rotation in use stays until the new build's is learned, as since 5.3: it says which build
+  -- it was learned with, rot.build, so Model Breakdown can tell; a build you come back to brings its own)
+  if back then
+    spec.profiles = back.profiles
+    if back.rotation then db.rotation = db.rotation or {}; db.rotation[key] = back.rotation end
+    spec.restored = (spec.restored or 0) + 1
+  else
+    spec.profiles = FR.NewSpec().profiles
+  end
+  spec.restarts = spec.restarts + 1
+  ns.evalContext = nil
+  ns.Cache.Invalidate("evaluation")
+  return back ~= nil
 end
 -- (6.0) Context-aware learning: each spec's fights are kept in three profiles by how many enemies
 -- took damage, single (1), small (2-3) and large (4+), in db.personal (Personal.lua reads it). A
@@ -130,6 +200,7 @@ function FR.CheckStore(db)
     if good then
       for name, P in pairs(spec.profiles) do if not goodProfile(P) then good = false end end
     end
+    if good and spec.archive ~= nil and type(spec.archive) ~= "table" then spec.archive = nil; n = n + 1 end
     if not good then
       db.personal.specs[key] = nil
       if type(db.rotation) == "table" and type(db.rotation[key]) == "table" and db.rotation[key].auto then db.rotation[key] = nil end
@@ -354,14 +425,21 @@ function FR.Add(ctx, key, dmg, heal, duration, enemies, casts, conf)
   local db = ns.db
   local Ev = ns.Evaluator
   local spec = FR.Spec(db, key, true)
-  local now = ranks(ctx.profile)
-  if now then
-    if respecced(spec.talents, now) then
-      spec.profiles = newSpec().profiles
-      spec.restarts = spec.restarts + 1
+  -- (6.0.1) the build: a respec (a point taken away or moved) keeps the old build's learning apart
+  -- (switchBuild); points only added (leveling) go on learning, the fights before them marked
+  local build = FR.TalentBuild(ctx.profile)
+  if build then
+    local change
+    if spec.build then change = FR.BuildChange(spec.build.ranks, build.ranks)
+    elseif spec.talents then change = FR.BuildChange(spec.talents, talentsByName(ctx.profile))   -- (6.0.0's, by name)
+    else change = "same" end
+    if change == "respec" then switchBuild(db, key, spec, build) end
+    if change ~= "same" or not spec.build or spec.build.fp ~= build.fp then
+      spec.build = { fp = build.fp, ranks = build.ranks, points = build.points, since = time and time() or 0 }
     end
-    spec.talents = now
+    spec.talents = nil
   end
+  local gear = FR.GearBuild(ctx.profile)
   -- (5.7.1) the latest fights' enemy counts, for /eqn model: "1/1, 1/3, ?/2" (meter / nameplates)
   if FR.counts then
     spec.counts = spec.counts or {}
@@ -445,6 +523,7 @@ function FR.Add(ctx, key, dmg, heal, duration, enemies, casts, conf)
     dps = math.floor(dTotal / duration + 0.5), hps = hTotal and math.floor(hTotal / duration + 0.5) or nil,
     enemies = enemies, conf = conf or "high", outlier = outlier or nil, outD = outD or nil, outH = outH or nil, w = w,
     ds = ds, hs = hs, level = ctx.state and ctx.state.level,
+    tf = build and build.fp, tp = build and build.points, gf = gear and gear.fp, gw = gear and gear.weapons,
     d = r2(dist), limit = r2(limit), dH = primary ~= "hs" and r2(dH) or nil })
   while #P.recent > FR.RING do table.remove(P.recent) end
   if pname ~= "single" then
@@ -454,6 +533,7 @@ function FR.Add(ctx, key, dmg, heal, duration, enemies, casts, conf)
   if P.fights >= FR.LEARN_AFTER and P.fights - P.learnedAt >= FR.RELEARN_EVERY and P.active > 0 then
     local first = P.learnedAt == 0   -- (the first time since the profile started: FR.OnLearned says so)
     local rot = FR.RotationFrom(P, "single")
+    rot.build = spec.build and spec.build.fp
     db.rotation = db.rotation or {}
     db.rotation[key] = rot
     P.learnedAt = P.fights

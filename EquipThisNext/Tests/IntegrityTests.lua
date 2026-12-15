@@ -164,3 +164,115 @@ T.Test("6.0.1 I: 6.0.0's saved fights: healing seconds added once (migration 5),
   ns.db.personal.specs[key].profiles.single.healSeconds = "x"
   T.Eq(FR.CheckStore(ns.db), 1, "a healSeconds that isn't a number: started over")
 end)
+
+-- Group C: talent builds -------------------------------------------------------------------------
+local function withTalents(nodes)
+  local p = DB.Copy(ctx.profile)
+  p.talents = { readable = true, nodes = nodes, primaryTree = ctx.profile.talents and ctx.profile.talents.primaryTree }
+  return setmetatable({ profile = p }, { __index = ctx })
+end
+local function node(id, entry, rank, name) return { nodeID = id, entryID = entry, rank = rank, name = name or ("T" .. id) } end
+local A = { node(1, 11, 5), node(2, 21, 3), node(3, 31, 1) }
+
+T.Test("6.0.1 C: the talent fingerprint covers every talent and choice, in any order; unread talents give none", function()
+  local a = FR.TalentBuild(withTalents(A).profile)
+  local b = FR.TalentBuild(withTalents({ A[3], A[1], A[2] }).profile)
+  T.Eq(a.fp, b.fp, "the same build in another order"); T.Eq(a.points, 9)
+  T.Ok(#a.fp == 8, "8 hex digits")
+  local zero = FR.TalentBuild(withTalents({ node(1, 11, 5), node(2, 21, 3), node(3, 31, 1), node(4, 41, 0) }).profile)
+  T.Eq(zero.fp, a.fp, "a talent with 0 points is the same as none")
+  T.Eq(FR.TalentBuild({ talents = { readable = false } }), nil, "unread: no fingerprint"); T.Eq(FR.TalentBuild({}), nil)
+  local function change(nodes) return FR.BuildChange(a.ranks, FR.TalentBuild(withTalents(nodes).profile).ranks) end
+  T.Eq(change(A), "same")
+  T.Eq(change({ node(1, 11, 5), node(2, 21, 3), node(3, 31, 2) }), "grew", "a point added")
+  T.Eq(change({ node(1, 11, 5), node(2, 21, 3), node(3, 31, 1), node(5, 51, 1) }), "grew", "a new talent")
+  T.Eq(change({ node(1, 11, 5), node(2, 21, 2), node(3, 31, 1) }), "respec", "a point taken away")
+  T.Eq(change({ node(1, 11, 5), node(2, 21, 2), node(3, 31, 2) }), "respec", "a point moved: same total")
+  T.Eq(change({ node(1, 11, 5), node(2, 22, 3), node(3, 31, 1) }), "respec", "another choice on a choice node, same ranks")
+  T.Eq(FR.BuildChange(nil, a.ranks), "same", "nothing before: nothing to compare")
+end)
+
+T.Test("6.0.1 C: leveling points mark the fights before them and learning goes on; a respec keeps the old build apart and coming back restores it", function()
+  fresh()
+  local c1 = withTalents(A)
+  for _ = 1, 10 do FR.Add(c1, key, play(30), {}, 30, 1) end
+  local rot1 = ns.db.rotation[key]
+  T.Ok(rot1 and rot1.build == FR.TalentBuild(c1.profile).fp, "the learned rotation says which build")
+  -- one more point (leveling): same profiles, the fights before are marked
+  local c2 = withTalents({ node(1, 11, 5), node(2, 21, 3), node(3, 31, 2) })
+  FR.Add(c2, key, play(30), {}, 30, 1)
+  T.Eq(single().fights, 11, "learning goes on")
+  local h = ns.Insights.History(c2, single())
+  T.Eq(h.fewerPoints, 10, "10 fights before the latest point"); T.Eq(h.otherBuild, 0)
+  T.Ok(ns.Insights.HistoryText(h):find("10 before your latest talent points"), "said in words")
+  -- a respec: the old build is archived, a new one starts; the rotation in use stays until learned
+  local c3 = withTalents({ node(1, 11, 4), node(2, 21, 3), node(3, 31, 3) })
+  FR.Add(c3, key, play(30), {}, 30, 1)
+  local spec = FR.Spec(ns.db, key)
+  T.Eq(single().fights, 1, "the new build learns apart"); T.Eq(#spec.archive, 1); T.Eq(spec.archive[1].profiles.single.fights, 11, "the old build's fights kept")
+  T.Eq(spec.restarts, 1); T.Ok(ns.db.rotation[key] ~= nil, "the old rotation stays in use")
+  c3.rotation = ns.db.rotation[key]   -- (the evaluation picks the saved rotation up when it rebuilds)
+  local pr = ns.Insights.Profiles(c3)
+  T.Ok(pr.gear.previousBuild, "and is said to be from your previous talents")
+  -- back to the leveling build: its profiles and rotation come back
+  FR.Add(c2, key, play(30), {}, 30, 1)
+  spec = FR.Spec(ns.db, key)
+  T.Eq(single().fights, 12, "picked up where it was"); T.Eq(spec.restored, 1); T.Eq(#spec.archive, 1, "the other build archived")
+  -- only the last ARCHIVE builds are kept
+  for i = 1, 4 do FR.Add(withTalents({ node(1, 11, 5 - i), node(9, 91, i) }), key, play(30), {}, 30, 1) end
+  T.Eq(#FR.Spec(ns.db, key).archive, FR.ARCHIVE, "bounded")
+  -- talents unread: nothing changes, the fight is unmarked
+  local before = FR.Spec(ns.db, key).restarts
+  FR.Add(setmetatable({ profile = { talents = { readable = false }, identity = ctx.profile.identity, equipment = ctx.profile.equipment } }, { __index = ctx }), key, play(30), {}, 30, 1)
+  T.Eq(FR.Spec(ns.db, key).restarts, before, "no respec from unread talents"); T.Eq(single().recent[1].tf, nil, "unknown build")
+end)
+
+T.Test("6.0.1 C: 6.0.0's talents (by name) still tell a respec from leveling once, then the new record takes over", function()
+  fresh()
+  for _ = 1, 3 do FR.Add(ctx, key, play(30), {}, 30, 1) end
+  local spec = FR.Spec(ns.db, key)
+  spec.build = nil; spec.talents = { T1 = 5, T2 = 3, T3 = 1 }
+  FR.Add(withTalents({ node(1, 11, 5), node(2, 21, 3), node(3, 31, 2) }), key, play(30), {}, 30, 1)
+  spec = FR.Spec(ns.db, key)
+  T.Eq(spec.restarts, 0, "a point added: no respec"); T.Ok(spec.build and spec.talents == nil, "the new record")
+  spec.build = nil; spec.talents = { T1 = 5, T2 = 3, T3 = 2 }
+  FR.Add(withTalents({ node(1, 11, 5), node(2, 21, 1), node(3, 31, 4) }), key, play(30), {}, 30, 1)
+  T.Eq(FR.Spec(ns.db, key).restarts, 1, "points moved: a respec")
+end)
+
+-- Group E: gear ---------------------------------------------------------------------------------
+local function withGear(change)
+  local p = DB.Copy(ctx.profile)
+  for slot, id in pairs(change or {}) do
+    if id == false then p.equipment.slots[slot] = { slot = slot, empty = true }
+    else p.equipment.slots[slot] = { slot = slot, itemID = id } end
+  end
+  return setmetatable({ profile = p }, { __index = ctx })
+end
+
+T.Test("6.0.1 E: the gear fingerprint tells weapons, trinkets and set pieces apart; a gear change keeps every fight", function()
+  local g0 = FR.GearBuild(withGear().profile)
+  T.Ok(g0 and #g0.fp == 8, "worn gear read")
+  T.Eq(FR.GearBuild(withGear().profile).fp, g0.fp, "the same gear")
+  local mh = FR.GearBuild(withGear({ [16] = 999001 }).profile)
+  T.Ok(mh.fp ~= g0.fp and mh.weapons ~= g0.weapons, "a main hand change: other weapons")
+  local oh = FR.GearBuild(withGear({ [17] = 999002 }).profile)
+  T.Ok(oh.fp ~= g0.fp and oh.weapons ~= g0.weapons, "an off hand change")
+  local tr = FR.GearBuild(withGear({ [13] = 999003 }).profile)
+  T.Ok(tr.fp ~= g0.fp and tr.weapons == g0.weapons, "a trinket: other gear, same weapons")
+  local set = FR.GearBuild(withGear({ [5] = 999004 }).profile)
+  T.Ok(set.fp ~= g0.fp, "a chest (set piece) change")
+  T.Eq(FR.GearBuild({ equipment = { slots = {} } }), nil, "nothing read: none"); T.Eq(FR.GearBuild({}), nil)
+  fresh()
+  for _ = 1, 10 do FR.Add(ctx, key, play(30), {}, 30, 1) end
+  local c = withGear({ [16] = 999001 })
+  FR.Add(c, key, play(30), {}, 30, 1)
+  T.Eq(single().fights, 11, "a new weapon keeps learning"); T.Ok(ns.db.rotation[key], "and the rotation")
+  local h = ns.Insights.History(c, single())
+  T.Eq(h.otherGear, 10); T.Eq(h.otherWeapons, 10)
+  T.Ok(ns.Insights.HistoryText(h):find("10 in other gear %(10 with other weapons%)"))
+  -- 6.0.0's fights: no gear recorded
+  single().recent[1].gf, single().recent[1].gw, single().recent[1].tf = nil, nil, nil
+  h = ns.Insights.History(c, single())
+  T.Eq(h.unknownGear, 1); T.Ok(ns.Insights.HistoryText(h):find("without a record"))
+end)

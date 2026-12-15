@@ -938,6 +938,8 @@ function MB.ProfileText(pr, name)
     if x.seenHps then
       L[#L + 1] = string.format("Healing: %s%s|r a second %s(all your healing over the time it was read in).|r", WHITE, Num(x.seenHps, 0), DIM)
     end
+    local hist = Ins() and Ins().HistoryText and Ins().HistoryText(x.history)
+    if hist then L[#L + 1] = DIM .. hist .. "|r" end
     if x.modelDps then
       -- (test23) over the whole fight, next to yours: the model's number while attacking counted every
       -- spell as if you were in melee throughout (1,355.8 against your 248 in a caster-heavy pack)

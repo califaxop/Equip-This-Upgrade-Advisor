@@ -59,6 +59,56 @@ function I.PartFor(parts, seenName)
 end
 
 ---------------------------------------------------------------------------
+-- (6.0.1) Builds and gear behind your recent fights
+---------------------------------------------------------------------------
+-- your build and gear now (FightRecorder.TalentBuild / GearBuild), worked out once per character read
+local nowMemo = setmetatable({}, { __mode = "k" })
+function I.Now(ctx)
+  local p = ctx.profile or {}
+  local m = nowMemo[p]
+  if not m then
+    local FR = ns.FightRecorder
+    m = { talents = FR.TalentBuild(p), gear = FR.GearBuild(p) }
+    nowMemo[p] = m
+  end
+  return m
+end
+-- what the recent fights of a profile were played with, next to now: { recent, fewerPoints (same
+-- talents, fewer points: before your latest points), otherBuild (another build), unknownBuild (not
+-- recorded: before 6.0.1, or talents unread), otherGear, otherWeapons (of those), unknownGear }
+function I.History(ctx, P)
+  local now = I.Now(ctx)
+  local out = { recent = 0, fewerPoints = 0, otherBuild = 0, unknownBuild = 0, otherGear = 0, otherWeapons = 0, unknownGear = 0 }
+  for _, e in ipairs(P and P.recent or {}) do
+    out.recent = out.recent + 1
+    if not e.tf or not now.talents then out.unknownBuild = out.unknownBuild + 1
+    elseif e.tf ~= now.talents.fp then
+      if (e.tp or 0) < now.talents.points then out.fewerPoints = out.fewerPoints + 1 else out.otherBuild = out.otherBuild + 1 end
+    end
+    if not e.gf or not now.gear then out.unknownGear = out.unknownGear + 1
+    elseif e.gf ~= now.gear.fp then
+      out.otherGear = out.otherGear + 1
+      if e.gw ~= now.gear.weapons then out.otherWeapons = out.otherWeapons + 1 end
+    end
+  end
+  return out
+end
+-- that, in words (nil when every recent fight was with today's build and gear)
+function I.HistoryText(h)
+  if not h or h.recent == 0 then return nil end
+  local parts = {}
+  if h.fewerPoints > 0 then parts[#parts + 1] = string.format("%d before your latest talent points", h.fewerPoints) end
+  if h.otherBuild > 0 then parts[#parts + 1] = string.format("%d with other talents", h.otherBuild) end
+  if h.otherGear > 0 then
+    parts[#parts + 1] = string.format("%d in other gear%s", h.otherGear, h.otherWeapons > 0 and string.format(" (%d with other weapons)", h.otherWeapons) or "")
+  end
+  local unknown = math.max(h.unknownBuild, h.unknownGear)
+  if unknown > 0 then parts[#parts + 1] = string.format("%d without a record of talents or gear (from before 6.0.1)", unknown) end
+  if #parts == 0 then return nil end
+  return string.format("Of your last %d fights: %s.", h.recent, table.concat(parts, ", "))
+end
+
+---------------------------------------------------------------------------
 -- Profiles
 ---------------------------------------------------------------------------
 -- { list = { { name, label, fights, confidence, se, top, seconds, enemies, seenDps, seenHps,
@@ -90,6 +140,7 @@ function I.Profiles(ctx)
       if tot.hps and tot.healing > 0 then x.seenHps = tot.hps end
       x.medianDps, x.medianOf = FR.MedianOf(P, "dps")
       x.medianHps = FR.MedianOf(P, "hps")
+      x.history = I.History(ctx, P)
       x.ready = P.fights >= I.PROFILE_MIN and P.active > 0
       if x.ready then
         local perf = I.ProfilePerformance(ctx, P, name)
@@ -104,7 +155,11 @@ function I.Profiles(ctx)
   local rot, trail = ctx.rotation or {}, ctx.rotationTrail or {}
   local single = out.list[1]
   if rot.source == "measured" and rot.auto then
-    out.gear = { profile = "single", source = "yours", why = "learned from your single-target fights" }
+    local now = I.Now(ctx).talents
+    local before = rot.build and now and rot.build ~= now.fp and sp and sp.build and sp.build.fp == now.fp
+      and sp.profiles.single.learnedAt == 0
+    out.gear = { profile = "single", source = "yours", why = before and "learned from your single-target fights with your previous talents, until your new ones are learned"
+      or "learned from your single-target fights", previousBuild = before or nil }
   elseif rot.source == "measured" then
     out.gear = { profile = "single", source = "yours", why = "your own measurement (/eqn measure)" }
   else
