@@ -490,7 +490,7 @@ M5 can move earlier or run in parallel, since it's outside the addon. M6's A7 fi
   commit had dropped the healers' overheal shares from Rotations.lua (5.7.0's changelog says they're
   shown); regenerating from the same pull restores them (no number changes: all healing counts).
 - **Pipeline (`tools/wcl/`, README there):** `wcl.py` (token from `WCL_TOKEN_FILE`, never printed;
-  points budget; 429 waits), `pull.py` (raid kills; dungeon pulls and raid trash with enemy counts
+  points budget; 429 waits), `pull.py` (raid kills; dungeon pulls with enemy counts
   from each fight's enemy NPC instance counts; resumable; raw pulls only in `WCL_OUT`, outside the
   repository), `build.py` (runs build_forever.py, then Data/Benchmarks.lua; prints a quality
   report). build_forever/build_rotations moved from tools/next.
@@ -507,6 +507,9 @@ M5 can move earlier or run in parallel, since it's outside the addon. M6's A7 fi
   damage of those players against the spec's median). Setups and pack rotations are compact strings
   (`Reference.DecodeSetup/DecodePack`, decoded per spec on first use): 40 KB of Lua memory instead of
   360 KB as tables.
+- **Dungeons only for packs (user's call):** raid trash mixes many more players' abilities and
+  shorter, less controlled pulls; AoE builds are about clearing dungeons. `RAID_TRASH=1` keeps the
+  option in pull.py.
 - **Quality rules:** a player counts once per spec and context (median of their fights); fights
   under 30 s (raids) / 20 s (pulls) out; players active under 70% out; tanks out of benchmarks; role
   mismatches out; over 5x the spec's median out; dungeon players under item level 50 out (no level in
@@ -518,7 +521,7 @@ M5 can move earlier or run in parallel, since it's outside the addon. M6's A7 fi
   data's date (over 180 days: medium, said in Model health). `ModelInspector.Build` adds weapon setup,
   common items in slots where you wear none of them, set bonuses.
 - **UI:** DPS's "You and Warcraft Logs raiders" follows the fights switch (single target: raid
-  bosses; packs: dungeon and trash pulls) with the P25-P90 line and your band; Overview's build part
+  bosses; packs: level 55-60 dungeon pulls) with the P25-P90 line and your band; Overview's build part
   lists weapons, items and sets, "a correlation, not a cause". `/eqn model`: a "reference:" line and
   raiders' spread.
 - **Left out (not available or not reliable):** buffs and consumables (events only), player level,

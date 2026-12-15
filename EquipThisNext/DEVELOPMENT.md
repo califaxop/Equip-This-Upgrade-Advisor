@@ -330,7 +330,7 @@ slot; shown on Model Breakdown's Overview, changing no number). Averages only: n
 report names.
 
 **The Warcraft Logs pipeline** (6.0 M5, tools/wcl/; see tools/wcl/README.md): `pull.py` pulls
-(raid kills; dungeon pulls and raid trash with enemy counts) into a folder outside the repository,
+(raid kills; dungeon pulls with enemy counts) into a folder outside the repository,
 `build.py` runs build_forever.py and writes Data/Benchmarks.lua (dataset metadata, damage/healing
 distributions P25-P90 with sample sizes, pack-fight rotations, weapon setups, common items, set
 bonuses). Raw pulls hold player names and are never committed; the token is read from a file named by

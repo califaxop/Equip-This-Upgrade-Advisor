@@ -978,7 +978,7 @@ function MB.VsText(vs, bench)
   end
   local L = {}
   if vs.packs then
-    L[#L + 1] = string.format("Players: %d of your spec in %d pulls of %s enemies (level 55-60 dungeons and raid trash, Warcraft Logs). You: your %d fight(s) of that kind.",
+    L[#L + 1] = string.format("Players: %d of your spec in %d pulls of %s enemies (level 55-60 dungeons, Warcraft Logs). You: your %d fight(s) of that kind.",
       vs.players or 0, vs.fights or 0, vs.profile == "small" and "2-3" or "4+", vs.yourFights or 0)
   else
     L[#L + 1] = string.format("Raiders: %d %s on %s (Warcraft Logs, %s). You: your %d single-target fight(s).", vs.players or 0,

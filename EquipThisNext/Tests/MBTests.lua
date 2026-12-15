@@ -1504,5 +1504,5 @@ T.Test("6.0 M5: Model Breakdown: where your damage sits among players of your sp
   T.Ok(t:find("set 77: 3 pieces", 1, true) and t:find("you wear none", 1, true), t)
   T.Ok(t:find("correlation, not a cause", 1, true), "popularity isn't optimal: said so")
   local v = plain(MB.VsText({ packs = true, profile = "large", players = 30, fights = 40, yourFights = 2, rows = {} }, nil))
-  T.Ok(v:find("pulls of 4+ enemies", 1, true) and v:find("dungeons and raid trash", 1, true), v)
+  T.Ok(v:find("pulls of 4+ enemies", 1, true) and v:find("level 55-60 dungeons", 1, true), v)
 end)

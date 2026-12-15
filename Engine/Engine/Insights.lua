@@ -4,7 +4,7 @@
 --     how many enemies, the DPS seen there, the model's DPS with that profile's rotation).
 --   Abilities: per ability, what the model works out next to what was seen in your fights.
 --   VsReference: how you use your abilities next to raiders on Warcraft Logs (or, for packs, players
---     in dungeon and raid trash pulls), and whether a difference means anything (never a mistake).
+--     in level 55-60 dungeon pulls), and whether a difference means anything (never a mistake).
 --   Benchmark: where your damage a second sits among players of your spec (P25-P90), as context.
 --   Confidence: one confidence for the evaluation (source, sample, freshness, completeness,
 --     agreement), and per comparison (close calls, effects that aren't counted).
@@ -154,7 +154,7 @@ local function knows(ctx, name)
 end
 
 -- profile: "single" (raiders on raid bosses, the default) or "small" / "large" (6.0 M5: players of
--- your spec in pulls of 2-3 or 4+ enemies, level 55-60 dungeons and raid trash; damage dealers only)
+-- your spec in pulls of 2-3 or 4+ enemies, level 55-60 dungeons; damage dealers only)
 function I.VsReference(ctx, profile)
   profile = profile or "single"
   local Ev = ns.Evaluator
@@ -380,7 +380,7 @@ function I.Health(ctx)
     local age = ns.Reference.AgeDays("raids")
     local stale = age and age > ns.Reference.STALE_DAYS
     local m = ns.Reference.Meta()
-    local packs = m.packs and m.packs.fights and m.packs.fights > 0 and string.format("; %d pulls of dungeons and raid trash", m.packs.fights) or ""
+    local packs = m.packs and m.packs.fights and m.packs.fights > 0 and string.format("; %d dungeon pulls", m.packs.fights) or ""
     add("Warcraft Logs", (borrowed or logs.classic or stale) and "warn" or "ok", string.format("%d raiders of %s, %s%s%s", logs.players or 0,
       borrowed and (borrowed .. " (your spec isn't logged)") or "your spec", logs.classic and "Classic Era raids" or ("pulled " .. (ns.Reference.PULLED or "?")),
       stale and string.format(" (%d days old: Forever may have changed since)", age) or "", packs))

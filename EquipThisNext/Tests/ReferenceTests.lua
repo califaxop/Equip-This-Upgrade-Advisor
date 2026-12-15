@@ -134,7 +134,7 @@ T.Test("6.0 M5: where your damage a second sits among players of your spec: a ba
   T.Ok(I.BANDS[1][2] == "above P90")
 end)
 
-T.Test("6.0 M5: packs: you next to players in pulls of 2-3 enemies (dungeons and raid trash), not raid bosses", function()
+T.Test("6.0 M5: packs: you next to players in pulls of 2-3 enemies (level 55-60 dungeons), not raid bosses", function()
   local orig = ns.PACK_ROTATIONS[key]
   ns.PACK_ROTATIONS[key] = { small = "40|30|auto attack:0.5000:;Stormstrike:0.2000:3.00;Fire Nova:0.3000:6.00" }
   local d = ns.Reference.PackRotation(key, "small")

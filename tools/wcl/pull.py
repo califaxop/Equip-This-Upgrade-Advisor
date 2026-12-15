@@ -4,8 +4,9 @@
                per boss, up to PER_BOSS each                           -> raids_kills.json
   pull-raids   per kill: damage done, casts, healing, damage taken (every player, every ability),
                player details (spec, stats, gear, enchants, talents)  -> raids.json
-  find-packs   pulls that aren't boss encounters: level 55-60 dungeons (zone 3000) and raid trash,
-               with each pull's enemy count (the sum of its enemy NPCs' instance counts)
+  find-packs   dungeon pulls (level 55-60 dungeons, zone 3000) with each pull's enemy count (the sum of
+               its enemy NPCs' instance counts); RAID_TRASH=1 adds raid trash (off: raid trash mixes
+               many more players' abilities, and AoE builds are about clearing dungeons)
                                                                        -> packs_index.json
   pull-packs   per picked pull: damage done and casts per player      -> packs.json
 
@@ -189,8 +190,8 @@ def find_packs():
         print("dungeons page", page, len(idx["pulls"]), "pulls", flush=True)
         if not rs.get("has_more_pages"):
             break
-    # raid trash: from the raid reports already picked
-    kills = load("raids_kills.json", {})
+    # raid trash (RAID_TRASH=1 only): from the raid reports already picked
+    kills = load("raids_kills.json", {}) if os.environ.get("RAID_TRASH") == "1" else {}
     codes = sorted({k["code"] for v in kills.values() for k in v} - seen)
     for i in range(0, len(codes), 8):
         if i % 32 == 0:
@@ -234,7 +235,8 @@ def pick(pulls, per):
 def pull_packs():
     idx = load("packs_index.json", {"pulls": []})
     out = load("packs.json", {})
-    order = pick(idx["pulls"], int(os.environ.get("PER_KIND", "60")))
+    contexts = set(os.environ.get("CONTEXTS", "dungeon").split(","))
+    order = pick([p for p in idx["pulls"] if p["context"] in contexts], int(os.environ.get("PER_KIND", "60")))
     for n, p in enumerate(order):
         key = "%s:%s" % (p["code"], p["fight"])
         if key in out:

@@ -8,7 +8,7 @@ EquipThisNext/Data/Benchmarks.lua:
   REFERENCE_META   what the data is: source, game, when it was pulled and built, reports, fights and
                    players behind it, per context
   BENCHMARKS       each spec's damage (healers: healing) a second, P25/P50/P75/P90 and the sample,
-                   for raid bosses and for pulls of 1, 2-3 and 4+ enemies (dungeons and raid trash)
+                   for raid bosses and for pulls of 1, 2-3 and 4+ enemies (level 55-60 dungeons)
   PACK_ROTATIONS   each spec's damage split in pulls of 2-3 and 4+ enemies
   SETUPS           each spec's weapon setups, common items per slot and set bonuses: how many
                    players use them (popularity), and, apart, the median damage of those who do
@@ -274,7 +274,7 @@ def write(meta, bench, prot, setup):
          "-- nothing here is live. Averages and counts only: no player, guild or report names.",
          "-- BENCHMARKS[\"CLASS:Tree\"][context] = { n (players), fights, p25, p50, p75, p90 }: damage a second",
          "--   (healers: effective healing a second); context raid (boss kills), single / small (2-3) /",
-         "--   large (4+): pulls by their enemy count (level 55-60 dungeons and raid trash). Each player",
+         "--   large (4+): pulls by their enemy count (level 55-60 dungeons). Each player",
          "--   counts once (the median of their fights). P25-P75 need %d players, P90 %d." % (MIN_N, MIN_N90),
          "-- PACK_ROTATIONS[key].small/large = \"players|fights|name:share:cpm;...\"",
          "-- SETUPS[key] = { players, weapons = \"setup:share:n:vsMedian;...\", items = \"slot=itemID:share:n:vsMedian,...;...\",",
