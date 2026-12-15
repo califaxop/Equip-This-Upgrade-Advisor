@@ -62,7 +62,7 @@ T.Test("5.0: Equip This! loads with the engine inside; the tooltip line comes fr
   -- (5.7.1) the order: the verdict and what it's against, then each number your build counts with why
   T.Ok(tt.lines[1] and tt.lines[1]:find("Equip This!:") and (tt.lines[1]:find("Upgrade") or tt.lines[1]:find("Downgrade") or tt.lines[1]:find("Sidegrade"))
     and tt.lines[1]:find("vs") and tt.lines[1]:find("Band of Sets"), "1: " .. tostring(tt.lines[1]))
-  T.Ok(tt.lines[2] and tt.lines[2]:find("^DPS ") and tt.lines[2]:find("Crit") and tt.lines[2]:find("Attack Power"), "2: DPS and why: " .. tostring(tt.lines[2]))
+  T.Ok(tt.lines[2] and tt.lines[2]:find("^DPS ") and tt.lines[2]:find("Crit") and (tt.lines[2]:find("Attack Power") or tt.lines[2]:find("item effects")), "2: DPS and why (5.7.1: the 2 biggest; with Windfury counted once, the ring's proc outranks its attack power): " .. tostring(tt.lines[2]))
   T.Ok(tt.lines[3] and tt.lines[3]:find("^EHP ") and tt.lines[3]:find("Agility"), "3: EHP and why: " .. tostring(tt.lines[3]))
   T.Ok(not all:find("for your build", 1, true) and not all:find("HPS", 1, true), "the mix and HPS (not counted) only on Shift")
   IsShiftKeyDown = function() return true end
