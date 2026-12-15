@@ -630,13 +630,13 @@ end
 function Diag.Target(arg)
   if arg == "auto" then ns.db.targetOffset = "auto"
   elseif tonumber(arg) and tonumber(arg) >= 0 and tonumber(arg) <= 3 then ns.db.targetOffset = tonumber(arg)
-  elseif arg then return P("usage: /eqn target auto|0|1|2|3 (levels above yours; auto: +3 at the level cap, +0 below)") end
+  elseif arg then return P("usage: /eqn target auto, 0, 1, 2 or 3 (levels above yours; auto: +3 at the level cap, +0 below)") end
   ns.evalContext = nil; ns.Cache.Invalidate("evaluation")
   f("target: %s", ns.db.targetOffset == "auto" and "auto" or ("+" .. ns.db.targetOffset .. " levels"))
 end
 
 local HELP = {
-  "/eqn status - addon, client, scans, slot check, events, errors, issues",
+  "/eqn status (or /eqn diagnostics) - addon, client, scans, slot check, events, errors, issues",
   "/eqn char - who you are, talent points per tree, counts",
   "/eqn stats [text] - every character sheet value read (filter by text, e.g. /eqn stats crit)",
   "/eqn gear - each slot: item, item level, enchant, gems, set, loaded or loading",
@@ -650,15 +650,15 @@ local HELP = {
   "/eqn defense - your defense, and miss, dodge, parry, block, crit and crushing against each attacker level",
   "/eqn weights - what 10 points of each stat change, right now",
   "/eqn compare <item link or ID> - full comparison: each slot, each stat's part, effects not counted",
-  "/eqn target auto|0|1|2|3 - target level above yours",
+  "/eqn target auto, 0, 1, 2 or 3 - target level above yours",
   "/eqn abilities - your abilities, imbue and item effects as the model counts them",
   "/eqn pvp - PvP numbers on tooltips on/off (burst, sustained, survival vs players)",
   "/eqn fight <seconds> - how long a fight lasts, for mana (default 180)",
   "/eqn learn - learning how you fight after each fight (Blizzard's damage meter) on/off",
   "/eqn share - opt in: keep anonymous fight records to send the author (/eqn report) on/off",
   "/eqn bench - how long comparisons take, and the addon's memory",
-  "/eqn role auto|tank|notank - tank: threat on tooltips (auto: Protection, or a threat stance/form/aura)",
-  "/eqn measure [last|reset] - the model's DPS parts vs Blizzard's damage meter (all fights since reset, or the last)",
+  "/eqn role auto, tank or notank - tank: threat on tooltips (auto: Protection, or a threat stance/form/aura)",
+  "/eqn measure [last or reset] - the model's DPS parts vs Blizzard's damage meter (all fights since reset, or the last)",
   "/eqn tooltip - comparison on item tooltips on/off",
   "/eqn scan - read everything again now",
   "/eqn dump - save everything to the SavedVariables file (for bug reports and tests); /eqn dump clear removes the saved snapshots",
@@ -694,7 +694,7 @@ SlashCmdList.EQUIPTHISNEXT = function(msg)
   local rawRest = rest
   rest = rest ~= "" and rest:lower() or nil
   local run = {
-    status = Diag.Status, char = Diag.Char, stats = function() Diag.Stats(rest) end, gear = Diag.Gear,
+    status = Diag.Status, diagnostics = Diag.Status, diag = Diag.Status, char = Diag.Char, stats = function() Diag.Stats(rest) end, gear = Diag.Gear,
     item = function() Diag.Item(rest) end, talents = function() Diag.Talents(rest == "all") end, buffs = Diag.Buffs,
     spells = function() Diag.Spells(rest) end,
     api = function() local rows = Diag.Api(); if rest == "all" then for _, r in ipairs(rows) do P(r) end end end,

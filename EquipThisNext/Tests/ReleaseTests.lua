@@ -176,3 +176,17 @@ T.Test("6.0 M7: upgrading from 5.7.0's own saved data (written by running 5.7.0'
   T.Ok(not table.concat(PRINTS, " "):find("learned again", 1, true), "said once: " .. table.concat(PRINTS, " / "))
   EquipThisNextDB = nil
 end)
+
+T.Test("6.0 M7: /eqn's help and usage lines have no stray | (chat reads |t, |n, |r as codes: test25's help was garbled); /eqn diagnostics is /eqn status", function()
+  local ns = fresh()
+  PRINTS = {}
+  SlashCmdList.EQUIPTHISNEXT("help")
+  T.Ok(#PRINTS > 10, "help printed")
+  for _, line in ipairs(PRINTS) do
+    local t = tostring(line):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "\0")
+    T.Ok(not t:find("|", 1, true), "no raw | in: " .. tostring(line))
+  end
+  PRINTS = {}; SlashCmdList.EQUIPTHISNEXT("diagnostics")
+  local all = table.concat(PRINTS, " ")
+  T.Ok(all:find("equipment slots vs the client", 1, true) and all:find("all 17 match", 1, true), all)
+end)
