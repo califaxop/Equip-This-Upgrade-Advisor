@@ -9,6 +9,7 @@
 - We've renamed "About the same" to "Sidegrade", now with its %, and lowered it from 1% to 0.2% either way: an item 0.2% better or worse for your build is an Upgrade or Downgrade. Numbers an item moves by 0.2% or more now show too.
 - We've fixed fights against a pack being learned as single-target fights: Blizzard's damage meter could count several enemies as one, so area spells (an Enhancement shaman's Fire Nova and Magma Totem) looked like part of your single-target rotation. Enemies are now also counted from nameplates (keep enemy nameplates on), your rotation is learned again from your next 10 single-target fights, and /eqn model lists each fight's count.
 - We've fixed Spirit Weapons always counting as 30% less threat: on Forever it's 30% less only without Rockbiter Weapon, and 30% more while Rockbiter Weapon is on one of your weapons. Threat now follows your imbue (Rockbiter's own extra threat isn't counted yet: Blizzard's data doesn't give its size).
+- We've fixed Windfury Weapon being counted twice for Enhancement shamans: Warcraft Logs' Windfury Weapon damage (about a quarter of the spec's) was added on top of the Windfury on your weapon, and was counted even with Rockbiter Weapon on. Your imbue's damage now only comes from the imbue you actually have on.
 
 ## 5.7.0
 

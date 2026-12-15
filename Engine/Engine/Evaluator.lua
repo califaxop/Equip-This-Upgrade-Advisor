@@ -262,6 +262,20 @@ function Ev.Uptime(ctx, rec)
   return m / (auto.dps * rec.duration)
 end
 
+-- (5.7.1) a weapon imbue's own damage by its name in a meter or the logs ("Windfury Weapon",
+-- "Flametongue Attack"...): the imbue model counts it from the imbue you have on, so a rotation
+-- never does (Warcraft Logs' "Windfury Weapon", 23% of an Enhancement shaman's damage, was counted
+-- on top of yours, and with Rockbiter Weapon on too)
+function Ev.IsImbueDamage(name)
+  local G = ns.GENERATED and ns.GENERATED.imbues or {}
+  local first = tostring(name):match("^(%a+) %a+$")
+  local second = tostring(name):match("^%a+ (%a+)$")
+  if not first or (second ~= "Weapon" and second ~= "Attack") then return false end
+  first = first:lower()
+  for _, g in pairs(G) do if g.kind == first then return true end end
+  return false
+end
+
 function Ev.LearnRotation(ctx, rec)
   local out = { rates = {}, strikes = {}, source = "measured", at = rec.time, fights = rec.fights }
   local dur = rec.duration or 0
@@ -316,6 +330,7 @@ function Ev.LearnRotation(ctx, rec)
     local g = G[name]
     local phys = (g and (not class or g.classes[class])) or (rec.schools and rec.schools[name] == 1)
     if book and not book[name] then phys = false end
+    if Ev.IsImbueDamage(name) then phys = false end
     if phys and amt > 0 and not known[name] and not (ctx.spells and ctx.spells[name]) and name ~= anchor then
       local ranged = g and g.ranged or false
       local scale = Ev.PhysicalScale(ctx.state, ctx, ranged, name)

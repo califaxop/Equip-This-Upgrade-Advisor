@@ -158,3 +158,45 @@ T.Test("M4c in game (mock): /eqn pvp, /eqn role, /eqn model, /eqn compare", func
   SlashCmdList.EQUIPTHISNEXT("role auto")
   T.Eq(ns6.errors.count, 0, "no errors")
 end)
+
+T.Test("5.7.1: Warcraft Logs' Windfury Weapon damage isn't added on top of your imbue (or without one)", function()
+  local function parts(imbueKind)
+    local p = MakeClassProfile(ns, "SHAMAN", "Enhancement")
+    -- (in your spellbook, as in game: the imbue spells)
+    p.spells.known[990001] = "Windfury Weapon (Rank 3)"; p.spells.known[990002] = "Rockbiter Weapon (Rank 7)"
+    if imbueKind then
+      for id, g in pairs(ns.GENERATED.imbues) do
+        if g.kind == imbueKind and (not p.abilities.imbues[16] or id > p.abilities.imbues[16].enchantID) then
+          p.abilities.imbues[16] = { enchantID = id }
+          p.equipment.slots[16].tempEnchants = { { enchantID = id } }
+        end
+      end
+    end
+    local ctx = Ev.Context(p, { targetOffset = 3, maxLevel = 60 })
+    local out = {}
+    for _, x in ipairs(ctx.base.dpsInfo.parts) do out[x.name] = x.dps end
+    return out, ctx
+  end
+  for _, kind in ipairs({ false, "rockbiter", "windfury" }) do
+    local out, ctx = parts(kind)
+    local names = {}
+    for n, d in pairs(out) do names[#names + 1] = string.format("%s %.1f", n, d) end
+    table.sort(names)
+    OUT("    " .. tostring(kind) .. ": " .. table.concat(names, ", "))
+    T.Ok(not out["Windfury Weapon"], tostring(kind) .. ": no Windfury Weapon from the logs")
+    T.Ok(not (ctx.rotation.physical or {})["Windfury Weapon"], "not in the rotation")
+    local wf = 0
+    for n in pairs(out) do if n:find("^Windfury %d") then wf = wf + 1 end end
+    T.Eq(wf, kind == "windfury" and 1 or 0, tostring(kind) .. ": your imbue's Windfury part")
+  end
+  -- a rotation saved before 5.7.1 with it: left out too
+  local p = MakeClassProfile(ns, "SHAMAN", "Enhancement")
+  local key = Ev.RotationKey(p)
+  local ctx = Ev.Context(p, { targetOffset = 3, maxLevel = 60, rotation = { [key] = { rates = {}, strikes = {}, source = "measured", auto = true,
+    physical = { ["Windfury Weapon"] = { k = 0.5 }, ["Stormstrike"] = { k = 0.1 } } } } })
+  local seen = {}
+  for _, x in ipairs(ctx.base.dpsInfo.parts) do seen[x.name] = true end
+  T.Ok(seen["Stormstrike"] and not seen["Windfury Weapon"], "saved rotation: Stormstrike kept, Windfury Weapon left out")
+  T.Ok(Ev.IsImbueDamage("Flametongue Attack") and Ev.IsImbueDamage("Windfury Weapon") and not Ev.IsImbueDamage("Windfury Totem")
+    and not Ev.IsImbueDamage("Stormstrike"), "imbue names")
+end)

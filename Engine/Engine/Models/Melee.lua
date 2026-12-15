@@ -171,8 +171,10 @@ function M.DPS(state, ctx)
     end
   end
   -- physical abilities learned from your fights or the logs (Mortal Strike, Sinister Strike...)
+  -- (5.7.1: never an imbue's own damage, which the imbue model counts from the one you have on;
+  -- rotations saved before 5.7.1 can hold one)
   for name, ph in pairs(ctx.rotation and ctx.rotation.physical or {}) do
-    if not ph.ranged then
+    if not ph.ranged and not ns.Evaluator.IsImbueDamage(name) then
       local scale = ns.Evaluator.PhysicalScale(state, ctx, false, name)
       local d = ph.k * scale
       parts[#parts + 1] = { name = name, dps = d, school = "Physical", calc = { kind = "physical", k = ph.k, scale = scale } }
