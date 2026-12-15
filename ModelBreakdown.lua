@@ -648,7 +648,7 @@ function MB.BuildOverview(page)
   page.buildText = B.Text(part(6, "Your build next to other raiders'").body, "")
   local health = part(7, "Model health").body
   page.healthTable = B.Table(health, { { "", 92 }, { "", 0 } })
-  B.Text(health, DIM .. "Green: fine. Yellow: works, but less sure. Orange: missing. How sure Equip This! is goes by where your rotation comes from, how many fights it rests on, how recent they are, whether everything was read, and whether your first fights match Warcraft Logs.|r")
+  B.Text(health, DIM .. "Green: fine. Yellow: works, but less sure. Orange: missing. How sure Equip This! is goes by where your rotation comes from, how many fights it rests on, how recent they are, whether everything was read, and whether your first fights match Warcraft Logs. Temporary buffs (world buffs, flasks, food, blessings) are in the numbers while they're on.|r")
   function page.Refresh()
     local snap = MB.Snapshot()
     MB.UpdateGlance(snap)

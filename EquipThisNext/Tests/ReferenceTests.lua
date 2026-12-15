@@ -194,3 +194,17 @@ T.Test("6.0 M5: model health says where the reference data is from and how old",
   T.Ok(wl and wl.text:find(span and ("kills " .. span) or ("pulled " .. ns.Reference.PULLED), 1, true), wl and wl.text)
   T.Ok(not ns.REFERENCE_META.packs.fights or ns.REFERENCE_META.packs.fights == 0 or wl.text:find("dungeon pulls", 1, true), wl.text)
 end)
+
+T.Test("6.0: temporary buffs stay in the numbers, and model health says so (user's call)", function()
+  local p = { buffs = { helpful = {
+    { name = "Warchief's Blessing", duration = 3600 }, { name = "Flurry", duration = 15 },
+    { name = "Mark of the Wild", duration = 1800 }, { name = "Mark of the Wild", duration = 1800 }, { name = "Seal", duration = 0 } } } }
+  local tb = I.TemporaryBuffs(p)
+  T.Eq(#tb, 2, "procs (Flurry) and auras without an end left out; one each")
+  T.Eq(tb[1], "Warchief's Blessing")
+  T.Eq(#I.TemporaryBuffs({}), 0)
+  local rows = I.Health(context())
+  local b
+  for _, r in ipairs(rows.list or rows) do if r.what == "Buffs" then b = r end end
+  T.Ok(b and b.text:find("counted while they're on", 1, true) or (b and b.text:find("include them", 1, true)), b and b.text)
+end)

@@ -360,6 +360,18 @@ end
 -- Model health
 ---------------------------------------------------------------------------
 -- { { what, state = "ok" | "warn" | "missing", text } }
+-- the buffs on you that wear off (longer than a minute: not procs like Flurry), by name; [] when
+-- they weren't read
+I.BUFF_MIN_SECONDS = 60
+function I.TemporaryBuffs(p)
+  local out, seen = {}, {}
+  for _, a in ipairs(p and p.buffs and p.buffs.helpful or {}) do
+    local d = tonumber(a.duration)
+    if a.name and d and d > I.BUFF_MIN_SECONDS and not seen[a.name] then seen[a.name] = true; out[#out + 1] = a.name end
+  end
+  return out
+end
+
 function I.Health(ctx)
   local out = {}
   local function add(what, state, text) out[#out + 1] = { what = what, state = state, text = text } end
@@ -378,6 +390,14 @@ function I.Health(ctx)
   local worn = 0
   for _, it in pairs(p.equipment and p.equipment.slots or {}) do if it and not it.empty then worn = worn + 1 end end
   add("Equipment", (meta.pendingItems or 0) > 0 and "warn" or "ok", string.format("%d item(s) worn", worn))
+  -- (6.0, user's call) temporary buffs stay in the numbers (the character sheet includes them): said here
+  local tb = I.TemporaryBuffs(p)
+  if #tb > 0 then
+    add("Buffs", "warn", string.format("%d temporary buff(s) on you (%s%s): your numbers include them and change when they wear off",
+      #tb, table.concat(tb, ", ", 1, math.min(3, #tb)), #tb > 3 and ", ..." or ""))
+  else
+    add("Buffs", "ok", "none now: temporary buffs (world buffs, flasks, food, blessings) are counted while they're on")
+  end
   local Pr = I.Profiles(ctx)
   local single = Pr.list[1]
   local need = ns.FightRecorder and ns.FightRecorder.LEARN_AFTER or 10
