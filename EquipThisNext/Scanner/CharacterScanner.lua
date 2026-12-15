@@ -23,6 +23,26 @@ local function scanPart(profile, part)
   elseif part == "bags" then ns.BagScanner.Scan(profile) end
 end
 
+-- whether a part read again is the same as before, for what the evaluation reads (buffs: not their
+-- time left). Compares the tables directly: no text built, nothing left for the garbage collector.
+local BUFF_IGNORE = { duration = true, expirationTime = true }
+local function same(a, b, ignore)
+  if a == b then return true end
+  if type(a) ~= "table" or type(b) ~= "table" then
+    return type(a) == "number" and type(b) == "number" and math.abs(a - b) < 1e-9
+  end
+  for k, v in pairs(a) do
+    if not (ignore and ignore[k]) and not same(v, b[k], ignore) then return false end
+  end
+  for k in pairs(b) do
+    if a[k] == nil and not (ignore and ignore[k]) then return false end
+  end
+  return true
+end
+function CharacterScanner.SamePart(part, a, b)
+  return same(a, b, part == "buffs" and BUFF_IGNORE or nil)
+end
+
 -- Rescan the parts marked dirty (or all, with force). Returns the profile.
 function CharacterScanner.Refresh(force)
   local old = ns.profile
@@ -50,9 +70,20 @@ function CharacterScanner.Refresh(force)
   if profile.stats.restricted then dirty.stats = true end
   if profile.buffs.restricted then dirty.buffs = true end
   if profile.stats.restricted then dirty.calc = true end
-  -- evaluations were built on the old profile
-  Cache.Invalidate("evaluation")
-  ns.evalContext = nil
+  -- evaluations were built on the old profile: thrown away only when something they read changed
+  -- (6.0 M6: a buff coming and going rescans; most don't change a stat, and each threw away every
+  -- comparison and Model Breakdown's snapshot: bench6, 20 buff changes = 140 comparisons again)
+  local same = old ~= nil and not force
+  for _, part in ipairs(PARTS) do
+    if not same then break end
+    if profile[part] ~= old[part] and not CharacterScanner.SamePart(part, profile[part], old[part]) then same = false end
+  end
+  if same then
+    CharacterScanner.unchanged = (CharacterScanner.unchanged or 0) + 1
+  else
+    Cache.Invalidate("evaluation")
+    ns.evalContext = nil
+  end
   profile.meta.addonVersion = ns.version
   profile.meta.time = time and time() or 0
   profile.meta.inCombat = Compat.InCombat()

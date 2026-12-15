@@ -47,8 +47,8 @@ dofile(ROOT .. "Tests/FixtureTalents.lua")
 dofile(ROOT .. "Tests/FixtureShaman42.lua")
 dofile(ROOT .. "Tests/FixtureSpecs.lua")
 dofile(ROOT .. "Tests/FixtureClass.lua")
-if BENCH then assert(loadfile(ROOT .. "Tests/Bench.lua"))() return end
-for _, file in ipairs({ "CacheTests", "CompatTests", "ProfileTests", "ScannerTests", "EngineTests", "M4Tests", "M4bTests", "M4cTests", "ClassTests", "M6Tests", "Phase1Tests", "Phase2Tests", "Phase3Tests", "Phase4Tests", "Phase5Tests", "EQT5Tests", "EQT54Tests", "InspectorTests", "WhatIfTests", "MBTests", "GoldenTests", "IsolationTests", "LearningTests", "InsightsTests", "ReferenceTests" }) do
+if BENCH then assert(loadfile(ROOT .. "Tests/Bench.lua"))(); assert(loadfile(ROOT .. "Tests/Bench6.lua"))() return end
+for _, file in ipairs({ "CacheTests", "CompatTests", "ProfileTests", "ScannerTests", "EngineTests", "M4Tests", "M4bTests", "M4cTests", "ClassTests", "M6Tests", "Phase1Tests", "Phase2Tests", "Phase3Tests", "Phase4Tests", "Phase5Tests", "EQT5Tests", "EQT54Tests", "InspectorTests", "WhatIfTests", "MBTests", "GoldenTests", "IsolationTests", "LearningTests", "InsightsTests", "ReferenceTests", "PerfTests" }) do
   OUT("== " .. file)
   assert(loadfile(ROOT .. "Tests/" .. file .. ".lua"))()
 end

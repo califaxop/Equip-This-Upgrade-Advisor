@@ -554,3 +554,32 @@ M5 can move earlier or run in parallel, since it's outside the addon. M6's A7 fi
 - **Left out (not available or not reliable):** buffs and consumables (events only), player level,
   encounter difficulty (Forever logs one difficulty), gear progression cohorts (too few players per
   spec), stat distributions (combatant stats are in the raid pull; not shown yet).
+
+### M6: performance (2026-12-15)
+
+Measured first (Tests/Bench6.lua, report in Tests/bench6_report.txt), then fixed only what the numbers showed.
+
+| What | Before | After |
+|---|---|---|
+| Hover, cold / cached | 0.226 / 0.020 ms an item | same |
+| 20 buff changes + hovering 7 items | 45.1 ms, 140 Compares, 460 Performance calls, 0 cache hits | ~13-14 ms, 0 Compares, 140 hits |
+| One rescan | ~0.50 ms | ~0.50-0.65 ms (noise; the compare costs ~0) |
+| Fight recorder | 0.139 ms avg, 1.38 ms max | 0.10-0.14 ms avg, 0.26-2.0 ms max (relearn fights; noise) |
+| Model Breakdown, Your fights single / small / large | 6 / 4 / 7 Performance calls | 3 / 0 / 0 |
+| Model health | 3 Performance calls | 0 |
+| MI.Get cold / cached | 0.63 / 0.037 ms | same |
+| ns.db after 500 fights | ~15.4 KB (ring of 20 recent fights a profile) | same |
+
+Changes:
+- CharacterScanner.Refresh throws away evaluations (Cache "evaluation", ns.evalContext) only when a re-read part differs
+  (CharacterScanner.SamePart: deep compare, numbers within 1e-9, buffs' duration/expirationTime left out). A forced
+  refresh always throws them away. A fingerprint string was tried first and made rescans slower (0.50 -> 0.84 ms).
+- I.ProfilePerformance memoizes a pack profile's model per ctx (weak table) with stamp fights|weight|active, so
+  Profiles, Abilities, Health and Benchmark share one computation until the next fight.
+- Tests/PerfTests.lua: timer-only buff change keeps, new buff / stat change / forced rescan throw away, result equals
+  a fresh evaluation; memo reused within a refresh, made again after FR.Add, equal to PerformanceWith directly.
+
+Not changed (measured fine): tooltip cold path, fight recorder (bounded ring; the slow fights are relearns that need a
+new Context), Model Breakdown frames (already built once and reused), memory (~1.7 MB Lua total in the bench).
+Limitation: a buff's stack count (Lightning Shield charges) still counts as a change, because the models may read it.
+

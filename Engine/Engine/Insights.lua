@@ -32,6 +32,23 @@ function I.PerformanceWith(ctx, rot)
   return ns.Evaluator.Performance(ctx.state, proxy)
 end
 
+-- (6.0 M6) a fight profile's own model, kept per evaluation context until that profile learns
+-- another fight: one Model Breakdown refresh asked for the same packs' model 4-7 times (bench6)
+local profileMemo = setmetatable({}, { __mode = "k" })
+I.profileRuns = 0
+function I.ProfilePerformance(ctx, P, name)
+  local m = profileMemo[ctx]
+  if not m then m = {}; profileMemo[ctx] = m end
+  local stamp = string.format("%.6f|%.6f|%.6f", P.fights or 0, P.weight or 0, P.active or 0)
+  local e = m[name]
+  if not (e and e.stamp == stamp and e.P == P) then
+    I.profileRuns = I.profileRuns + 1
+    e = { stamp = stamp, P = P, perf = I.PerformanceWith(ctx, ns.FightRecorder.RotationFrom(P, name)) }
+    m[name] = e
+  end
+  return e.perf
+end
+
 -- the name of a model part as your fights name it: "auto attack" for "Attack", the imbue for
 -- "Windfury Attack"/"Windfury Weapon" (never a totem)
 function I.PartFor(parts, seenName)
@@ -65,7 +82,7 @@ function I.Profiles(ctx)
       if w > 0 then x.seconds, x.enemies, x.seenDps, x.recent = secs / w, foes / w, dps / w, #P.recent end
       x.ready = P.fights >= I.PROFILE_MIN and P.active > 0
       if x.ready then
-        local perf = I.PerformanceWith(ctx, FR.RotationFrom(P, name))
+        local perf = I.ProfilePerformance(ctx, P, name)
         x.modelDps = perf and perf.dps
         -- (test20) the share of the fights you were attacking: the model's number over the whole fight
         if P.duration > 0 then x.attacking = math.min(1, P.active / P.duration) end
@@ -102,7 +119,7 @@ function I.Abilities(ctx, profile)
   local perf, notReady = ctx.base, nil
   if profile ~= "single" then
     -- (what you did shows from the first fight; the model's numbers from PROFILE_MIN: test15)
-    if P and P.fights >= I.PROFILE_MIN and P.active > 0 then perf = I.PerformanceWith(ctx, FR.RotationFrom(P, profile))
+    if P and P.fights >= I.PROFILE_MIN and P.active > 0 then perf = I.ProfilePerformance(ctx, P, profile)
     else perf, notReady = nil, true end
   end
   local parts = perf and perf.dpsInfo and perf.dpsInfo.parts or {}
