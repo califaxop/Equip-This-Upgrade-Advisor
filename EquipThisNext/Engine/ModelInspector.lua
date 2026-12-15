@@ -723,6 +723,7 @@ function MI.Snapshot(ctx)
   snap.manaPlan = MI.Mana(ctx, base)
   snap.survival = MI.Survival(ctx, base)
   snap.build = MI.Build(ctx)
+  snap.hitCap = Copy(ns.Evaluator.HitCap(ctx))
   for _, k in ipairs(snap.order) do snap.metrics[k] = Metric(ctx, k, base, incomplete) end
   return snap
 end

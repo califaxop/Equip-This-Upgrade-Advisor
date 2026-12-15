@@ -482,3 +482,31 @@ T.Test("5.7.0: Raid at 60: Forever's raids from its logs; not picked = the first
   T.Eq(B.MagicSchools(), nil)
   MOCK.level = nil
 end)
+
+T.Test("5.7.1: the tooltip's hit cap line: how much more hit you need, and what the item does to it", function()
+  local ns = loadEQT(nil)
+  local D = ns.Display
+  local function plain(s) return s and (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+  local base = { kind = "melee", have = 6, cap = 9, need = 3, over = 0 }
+  T.Eq(plain(D.HitLine(base)), "You need 3% more hit for the melee hit cap (9%)")
+  T.Eq(plain(D.HitLine(base, { kind = "melee", have = 7.5, cap = 9, need = 1.5, over = 0 })),
+    "You need 3% more hit for the melee hit cap (9%); 1.5% with this item")
+  T.Eq(plain(D.HitLine(base, { kind = "melee", have = 9, cap = 9, need = 0, over = 0 })),
+    "You need 3% more hit for the melee hit cap (9%); this item gets you there")
+  local sp = { kind = "spell", have = 4, cap = 16, need = 12, over = 0 }
+  T.Eq(plain(D.HitLine(sp, sp)), "You need 12% more hit for the spell hit cap (16%)", "the item doesn't touch it")
+  local capped = { kind = "melee", have = 10, cap = 9, need = 0, over = 1 }
+  T.Eq(D.HitLine(capped, capped), nil, "at the cap, item without hit: no line")
+  T.Eq(plain(D.HitLine(capped, { kind = "melee", have = 12, cap = 9, need = 0, over = 3 })), "You're at the melee hit cap (9%): this item's hit is wasted")
+  T.Eq(plain(D.HitLine(capped, { kind = "melee", have = 7, cap = 9, need = 2, over = 0 })), "This item drops you 2% under the melee hit cap (9%)")
+  local dw = { kind = "melee", have = 10, cap = 9, need = 0, over = 1, white = 28 }
+  T.Eq(D.HitLine(dw, { kind = "melee", have = 12, cap = 9, need = 0, over = 3, white = 28 }), nil, "dual wield: hit past 9% isn't wasted")
+  T.Eq(D.HitLine(nil, nil), nil, "healers: none")
+  -- on a real tooltip: the line comes from the comparison
+  local link = "|cff0070dd|Hitem:1008::::::::42|h[Ring of Procs]|h|r"
+  local c = ns.Bridge.Compare(link)
+  local L = D.Lines(link)
+  local want = D.HitLine(c.hitBase, c.hitNew)
+  if want then T.Ok(table.concat(L, " "):find(want, 1, true), "shown") end
+  OUT("    " .. tostring(plain(want)) .. " / " .. tostring(c.hitBase and c.hitBase.kind))
+end)

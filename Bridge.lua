@@ -289,7 +289,8 @@ function B.Compare(link)
   local function mix(x) return Ev.Score(ctx, x) end
   local c = { pct = mix(b) or 0, metrics = { dps = b.dps, hps = b.hps, tps = b.tps, ehp = b.ehp }, pvp = b.pvp,
     notes = b.notes, confidence = res.confidence, reasons = res.reasons, assumptions = res.assumptions, equipLoc = item and item.equipLoc,
-    hand = b.slot == 17 and "oh" or nil, parts = {}, resSick = ctx.resSick }
+    hand = b.slot == 17 and "oh" or nil, parts = {}, resSick = ctx.resSick,
+    hitBase = Ev.HitCap and Ev.HitCap(ctx), hitNew = b.hitCap }   -- (5.7.1: the hit cap, yours and with this item)
   for _, p in ipairs(b.parts or {}) do
     local v = mix(p)
     if v then c.parts[p.stat] = (c.parts[p.stat] or 0) + v end

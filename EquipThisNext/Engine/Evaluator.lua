@@ -649,6 +649,65 @@ function Ev.Assumptions(ctx)
   return a
 end
 
+-- The hit cap (5.7.1): how much hit you need so your attacks stop missing the target you fight
+-- (ctx.offset levels above you), by the kind of damage your spec does, by the same rules the models
+-- use: melee (Melee.Special: the same cap for dual wielders; their auto attacks also miss 19% more,
+-- so past the cap hit still lowers those: white = where that ends), ranged (hunters: Ranged.Table)
+-- and spells (casters: 1% always misses). Weapon skill
+-- above or below 5 x your level moves the melee and ranged cap. Healers: none (heals don't miss).
+-- state: a setup's state (an item's comparison), else yours. Returns
+-- { kind = "melee" | "ranged" | "spell", have, cap, need, over, white (dual wield's auto attacks) } or nil.
+function Ev.HitCap(ctx, state)
+  state = state or (ctx and ctx.state)
+  if not (ctx and state) or (ctx.healer and not ctx.tank) then return nil end
+  local M, S = ns.MeleeModel, ns.SpellModel
+  local off = math.max(0, math.min(3, ctx.offset or 0))
+  local level = state.level or 1
+  local kind, have, cap, white
+  if ctx.ranged then
+    local line = state.ranged and state.ranged.subclass and ns.StatDefs.WEAPON_SKILL[state.ranged.subclass]
+    local skill = line and state.skills and state.skills[line]
+    kind, have = "ranged", state.rangedHit or 0
+    cap = M.MISS[off] + (skill and M.SkillGap(state, skill) or 0)
+  elseif ctx.melee or ctx.tank then
+    kind, have = "melee", state.hit or 0
+    cap = M.MISS[off] + M.SkillGap(state, state.weaponSkill or level * 5)
+    if state.oh and not state.form then white = math.max(0, cap + M.DUAL_WIELD_MISS) end
+  else
+    kind, have = "spell", state.spellHit or 0
+    cap = S.MISS[off] - S.MIN_MISS
+  end
+  cap = math.max(0, cap)
+  return { kind = kind, have = have, cap = cap, need = math.max(0, cap - have), over = math.max(0, have - cap), white = white, offset = off }
+end
+
+-- "3", "2.5": a hit % as shown
+function Ev.HitPct(x)
+  local s = string.format("%.1f", x or 0)
+  return (s:gsub("%.0$", ""))
+end
+
+-- one or two sentences about your hit cap (the Overview, Stat Weights)
+function Ev.HitCapText(h)
+  if not h then return "Your heals can't miss: hit does nothing for them." end
+  local P = Ev.HitPct
+  local what = h.kind == "spell" and "spell hit" or (h.kind == "ranged" and "ranged hit" or "melee hit")
+  local who = h.offset > 0 and string.format("an enemy %d levels above you", h.offset) or "an enemy of your level"
+  local t
+  if h.need > 0 then
+    t = string.format("Hit cap: you have %s%% %s; you stop missing %s at %s%%: you need %s%% more.", P(h.have), what, who, P(h.cap), P(h.need))
+  elseif h.white then
+    -- (a dual wielder's cap is the same; past it, hit still lowers auto attacks' misses: 5.7.1)
+    t = string.format("Hit cap: you have %s%% %s, at the cap (%s%% vs %s). Past it, hit only lowers your auto attacks' misses (dual wielding).",
+      P(h.have), what, P(h.cap), who)
+  else
+    t = string.format("Hit cap: you have %s%% %s, at the cap (%s%% vs %s): more hit is worth nothing%s.", P(h.have), what, P(h.cap), who,
+      h.over > 0 and string.format(" (%s%% over)", P(h.over)) or "")
+  end
+  if h.kind == "spell" then t = t .. " 1% of spells always miss." end
+  return t
+end
+
 -- The metric that decides, for both the best option (slot, bag partner) and the verdict shown
 -- (5.3.0: one choice for both; the bridge asks this too). A tank: threat; a healer: healing; else
 -- damage; with none of them, survival.
@@ -888,6 +947,7 @@ function Ev.Evaluate(ctx, changes, label, notes, extra)
     opt.pvp = { sustained = pct(pv.sustained, b.sustained), burst = pct(pv.burst, b.burst), ehp = pct(pv.ehp, b.ehp) }
   end
   if s.assumedSkill then opt.notes[#opt.notes + 1] = "weapon skill for this weapon type unknown: 5 x level assumed" end
+  opt.hitCap = Ev.HitCap(ctx, s)   -- (5.7.1: the hit cap with this setup)
   return opt, s
 end
 

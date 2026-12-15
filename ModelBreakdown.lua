@@ -492,6 +492,8 @@ local function CharacterText(snap)
   if c.mainHand then lines[#lines + 1] = "Main hand: " .. c.mainHand .. (c.offHand and ("; off hand: " .. c.offHand) or "") end
   for _, set in ipairs(c.sets or {}) do lines[#lines + 1] = string.format("Set: %s (%d worn)", tostring(set.name or "?"), set.count or 0) end
   lines[#lines + 1] = string.format("Enemies are assumed to be level %d (yours +%d).", snap.attacker.level, snap.attacker.offset)
+  local hit = MB.HitText(snap)
+  if hit then lines[#lines + 1] = hit end
   if snap.skillNote then lines[#lines + 1] = WARN .. "Weapon skill: " .. snap.skillNote .. ".|r" end
   if snap.resSick then lines[#lines + 1] = WARN .. "You have Resurrection Sickness: your numbers are low until it wears off.|r" end
   return table.concat(lines, "\n")
@@ -596,6 +598,15 @@ local function TopCharts(page, snap)
   end
   page.topEhpNote.visible = ehpOk and true or false
   page.topNone.visible = not (dBars or hBars or ehpOk)
+end
+
+-- (5.7.1) your hit cap: how much more hit you need so you stop missing (Overview, Stat Weights)
+function MB.HitText(snap)
+  local Ev = ns.Engine and ns.Engine.Evaluator
+  if not (Ev and Ev.HitCapText and snap and snap.ok) then return nil end
+  local h = snap.hitCap
+  local warn = h and h.need > 0.05
+  return (warn and WARN or "") .. Ev.HitCapText(h) .. (warn and "|r" or "")
 end
 
 function MB.BuildOverview(page)
@@ -1187,6 +1198,7 @@ function MB.BuildWeights(page)
   local p1 = Part(page, 1, "Stat table", true).body
   page.steps = B.Choices(p1, "Add:", MB.STEPS, function(v) MB.weightStep = v; page.Refresh(); MB.Relayout() end, true)
   page.head = B.Text(p1, "")
+  page.hit = B.Text(p1, "")
   page.table = B.Table(p1, { { "Stat", 0 }, { "DPS", 58, "RIGHT" }, { "HPS", 58, "RIGHT" }, { "TPS", 58, "RIGHT" }, { "EHP", 58, "RIGHT" } }, "weights/why")
   B.Text(p1, WEIGHT_NOTE)
   local p2 = Part(page, 2, "How your stats connect", true).body
@@ -1203,7 +1215,7 @@ function MB.BuildWeights(page)
       page.status.visible = true
       page.status.SetText(WARN .. (snap.ok and ("Unknown: " .. tostring(why or "couldn't work them out")) or
         ((snap.state == "incomplete" and "Incomplete: " or "Unknown: ") .. (snap.why or ""))) .. ".|r")
-      page.table.SetRows({}); page.head.SetText(""); page.connect.SetText("")
+      page.table.SetRows({}); page.head.SetText(""); page.hit.SetText(""); page.connect.SetText("")
       return
     end
     page.status.visible = snap.incomplete ~= nil
@@ -1215,6 +1227,7 @@ function MB.BuildWeights(page)
     end
     page.head.SetText(string.format("What +%d of each stat does. Sorted by %s, which matters most for you (in white).", w.step,
       (METRIC_NAMES[main] or main):lower()))
+    page.hit.SetText(MB.HitText(snap) or "")
     page.table.SetRows(MB.WeightRows(w))
     page.connect.SetText(MB.ConnectText(w))
   end

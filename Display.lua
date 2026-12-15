@@ -92,7 +92,35 @@ function D.Lines(link)
   L[#L + 1] = verdict .. " " .. GREY .. "for your build (" .. D.BuildMix() .. ")|r"
   if c.enchant then L[#L + 1] = GREY .. "with your " .. c.enchant .. " on it|r" end
   if c.resSick then L[#L + 1] = GREY .. "Resurrection Sickness: numbers are off until it wears off|r" end
+  local hit = D.HitLine(c.hitBase, c.hitNew)
+  if hit then L[#L + 1] = hit end
   return L, c
+end
+
+-- (5.7.1) the hit cap: how much more hit you need so your attacks stop missing, and what this item
+-- does to it. Nothing for healers, nor once you're at the cap and the item doesn't touch your hit.
+local function hitPct(x)
+  local s = format("%.1f", x or 0)
+  return (s:gsub("%.0$", ""))
+end
+function D.HitLine(base, new)
+  if not base then return nil end
+  local what = base.kind == "spell" and "spell" or (base.kind == "ranged" and "ranged" or "melee")
+  local cap = format("the %s hit cap (%s%%)", what, hitPct(base.cap))
+  if base.need > 0.05 then
+    local t = format("You need %s%% more hit for %s", hitPct(base.need), cap)
+    if new and math.abs(new.need - base.need) >= 0.05 then
+      t = t .. (new.need <= 0.05 and "; this item gets you there" or format("; %s%% with this item", hitPct(new.need)))
+    end
+    return ORANGE .. t .. "|r"
+  end
+  if new and new.need > 0.05 then
+    return ORANGE .. format("This item drops you %s%% under %s", hitPct(new.need), cap) .. "|r"
+  end
+  if new and not base.white and new.have - base.have >= 0.05 then
+    return GREY .. format("You're at %s: this item's hit is wasted", cap) .. "|r"
+  end
+  return nil
 end
 
 ---------------------------------------------------------------------------
