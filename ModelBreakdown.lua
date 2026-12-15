@@ -933,12 +933,12 @@ function MB.ProfileText(pr, name)
         WHITE, Num(x.seenDps, 0), DIM)
     end
     if x.modelDps then
-      L[#L + 1] = string.format("The model, playing as you did here: %s%s|r damage a second %s(while attacking, before the target's armor).|r",
-        WHITE, Num(x.modelDps, 1), DIM)
-      if x.attacking and x.attacking < 0.95 then
-        L[#L + 1] = DIM .. string.format("You were attacking ~%d%% of these fights (auto attacks against the model's): over the whole fight that's ~%s.",
-          math.floor(x.attacking * 100 + 0.5), Num(x.modelDps * x.attacking, 0)) .. "|r"
-      end
+      -- (test23) over the whole fight, next to yours: the model's number while attacking counted every
+      -- spell as if you were in melee throughout (1,355.8 against your 248 in a caster-heavy pack)
+      local part = x.attacking and x.attacking < 0.95 and x.attacking > 0
+      L[#L + 1] = string.format("The model, playing as you did here: %s~%s|r damage a second %s(over the whole fight, before the target's armor%s).|r",
+        WHITE, Num(x.modelDps * (part and x.attacking or 1), 0), DIM,
+        part and string.format("; you were auto-attacking ~%d%% of it", math.floor(x.attacking * 100 + 0.5)) or "")
     elseif x.fights < min then
       L[#L + 1] = DIM .. string.format("The model's numbers show from %d fights.", min) .. "|r"
     end

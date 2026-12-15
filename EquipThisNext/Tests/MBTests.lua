@@ -1514,10 +1514,12 @@ T.Test("6.0 M5: Model Breakdown: where your damage sits among players of your sp
   MOCK.cached[iid] = true
   T.Eq(MB.ItemName(iid), "[" .. it[1] .. "]", "its name once it's there")
   MOCK.cached[iid] = was
-  -- (test20) attacking a fifth of the fight: the model's number over the whole fight too
+  -- (test23) attacking a fifth of the fight: only the model's number over the whole fight, next to yours
   local pr = { list = { { name = "large", fights = 3, seconds = 33, enemies = 5, seenDps = 254, modelDps = 1249.1, attacking = 0.2, ready = true } } }
   local pt = plain(MB.ProfileText(pr, "large"))
-  T.Ok(pt:find("attacking ~20% of these fights", 1, true) and pt:find("that's ~250", 1, true), pt)
+  T.Ok(pt:find("~250 damage a second (over the whole fight", 1, true) and pt:find("auto-attacking ~20% of it", 1, true), pt)
+  T.Ok(not pt:find("1,249", 1, true) and not pt:find("1249", 1, true), "the number while attacking isn't shown")
   pr.list[1].attacking = 1
-  T.Ok(not plain(MB.ProfileText(pr, "large")):find("attacking ~", 1, true), "not said when you attacked throughout")
+  pt = plain(MB.ProfileText(pr, "large"))
+  T.Ok(pt:find("~1,249 damage a second", 1, true) and not pt:find("auto-attacking ~", 1, true), pt)
 end)
