@@ -127,11 +127,11 @@ function B.Learning()
   local Eng = E()
   if not (Eng and Eng.db and Eng.db.learn ~= false and Eng.profile and Eng.FightRecorder and Eng.Evaluator) then return nil end
   local key = Eng.Evaluator.RotationKey(Eng.profile)
-  local rot = Eng.db.rotation and Eng.db.rotation[key]
+  local rot = Eng.Personal.Rotation(Eng.db, key)
   if rot and not rot.auto then return nil end
   local FR = Eng.FightRecorder
-  local log = Eng.db.fightLog and Eng.db.fightLog[key]
-  local n = (log and log.v == FR.LOG_VERSION and log.fights) or 0
+  local log = Eng.Personal.FightLog(Eng.db, key)
+  local n = (log and log.current and log.fights) or 0
   if n >= FR.LEARN_AFTER then return nil end
   return { fights = math.floor(n), need = FR.LEARN_AFTER, relearn = rot ~= nil }
 end

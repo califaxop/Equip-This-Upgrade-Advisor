@@ -88,7 +88,7 @@ IE.SCHOOLS = { Fire = true, Frost = true, Nature = true, Shadow = true, Arcane =
 IE.ASSUMED_PPM = 1
 
 function IE.Rate(itemID)
-  local m = ns.MEASURED_PPM and itemID and ns.MEASURED_PPM[itemID]
+  local m = ns.Reference and ns.Reference.ProcRate(itemID)
   local g = ns.GENERATED and ns.GENERATED.itemProcs and itemID and ns.GENERATED.itemProcs[itemID]
   if m then return { ppm = m, icd = g and g.icd or 0, source = "measured" } end
   if g then

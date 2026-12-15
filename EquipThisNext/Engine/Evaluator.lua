@@ -101,32 +101,15 @@ function Ev.RotationKey(profile)
   return tostring(profile.identity and profile.identity.class) .. ":" .. tostring(profile.talents and profile.talents.primaryTree)
 end
 
--- How often you use each ability and spell.
---   measured (settings.rotation[key], from /eqn measure): casts per second of fighting
---   else learned now from the last measurement, if there is one
---   else assumed: casters and healers get SpellModel.DefaultRotation; a melee spec's spells aren't
---   counted (no guess at how a hybrid mixes them) and weapon strikes are used on cooldown
+-- How often you use each ability and spell (6.0: chosen by ModelInputs.Rotation, which keeps a
+-- trail of where it came from):
+--   personal: your measured or learned rotation (settings.rotation[key]: casts per second of
+--     fighting), else learned now from your last measurement
+--   reference: the logged rotation for your spec (Warcraft Logs)
+--   default: casters and healers get SpellModel.DefaultRotation; a melee spec's spells aren't
+--     counted (no guess at how a hybrid mixes them) and weapon strikes are used on cooldown
 function Ev.Rotation(ctx, settings)
-  local key = Ev.RotationKey(ctx.profile)
-  local r = settings and settings.rotation and settings.rotation[key]
-  if r then return r end
-  local last = settings and settings.lastMeasurement
-  -- (records from 0.4.x have no key: taken when the level matches)
-  if last and (last.key == key or (last.key == nil and last.level == ctx.state.level)) then return Ev.LearnRotation(ctx, last) end
-  local logs, borrowed = Ev.LogsFor(ctx)
-  if logs then
-    local r2 = Ev.RotationFromLogs(ctx, logs)
-    r2.borrowed = borrowed
-    return r2
-  end
-  local out = { rates = {}, strikes = {}, source = "assumed" }
-  local S = ns.SpellModel
-  if ctx.healer then out.rates = S.DefaultRotation(ctx.state, ctx, ctx.spells, "heal")
-  elseif not ctx.melee then out.rates = S.DefaultRotation(ctx.state, ctx, ctx.spells, "damage")
-  else
-    out.source = next(ctx.spells or {}) and "none" or "assumed"
-  end
-  return out
+  return ns.ModelInputs.Rotation(ctx, settings)
 end
 
 -- How a physical ability's damage moves with your gear: its weapon's damage plus attack power at
@@ -177,17 +160,8 @@ end
 -- the logged rotation for your class and spec; else your class's spec of the same kind with the
 -- most players (borrowed = its key), else none
 function Ev.LogsFor(ctx)
-  local R = ns.ROTATIONS or {}
-  local key = Ev.RotationKey(ctx.profile)
-  if R[key] then return R[key] end
-  local class = ctx.profile.identity and ctx.profile.identity.class
-  local kind = Ev.SpecKind(class, ctx.profile.talents and ctx.profile.talents.primaryTree)
-  local best, bestKey
-  for k, r in pairs(R) do
-    local c, t = k:match("^(.-):(.+)$")
-    if c == class and Ev.SpecKind(c, t) == kind and (not best or r.players > best.players) then best, bestKey = r, k end
-  end
-  return best, bestKey
+  return ns.Reference.Rotation(ctx.profile.identity and ctx.profile.identity.class,
+    ctx.profile.talents and ctx.profile.talents.primaryTree, Ev.SpecKind)
 end
 
 -- A default rotation from Warcraft Logs (Data/Rotations.lua: each ability's share of a spec's
@@ -196,8 +170,7 @@ end
 -- rates are scaled so they're casting all of the time.
 -- (5.7.0) the share of your spec's healing that's overhealing in Forever's raids (Warcraft Logs), or nil
 function Ev.Overheal(ctx)
-  local r = ctx.profile and ns.ROTATIONS and ns.ROTATIONS[Ev.RotationKey(ctx.profile)]
-  return r and r.overheal
+  return ctx.profile and ns.Reference.Overheal(Ev.RotationKey(ctx.profile))
 end
 
 -- where a logged rotation is from, for the reasons and /eqn model
@@ -494,7 +467,7 @@ function Ev.Context(profile, settings)
   end
   ctx.base = Ev.Performance(state, ctx)
   -- the rotation needs the model's per-cast numbers: worked out after a first baseline
-  ctx.rotation = Ev.Rotation(ctx, settings)
+  ctx.rotation, ctx.rotationTrail = Ev.Rotation(ctx, settings)
   if ctx.todayBase then ctx.todayBase = Ev.Performance(ctx.rawState, ctx) end
   ctx.tank = Ev.IsTank(profile, ctx.threat, settings)
   ctx.front = ctx.tank   -- (a tank faces the target: its attacks can be parried; 5.4.0)

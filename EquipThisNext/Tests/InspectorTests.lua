@@ -154,7 +154,7 @@ T.Test("MB M2: where the numbers come from, and learning, from the saved fight d
   -- the rotation's source class
   T.Eq((MI.RotationSource({ source = "measured", auto = true, fights = 12 })), "Learned")
   T.Eq((MI.RotationSource({ source = "measured" })), "Measured")
-  T.Eq((MI.RotationSource({ source = "logs", players = 30 })), "Assumed")
+  T.Eq((MI.RotationSource({ source = "logs", players = 30 })), "Warcraft Logs")
   T.Eq((MI.RotationSource({ source = "none" })), "Unavailable")
   T.Eq((MI.RotationSource({ source = "assumed" })), "Assumed")
   -- EHP's inputs below 60: the leveling defaults, not a raid's

@@ -36,6 +36,8 @@ Engine\Data\Generated.lua
 Engine\Data\MeasuredProcs.lua
 Engine\Data\Rotations.lua
 Engine\Data\Builds.lua
+Engine\Engine\Reference.lua
+Engine\Engine\Personal.lua
 Engine\Engine\CharacterProfile.lua
 Engine\Engine\TalentInterpreter.lua
 Engine\Engine\AbilityInterpreter.lua
@@ -45,6 +47,7 @@ Engine\Engine\Models\Spells.lua
 Engine\Engine\Models\Ranged.lua
 Engine\Engine\Models\Threat.lua
 Engine\Engine\Models\Survival.lua
+Engine\Engine\ModelInputs.lua
 Engine\Engine\Evaluator.lua
 Engine\Engine\ModelInspector.lua
 Engine\Engine\WhatIf.lua

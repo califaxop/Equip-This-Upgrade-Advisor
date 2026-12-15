@@ -16,7 +16,9 @@ local MI = ns.Module("ModelInspector")
 
 MI.SOURCES = {
   measured = "Measured",       -- seen in your own fights (/eqn measure)
+  observed = "Observed",       -- (6.0) counted directly in your fights, like your casts
   learned = "Learned",         -- worked out from the fights the recorder kept
+  logs = "Warcraft Logs",      -- (6.0) other players' logged raid kills on WoW: Forever (Reference layer)
   game = "Game data",          -- read from the game: sheet, tooltips, talents, spells, Blizzard's tables
   inferred = "Inferred",       -- worked out from game rules and the sheet's conversions
   assumed = "Assumed",         -- a default until there's something better
@@ -50,7 +52,7 @@ function MI.RotationSource(rot)
     end
     return SRC.measured, "from your own measurement (/eqn measure)"
   elseif rot.source == "logs" then
-    return SRC.assumed, string.format("from Warcraft Logs: %s players of %s (%s)", tostring(rot.players or "?"),
+    return SRC.logs, string.format("from Warcraft Logs: %s players of %s (%s)", tostring(rot.players or "?"),
       rot.borrowed and (rot.borrowed .. ", your class's closest logged spec") or "your spec", ns.Evaluator.LogsWhere(rot))
   elseif rot.source == "none" then
     return SRC.unavailable, "your spells aren't counted until Equip This! learns how you use them"
@@ -68,14 +70,14 @@ function MI.Learning(ctx)
   local FR = ns.FightRecorder or {}
   local key = ns.Evaluator.RotationKey(ctx.profile)
   local need = FR.LEARN_AFTER or 10
-  local log = db.fightLog and db.fightLog[key]
-  local fights = (log and log.v == FR.LOG_VERSION and math.floor(log.fights or 0)) or 0
-  local saved = db.rotation and db.rotation[key]
+  local log = ns.Personal.FightLog(db, key)
+  local fights = (log and log.current and math.floor(log.fights)) or 0
+  local saved = ns.Personal.Rotation(db, key)
   local rot = ctx.rotation or {}
   local out = { key = key, fights = fights, need = need, source = rot.source, enabled = db.learn ~= false }
   if log and log.skipped then
     out.skipped = { targets = log.skipped.targets or 0, uptime = log.skipped.uptime or 0 }
-    out.readings = Copy(log.readings)
+    out.readings = log.readings
   end
   if saved and not saved.auto then
     out.status, out.text = "measured", "Using your own measurement (/eqn measure). Fights you record don't replace it."
@@ -159,7 +161,7 @@ local function Inputs(ctx, key, base)
     add("your healing power and spell crit", SRC.game, "your character sheet")
     add("how often you cast them", rotSrc, rotNote)
     local oh = ns.Evaluator.Overheal(ctx)
-    if oh then add("overhealing", SRC.assumed, string.format("about %d%% wasted for your spec in Forever's raids (Warcraft Logs); all of yours counts, which cuts no item more than another", oh * 100 + 0.5))
+    if oh then add("overhealing", SRC.logs, string.format("about %d%% wasted for your spec in Forever's raids (Warcraft Logs); all of yours counts, which cuts no item more than another", oh * 100 + 0.5))
     else add("overhealing", SRC.unavailable, "not known: all healing counts") end
   elseif key == "ehp" then
     add("your health, armor, avoidance and resistances", SRC.game, "your character sheet")
@@ -168,7 +170,7 @@ local function Inputs(ctx, key, base)
     local info = base.ehpInfo or {}
     if info.assumedK then add("how much armor cuts", SRC.inferred, "Classic's armor formula")
     else add("how much armor cuts", SRC.game, "Blizzard's, read in game") end
-    add("how much of the damage is magic", SRC.assumed, ctx.magicShare and string.format("%d%%: from your raid's logs", ctx.magicShare * 100 + 0.5)
+    add("how much of the damage is magic", ctx.magicShare and SRC.logs or SRC.assumed, ctx.magicShare and string.format("%d%%: from your raid's logs", ctx.magicShare * 100 + 0.5)
       or string.format("%d%%: the default while leveling", ns.SurvivalModel.MAGIC_SHARE * 100 + 0.5))
     add("how hard the enemy hits", SRC.assumed, ctx.swingRaw and string.format("a raid boss's swing (%d)", ctx.swingRaw)
       or string.format("%s level %d", ctx.tank and "an elite of" or "an enemy of", a))
@@ -304,7 +306,7 @@ local function AbilityRow(ctx, base, p, key, sum)
       add("Damage an extra attack", c.perHit, "", SRC.inferred, "an average swing with the bonus, after misses and crits")
     else
       local rs = p.rateSource
-      r.source = rs == "game data" and SRC.game or SRC.assumed
+      r.source = rs == "game data" and SRC.game or (rs == "measured" and SRC.logs or SRC.assumed)
       r.note = rs == "game data" and "the item's own rate" or (rs == "measured" and "measured on Warcraft Logs (other players' fights)"
         or "not known for this item: once a minute is guessed")
       if rate.chance then add("Chance on hit", rate.chance, "%", r.source, r.note)
@@ -713,7 +715,8 @@ function MI.Snapshot(ctx)
     melee = ctx.melee or false, ranged = ctx.ranged or false,
     attacker = { level = ((ctx.state and ctx.state.level) or 0) + (ctx.offset or 0), offset = ctx.offset or 0 },
     rotation = { source = (ctx.rotation or {}).source, auto = (ctx.rotation or {}).auto, fights = (ctx.rotation or {}).fights,
-      uptime = (ctx.rotation or {}).uptime, players = (ctx.rotation or {}).players, borrowed = (ctx.rotation or {}).borrowed },
+      uptime = (ctx.rotation or {}).uptime, players = (ctx.rotation or {}).players, borrowed = (ctx.rotation or {}).borrowed,
+      trail = Copy(ctx.rotationTrail) },
     assumptions = Copy(ns.Evaluator.Assumptions(ctx)),
     mana = Copy(base.manaInfo),
     skillNote = ctx.skillNote, resSick = ctx.resSick or false,

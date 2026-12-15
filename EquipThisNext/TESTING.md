@@ -22,6 +22,16 @@ They also run on GitHub: `.github/workflows/tests.yml` on every push and pull re
 release workflow runs them before building, so a failing test stops a CurseForge upload. Both also
 check that `Engine/` is the bundled `EquipThisNext/`.
 
+### Golden values and layer isolation (6.0 M2)
+
+- `Tests/GoldenTests.lua` checks every spec's (27) base DPS, HPS, TPS and EHP, its rotation source
+  and two fixed comparisons (a ring, a two-hander) against `Tests/Golden.lua`, to a millionth.
+- When a result is meant to change, rewrite the file with `python3 tools/run_next_tests.py golden`
+  and say why in the commit. Never rewrite it to make a failure go away.
+- `Tests/IsolationTests.lua`: evaluating never changes the Reference data (Warcraft Logs) or your
+  saved data; your own rotation always comes before Warcraft Logs; each rotation has a trail of the
+  layers tried; Warcraft Logs numbers are tagged "Warcraft Logs", not "Assumed".
+
 Passing tests only mean the code does what the mock and the fixtures describe. Whether they match
 Forever is what the in-game checks are for (DEVELOPMENT.md, and below).
 

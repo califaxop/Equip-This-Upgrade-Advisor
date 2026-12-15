@@ -343,8 +343,8 @@ T.Test("5.5.0: eight sections; each page is made once and kept", function()
     for i, part in ipairs(p.parts) do T.Eq(part.IsOpen(), i <= first, s.key .. " part " .. i .. " open") end
   end
   T.Ok(MB.pages.method.sources, "Methodology: the source classes")
-  T.Eq(#MB.pages.method.sources.data, 6)
-  T.Eq(MB.pages.method.sources.data[6][1], "Unavailable")
+  T.Eq(#MB.pages.method.sources.data, #MB.SOURCES)
+  T.Eq(MB.pages.method.sources.data[#MB.pages.method.sources.data][1], "Unavailable")
 end)
 
 T.Test("5.5.0: parts open and close; tables reuse their rows", function()
@@ -364,7 +364,7 @@ T.Test("5.5.0: parts open and close; tables reuse their rows", function()
   MB.Select("method")
   local t = MB.pages.method.sources
   local rows = #t.rows
-  T.Eq(rows, 6)
+  T.Eq(rows, #MB.SOURCES)
   local n = made
   t.SetRows({ { "a", "b" }, { "c", "d" } }); MB.Relayout()
   T.Eq(made, n, "no new frames for fewer rows")

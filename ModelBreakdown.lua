@@ -77,7 +77,9 @@ BY_KEY.method.build = function(page) MB.BuildMethod(page) end
 -- Where a number comes from (Methodology, and a tag next to each number in later builds)
 MB.SOURCES = {
   { "Measured", { 0.4, 0.85, 1 }, "You measured it in a fight (/eqn measure)." },
+  { "Observed", { 0.55, 0.95, 0.85 }, "Counted directly in your own fights, like how often you cast a spell." },
   { "Learned", { 0.3, 0.9, 0.4 }, "Learned from fights Equip This! recorded for you." },
+  { "Warcraft Logs", { 0.95, 0.6, 0.85 }, "Other players of your spec in WoW: Forever's logged raid kills. Used until Equip This! has learned yours." },
   { "Game data", { 1, 0.82, 0 }, "Read in game: your character sheet, tooltips, talents and spells." },
   { "Inferred", { 0.85, 0.7, 1 }, "Worked out from Blizzard's rules and your character sheet." },
   { "Assumed", { 1, 0.55, 0.25 }, "A best guess (like a typical enemy) until there's something better." },

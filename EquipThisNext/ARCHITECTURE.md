@@ -344,3 +344,31 @@ Each milestone ends with tests, a test build, the in-game checks to do, and a re
 | **M7: release validation** | Full regression, migrations on real saved data, docs (README, MODEL_BREAKDOWN.md, this file), 6.0.0. | All |
 
 M5 can move earlier or run in parallel, since it's outside the addon. M6's A7 fix could also move earlier if the in-game counts show a low hit rate; it's small and independent.
+
+## 12. Progress
+
+### M2: layers and golden tests (done, 2026-12-15)
+
+- **Golden values:** `Tests/GoldenTests.lua` + `Tests/Golden.lua` (27 specs: base DPS/HPS/TPS/EHP,
+  rotation source, a ring's and a two-hander's comparison). Written before any code moved; every
+  M2 change passes them unchanged. Regenerate only on purpose (`run_next_tests.py golden`).
+- **Reference layer:** `Engine/Reference.lua`: `Rotation` (with the borrowed-spec fallback that was
+  `Evaluator.LogsFor`), `Overheal`, `Build`, `ProcRate`, `Meta` (27 specs, 3,260 players, December
+  2026). `Evaluator.LogsFor/Overheal` and `ItemEffects.Rate` now go through it.
+- **Personal layer (read side):** `Engine/Personal.lua`: `Rotation`, `LastMeasurement`, `FightLog`
+  (a copy). The model inspector, `/eqn model` and `Bridge.Learning` read through it. The fight
+  recorder and `/eqn measure` stay the only writers.
+- **ModelInputs:** `Engine/ModelInputs.lua`: `Rotation` is today's chain (yours, your last
+  measurement, Warcraft Logs, default) and returns a trail (`ctx.rotationTrail`: chosen layer, why,
+  each layer tried). `Evaluator.Rotation` delegates to it. The trail is in the inspector's snapshot
+  and in `/eqn model` ("where from, in order tried: ...").
+- **Source tags:** new "Warcraft Logs" and "Observed" (Observed is used from M3). The logged
+  rotation, overhealing, a raid's magic share and proc rates measured on Warcraft Logs were tagged
+  "Assumed"; they're now "Warcraft Logs" (A5's provenance half).
+- **Isolation tests:** `Tests/IsolationTests.lua` (Reference data and saved data unchanged by
+  evaluating every spec; yours before Warcraft Logs; trails; tags; Meta).
+- **Performance:** the bench's slowest comparison, 5 runs each: M1 0.54-0.99 ms (median 0.58), M2
+  0.50-0.60 ms (median 0.55). Same within noise: the comparison path doesn't touch the moved code.
+- **Left for later:** the raid magic share (`RaidData.lua`) belongs to the released addon, not the
+  engine, so `Reference` doesn't wrap it yet (M5, with the dataset metadata). No overhealing ships in
+  `Data/Rotations.lua` yet: `Overheal` returns nothing until M5 pulls it.

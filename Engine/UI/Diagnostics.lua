@@ -286,11 +286,13 @@ function Diag.Model()
       tostring(rot.players), rot.borrowed and (rot.borrowed .. ", your class's closest logged spec") or "your spec",
       ns.Evaluator.LogsWhere(rot))
     or "assumed (/eqn measure learns yours)")
+  local trail = ns.ModelInputs.TrailText(ctx.rotationTrail)
+  if trail then f("  where from, in order tried: %s", trail) end
   if rot.source == "measured" and (ctx.melee or ctx.ranged) and next(rot.rates or {}) then
     P("  (spells' casts a minute read high by the target's armor, which the model leaves out; that keeps their share of your damage, which is what the verdicts use, as in your fights)")
   end
   -- the fight recorder (5.3.0): what it learned from and what it left out
-  local log = ns.db.fightLog and ns.db.fightLog[ns.Evaluator.RotationKey(ctx.profile)]
+  local log = ns.Personal.FightLog(ns.db, ns.Evaluator.RotationKey(ctx.profile))
   if log and log.skipped then
     f("fights learned from: %d%s; left out: %d with more than one enemy, %d auto-attacking under %d%% of the time; enemies unread: %d%s",
       log.fights + 0.5, log.fights < ns.FightRecorder.LEARN_AFTER and string.format(" (learns at %d)", ns.FightRecorder.LEARN_AFTER) or "",
