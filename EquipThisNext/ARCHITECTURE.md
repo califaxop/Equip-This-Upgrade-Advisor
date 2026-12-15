@@ -372,3 +372,38 @@ M5 can move earlier or run in parallel, since it's outside the addon. M6's A7 fi
 - **Left for later:** the raid magic share (`RaidData.lua`) belongs to the released addon, not the
   engine, so `Reference` doesn't wrap it yet (M5, with the dataset metadata). No overhealing ships in
   `Data/Rotations.lua` yet: `Overheal` returns nothing until M5 pulls it.
+
+### M3: context-aware learning (done, 2026-12-15)
+
+- **Personal store:** `db.personal = { schema = 1, specs = { [spec] = { profiles = { single, small,
+  large }, skipped, counts, readings, talents, restarts } } }` (`FightRecorder.Spec`). Each profile
+  keeps faded sums (rates, strikes, physical, per-ability damage/healing/casts), the active seconds
+  its casts were counted over and a ring of the last 20 fights (shares, weight, enemies, confidence).
+- **Profiles:** single (1 enemy), small (2-3), large (4+). Only single-target fights make the
+  rotation gear is judged on (learned at 10, then every 3, as before). Pack fights are kept for M4's
+  profile switch; the chat line says so.
+- **Enemy count:** meter and nameplates agree: high; differ: the larger, medium; nameplates only:
+  medium; meter only: low (counts half); neither: not learned ("enemies couldn't be counted").
+- **Observed casts (A1):** `UNIT_SPELLCAST_SUCCEEDED` for the player between combat start and end,
+  by spell name. A hidden or secret spell ID makes that fight's count unusable (its damage is still
+  learned). Where casts were counted they replace damage / the model's damage a cast; the rotation
+  says so ("your casts counted"). Casts before combat starts (a pull) aren't counted.
+- **Fade:** every profile's sums x0.97 a fight (about half after 23 fights), so a changed rotation
+  shows within a few sessions. Replaces 5.3's halving after 60 fights.
+- **Unusual fights:** the L1 distance between a fight's damage split and the ring's median split;
+  unusual above max(0.15, median + 3 x 1.4826 x MAD), once at least 5 usual fights are in the ring.
+  They count x0.25 and are listed in `/eqn model`.
+- **Confidence:** the standard error (points) of the top ability's share over the ring, weighted:
+  under 3 fights insufficient; migrated with no ring unrated; above 10 learning, above 5
+  developing, above 2.5 established, else high.
+- **Migrations:** `Database.MIGRATIONS` numbered, run once at load (`db.migrated`), a failure stops
+  the rest and is reported. Migration 1 moves a 5.7.1 (v3) fight log into the single-target profile
+  (inferred, unrated); version 2 logs relearn as in 5.7.1; the old `fightLog` stays one version.
+- **Read side:** `Personal.FightLog` (profiles, confidence, unusual fights; falls back to an old log),
+  `Personal.Observed` (share, casts a minute, damage a cast). `/eqn model`, the inspector and Model
+  Breakdown's learning text use them.
+- **Determinism and golden values:** no personal data in the fixtures, so the golden values are
+  unchanged; the same fights give the same saved data (test).
+- **Performance:** the slowest comparison 0.57 ms (M2 0.55-0.58). Recording a fight adds the ring
+  and shares at combat end only; a cast is one table increment. Lua memory after load +29 KB
+  (1682 -> 1711 KB in the bench).

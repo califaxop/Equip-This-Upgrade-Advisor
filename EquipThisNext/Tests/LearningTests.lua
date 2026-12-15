@@ -1,0 +1,201 @@
+-- 6.0 M3: context-aware learning. Fights go to a profile by how many enemies took damage (single,
+-- small 2-3, large 4+); casts are counted, not worked out from damage; older fights fade; unusual
+-- fights count less and are listed; each profile has a confidence; 5.7.1's log is migrated once.
+MOCK.Reset()
+local ns = LoadAddon()
+for id in pairs(MOCK.ITEMS) do MOCK.cached[id] = true end
+MOCK.Fire("ADDON_LOADED", "EquipThisNext"); MOCK.Fire("PLAYER_LOGIN"); MOCK.Fire("PLAYER_ENTERING_WORLD"); MOCK.RunTimers()
+local Ev, FR, S, DB = ns.Evaluator, ns.FightRecorder, ns.SpellModel, ns.Database
+local ctx = Ev.Context(DB.Copy(ns.profile), { targetOffset = 0, maxLevel = 60 })
+local key = Ev.RotationKey(ctx.profile)
+local by = {}
+for _, p in ipairs(ctx.base.dpsInfo.parts) do by[p.name] = p end
+local lbPer = S.PerCast(ctx.spells["Lightning Bolt"], ctx.state, ctx)
+local ssPer = by["Stormstrike"].dps / by["Stormstrike"].rate
+-- a fight's damage: auto-attacking 80% of 30 s, Stormstrike ss and Lightning Bolt lb casts a second of
+-- that; lbMult: how much harder Lightning Bolt hit than the model says (Forever's spells can)
+local function play(ss, lb, lbMult)
+  local active = 30 * 0.8
+  return { Attack = by["auto attack"].dps * active, Stormstrike = ss * ssPer * active, ["Lightning Bolt"] = lb * lbPer * active * (lbMult or 1) }
+end
+local function casts(ss, lb) return { Stormstrike = ss * 24, ["Lightning Bolt"] = lb * 24 } end
+local function fresh() ns.db = { learn = true } end
+
+T.Test("6.0 M3: the enemy count and how sure it is: both agree high, they differ medium (the larger), the meter alone low, neither unknown", function()
+  T.Eq(select(2, FR.EnemyCount(1, 1)), "high"); T.Eq((FR.EnemyCount(1, 1)), 1)
+  T.Eq((FR.EnemyCount(1, 3)), 3); T.Eq(select(2, FR.EnemyCount(1, 3)), "medium")
+  T.Eq((FR.EnemyCount(2, 1)), 2); T.Eq(select(2, FR.EnemyCount(2, 1)), "medium")
+  T.Eq((FR.EnemyCount(nil, 2)), 2); T.Eq(select(2, FR.EnemyCount(nil, 2)), "medium")
+  T.Eq((FR.EnemyCount(1, nil)), 1); T.Eq(select(2, FR.EnemyCount(1, nil)), "low")
+  T.Eq((FR.EnemyCount(nil, nil)), nil)
+  T.Eq(FR.ProfileOf(1), "single"); T.Eq(FR.ProfileOf(2), "small"); T.Eq(FR.ProfileOf(3), "small"); T.Eq(FR.ProfileOf(4), "large")
+  T.Eq(FR.ProfileOf(12), "large"); T.Eq(FR.ProfileOf(nil), nil); T.Eq(FR.ProfileOf(0), nil)
+end)
+
+T.Test("6.0 M3: counted casts make the rotation (not damage / the model's damage a cast, A1)", function()
+  fresh()
+  local rot
+  -- Lightning Bolt hits twice as hard as the model says: from damage, it'd read as cast twice as often
+  for _ = 1, 10 do rot = FR.Add(ctx, key, play(0.1, 0.05, 2), {}, 30, 1, casts(0.1, 0.05), "high") or rot end
+  T.Ok(rot and rot.auto, "learned at 10")
+  T.Near(rot.rates["Lightning Bolt"], 0.05, 1e-9, "Lightning Bolt: as cast, not twice")
+  T.Near(rot.strikes["Stormstrike"], 0.1, 1e-9, "Stormstrike: as cast")
+  T.Ok(rot.observed["Lightning Bolt"] and rot.observed["Stormstrike"], "marked observed")
+  local src, note = ns.ModelInspector.RotationSource(rot)
+  T.Eq(src, "Learned"); T.Ok(note:find("your casts counted", 1, true), note)
+  -- without counts (a hidden spell ID): worked out from the damage, as before
+  fresh()
+  for _ = 1, 10 do rot = FR.Add(ctx, key, play(0.1, 0.05, 2), {}, 30, 1, nil, "high") or rot end
+  T.Near(rot.rates["Lightning Bolt"], 0.1, 1e-9, "from damage: twice")
+  T.Eq(next(rot.observed), nil)
+  -- what was seen, per ability (Personal.Observed): casts a minute and damage a cast
+  fresh()
+  for _ = 1, 3 do FR.Add(ctx, key, play(0.1, 0.05, 2), {}, 30, 1, casts(0.1, 0.05), "high") end
+  local obs = ns.Personal.Observed(ns.db, key, "single")
+  T.Near(obs["Lightning Bolt"].castsPerMin, 3, 1e-9)
+  T.Near(obs["Lightning Bolt"].damagePerCast, lbPer * 2, 1e-6, "damage a cast as seen (twice the model's)")
+end)
+
+T.Test("6.0 M3: casts are counted from UNIT_SPELLCAST_SUCCEEDED in combat; a hidden spell ID makes the fight's count unusable", function()
+  MOCK.Fire("PLAYER_REGEN_DISABLED")
+  MOCK.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g1", 403)
+  MOCK.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g2", 403)
+  MOCK.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g3", 17364)
+  MOCK.Fire("UNIT_SPELLCAST_SUCCEEDED", "party1", "g4", 403)   -- (someone else)
+  MOCK.Fire("PLAYER_REGEN_ENABLED")
+  T.Eq(FR.lastCasts["Lightning Bolt"], 2); T.Eq(FR.lastCasts["Stormstrike"], 1)
+  MOCK.Fire("PLAYER_REGEN_DISABLED")
+  MOCK.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g1", 403)
+  MOCK.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g2", MOCK.SECRET_VALUE)
+  MOCK.Fire("PLAYER_REGEN_ENABLED")
+  T.Eq(FR.lastCasts, nil, "one hidden: the whole count is left out")
+  MOCK.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g1", 403)
+  T.Eq(FR.lastCasts, nil, "out of combat: not counted")
+  MOCK.RunTimers()
+end)
+
+T.Test("6.0 M3: older fights fade (x0.97 a fight): the rotation follows how you play now", function()
+  fresh()
+  local rot
+  for _ = 1, 20 do FR.Add(ctx, key, play(0.1, 0.02), {}, 30, 1, casts(0.1, 0.02), "high") end
+  for _ = 1, 20 do rot = FR.Add(ctx, key, play(0.1, 0.08), {}, 30, 1, casts(0.1, 0.08), "high") or rot end
+  local P = FR.Spec(ns.db, key).profiles.single
+  T.Near(P.weight, (1 - 0.97 ^ 40) / 0.03, 1e-9, "weights: a geometric fade")
+  local lb = FR.RotationFrom(P).rates["Lightning Bolt"]
+  local expect = (0.02 * (0.97 ^ 20 - 0.97 ^ 40) + 0.08 * (1 - 0.97 ^ 20)) / (1 - 0.97 ^ 40)
+  T.Near(lb, expect, 1e-9, "the faded mix")
+  T.Ok(lb > 0.05, "closer to now (0.08) than the plain average (0.05): " .. lb)
+end)
+
+T.Test("6.0 M3: a fight far from your usual damage split counts for a quarter and is listed; usual ones don't", function()
+  fresh()
+  for i = 1, 8 do FR.Add(ctx, key, play(0.1 + i * 0.001, 0.05), {}, 30, 1, nil, "high") end
+  local P = FR.Spec(ns.db, key).profiles.single
+  T.Eq(P.recent[1].outlier, nil, "usual")
+  -- all Lightning Bolt, no melee to speak of (kiting a caster mob?)
+  local odd = play(0.0, 0.5); odd.Attack = odd.Attack * 0.3
+  FR.Add(ctx, key, odd, {}, 30, 1, nil, "high")
+  T.Eq(P.recent[1].outlier, true, "unusual"); T.Eq(P.recent[1].w, 0.25)
+  FR.Add(ctx, key, play(0.1, 0.05), {}, 30, 1, nil, "high")
+  T.Eq(P.recent[1].outlier, nil, "the next usual one isn't")
+  T.Eq(ns.Personal.FightLog(ns.db, key).profiles.single.outliers, 1, "listed")
+  -- too few fights to know what's usual: never unusual
+  fresh()
+  for _ = 1, 3 do FR.Add(ctx, key, play(0.1, 0.05), {}, 30, 1) end
+  FR.Add(ctx, key, odd, {}, 30, 1)
+  T.Eq(FR.Spec(ns.db, key).profiles.single.recent[1].outlier, nil)
+end)
+
+T.Test("6.0 M3: confidence from the spread of your top ability's share (insufficient, unrated, learning ... high)", function()
+  local function P(list, fights)
+    local recent = {}
+    for i, x in ipairs(list) do recent[i] = { w = 1, shares = { Attack = x, Other = 1 - x } } end
+    return { fights = fights or #list, recent = recent }
+  end
+  T.Eq(FR.Confidence(P({ 0.5, 0.5 })), "insufficient", "2 fights")
+  T.Eq(FR.Confidence({ fights = 40, recent = {} }), "unrated", "migrated: no spread kept")
+  local state, se, top = FR.Confidence(P({ 0.5, 0.5, 0.5, 0.5 }))
+  T.Eq(state, "high"); T.Near(se, 0, 1e-9); T.Eq(top, "Attack")
+  T.Eq(FR.Confidence(P({ 0.2, 0.8, 0.2, 0.8 })), "learning", "SE 15 points")
+  T.Eq(FR.Confidence(P({ 0.35, 0.65, 0.35, 0.65 })), "developing", "SE 7.5")
+  T.Eq(FR.Confidence(P({ 0.4, 0.6, 0.4, 0.6, 0.4, 0.6 })), "established", "SE ~4.1")
+  T.Eq(FR.Confidence(P({ 0.45, 0.55, 0.45, 0.55, 0.45, 0.55, 0.45, 0.55 })), "high", "SE ~1.8")
+  -- an unusual fight (w 0.25) moves it less than a usual one
+  local a = P({ 0.5, 0.5, 0.5, 0.5, 0.9 }); local b = P({ 0.5, 0.5, 0.5, 0.5, 0.9 }); b.recent[5].w = 0.25
+  T.Ok(select(2, FR.Confidence(b)) < select(2, FR.Confidence(a)), "weighted down")
+end)
+
+T.Test("6.0 M3: gear is judged on single target: pack fights never change the rotation; a respec starts every profile over", function()
+  fresh()
+  for _ = 1, 10 do FR.Add(ctx, key, play(0.1, 0.05), {}, 30, 1) end
+  local rot = ns.db.rotation[key]
+  T.Ok(rot and rot.profile == "single")
+  for _ = 1, 15 do FR.Add(ctx, key, play(0.0, 0.3), {}, 30, 5) end
+  T.Eq(ns.db.rotation[key], rot, "15 large-pack fights later: the same rotation")
+  local sp = FR.Spec(ns.db, key)
+  T.Eq(sp.profiles.large.fights, 15)
+  local name
+  for _, n in ipairs(ctx.profile.talents.nodes) do if (n.rank or 0) > 0 then name = n.name; break end end
+  local p2 = DB.Copy(ctx.profile)
+  for _, n in ipairs(p2.talents.nodes) do if n.name == name then n.rank = n.rank - 1 end end
+  local less = Ev.Context(p2, { targetOffset = 0, maxLevel = 60 })
+  FR.Add(less, key, play(0.1, 0.05), {}, 30, 1)
+  sp = FR.Spec(ns.db, key)
+  T.Eq(sp.profiles.single.fights, 1); T.Eq(sp.profiles.large.fights, 0, "every profile"); T.Eq(sp.restarts, 1)
+end)
+
+T.Test("6.0 M3: deterministic: the same fights give the same saved data", function()
+  local function run()
+    ns.db = { learn = true }
+    for i = 1, 12 do
+      FR.Add(ctx, key, play(0.1 + (i % 3) * 0.01, 0.05), {}, 30 + i, (i % 4) + 1, casts(0.1, 0.05), ({ "high", "medium", "low" })[(i % 3) + 1])
+    end
+    return ns.db
+  end
+  local function dump(v, ind)
+    if type(v) ~= "table" then return type(v) == "number" and string.format("%.12g", v) or tostring(v) end
+    local keys = {}
+    for k in pairs(v) do keys[#keys + 1] = k end
+    table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+    local out = {}
+    for _, k in ipairs(keys) do out[#out + 1] = tostring(k) .. "=" .. dump(v[k]) end
+    return "{" .. table.concat(out, ",") .. "}"
+  end
+  T.Eq(dump(run()), dump(run()))
+end)
+
+T.Test("6.0 M3: migration 1: a 5.7.1 log becomes the single-target profile, once; version 2 logs, measurements and other data untouched", function()
+  MOCK.Reset()
+  local key2 = "SHAMAN:Enhancement"
+  EquipThisNextDB = {
+    fightLog = {
+      [key2] = { v = 3, fights = 14, duration = 420, active = 336, learnedAt = 13, rates = { ["Lightning Bolt"] = 16.8 },
+        strikes = { Stormstrike = 33.6 }, physical = {}, talents = { Flurry = 5 }, skipped = { targets = 9, uptime = 2 },
+        unknownTargets = 1, restarts = 0, counts = { "1/1" }, readings = { 80 } },
+      ["MAGE:Fire"] = { v = 2, fights = 30 },
+    },
+    rotation = { [key2] = { auto = true, source = "measured", fights = 13, rates = {}, strikes = {} }, ["PRIEST:Holy"] = { rates = {}, strikes = {} } },
+    measurements = { { key = key2 } },
+  }
+  local n = LoadAddon()
+  MOCK.Fire("ADDON_LOADED", "EquipThisNext")
+  local db = n.db
+  T.Eq(db.migrated, 1)
+  local sp = n.FightRecorder.Spec(db, key2)
+  T.Ok(sp, "migrated")
+  local P = sp.profiles.single
+  T.Eq(P.fights, 14); T.Eq(P.learnedAt, 13); T.Eq(P.inferred, true)
+  T.Near(n.FightRecorder.RotationFrom(P).rates["Lightning Bolt"], 0.05, 1e-9, "the same rates as before")
+  T.Near(n.FightRecorder.RotationFrom(P).strikes["Stormstrike"], 0.1, 1e-9)
+  T.Eq(sp.skipped.uptime, 2); T.Eq(sp.counts[1], "1/1"); T.Eq(sp.talents.Flurry, 5)
+  T.Eq(sp.profiles.small.fights, 0, "pack fights from 5.7.1 weren't kept: nothing to move")
+  T.Eq(n.FightRecorder.Spec(db, "MAGE:Fire"), nil, "a version 2 log isn't migrated (relearned instead)")
+  T.Ok(db.fightLog[key2], "the old log stays for one version")
+  T.Ok(db.rotation[key2] and db.rotation["PRIEST:Holy"] and #db.measurements == 1, "rotations and measurements untouched")
+  T.Eq(n.Personal.FightLog(db, key2).profiles.single.confidence, "unrated")
+  -- once: loading again changes nothing
+  P.fights = 99
+  n.Database.Migrate(db)
+  T.Eq(n.FightRecorder.Spec(db, key2).profiles.single.fights, 99, "not run twice")
+  T.Eq(n.errors.count, 0)
+end)

@@ -19,16 +19,51 @@ function P.LastMeasurement(settings, key, level)
   if last and (last.key == key or (last.key == nil and last.level == level)) then return last end
 end
 
--- what the fight recorder has for a spec key, copied: { fights, current, skipped, readings, counts,
--- unknownTargets, restarts } or nil. current: false when the log is from an older recorder version.
+-- what the fight recorder has for a spec key, copied: { fights (single target), current, skipped =
+-- { uptime, unknown }, readings, counts, unknownTargets, restarts, profiles = { single, small, large =
+-- { fights, confidence, se, top, outliers, inferred } } } or nil. (6.0: from db.personal; a log from
+-- before 6.0 that wasn't migrated reads as not current)
 function P.FightLog(db, key)
-  local log = db and db.fightLog and db.fightLog[key]
-  if not log then return nil end
   local FR = ns.FightRecorder or {}
   local copy = ns.ModelInspector and ns.ModelInspector.Copy or function(v) return v end
-  return {
-    fights = log.fights or 0, current = log.v == FR.LOG_VERSION,
-    skipped = copy(log.skipped), readings = copy(log.readings), counts = copy(log.counts),
-    unknownTargets = log.unknownTargets or 0, restarts = log.restarts or 0,
-  }
+  local spec = FR.Spec and FR.Spec(db, key)
+  if not spec then
+    local log = db and db.fightLog and db.fightLog[key]
+    if not log then return nil end
+    return { fights = log.fights or 0, current = false, skipped = { uptime = 0, unknown = 0 }, readings = copy(log.readings),
+      counts = copy(log.counts), unknownTargets = log.unknownTargets or 0, restarts = log.restarts or 0, profiles = {} }
+  end
+  local out = { fights = spec.profiles.single.fights or 0, current = true,
+    skipped = { uptime = spec.skipped.uptime or 0, unknown = spec.skipped.unknown or 0 },
+    readings = copy(spec.readings), counts = copy(spec.counts), unknownTargets = spec.unknownTargets or 0,
+    restarts = spec.restarts or 0, profiles = {} }
+  for _, name in ipairs(FR.PROFILES) do
+    local Pr = spec.profiles[name]
+    local state, se, top = FR.Confidence(Pr)
+    local outliers = 0
+    for _, e in ipairs(Pr.recent or {}) do if e.outlier then outliers = outliers + 1 end end
+    out.profiles[name] = { fights = Pr.fights or 0, confidence = state, se = se, top = top, outliers = outliers, inferred = Pr.inferred or false }
+  end
+  return out
+end
+
+-- what you were seen doing in a profile, per ability, copied: { [name] = { castsPerMin, damagePerCast,
+-- damage share } } (casts only where counted), and the profile's fights. nil when there's none.
+function P.Observed(db, key, profile)
+  local FR = ns.FightRecorder or {}
+  local spec = FR.Spec and FR.Spec(db, key)
+  local Pr = spec and spec.profiles[profile or "single"]
+  if not Pr or (Pr.fights or 0) == 0 then return nil end
+  local total = 0
+  for _, ab in pairs(Pr.abilities) do total = total + ab.damage + ab.healing end
+  local out = {}
+  for name, ab in pairs(Pr.abilities) do
+    local o = { share = total > 0 and (ab.damage + ab.healing) / total or 0 }
+    if Pr.observedActive > 0 and ab.casts > 0 then
+      o.castsPerMin = ab.casts / Pr.observedActive * 60
+      if ab.damage > 0 then o.damagePerCast = ab.damage / ab.casts end
+    end
+    out[name] = o
+  end
+  return out, Pr.fights
 end

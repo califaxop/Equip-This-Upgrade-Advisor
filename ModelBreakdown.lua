@@ -519,8 +519,15 @@ local function LearningText(snap)
   local l, r = snap.learning or {}, snap.rotation or {}
   local lines = { l.text or "" }
   lines[#lines + 1] = "How often you use your abilities: " .. MB.SourceTag(r.class or "Unavailable") .. (r.note and (DIM .. " - " .. r.note .. "|r") or "")
-  if l.skipped and (l.skipped.targets > 0 or l.skipped.uptime > 0) then
-    lines[#lines + 1] = DIM .. string.format("Fights skipped: %d with more than one enemy, %d with too little auto-attacking.", l.skipped.targets, l.skipped.uptime) .. "|r"
+  -- (6.0) fights by how many enemies; gear is judged on the single-target ones
+  local pr = l.profiles or {}
+  if pr.single or pr.small or pr.large then
+    local function n(x) return x and math.floor(x.fights + 0.5) or 0 end
+    lines[#lines + 1] = DIM .. string.format("Your fights: %d single target, %d small packs (2-3), %d large packs (4+). Gear is judged on single target.",
+      n(pr.single), n(pr.small), n(pr.large)) .. "|r"
+  end
+  if l.skipped and ((l.skipped.uptime or 0) > 0 or (l.skipped.unknown or 0) > 0) then
+    lines[#lines + 1] = DIM .. string.format("Fights skipped: %d with too little auto-attacking, %d where enemies couldn't be counted.", l.skipped.uptime or 0, l.skipped.unknown or 0) .. "|r"
   end
   if r.class == "Learned" and r.uptime then lines[#lines + 1] = DIM .. string.format("Auto-attacking %d%% of the time in those fights.", r.uptime * 100 + 0.5) .. "|r" end
   return table.concat(lines, "\n")

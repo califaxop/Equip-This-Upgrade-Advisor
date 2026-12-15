@@ -21,7 +21,6 @@ FR.SLACK = 5            -- seconds the meter's session may run past your own com
 FR.MAX_FIGHT = 3600     -- seconds: no single fight is longer (anything above is a meter glitch)
 FR.LEARN_AFTER = 10     -- fights before the first learning (5.3.2: 8 before; a better sample)
 FR.RELEARN_EVERY = 3    -- fights between learnings
-FR.HALVE_AFTER = 60     -- fights: then the totals halve
 -- melee and ranged: a fight whose auto-attack reading (measured auto-attack damage / the model's) is
 -- under this isn't learned from: almost no melee (kiting, a mob dead before it reached you). The
 -- model has no target armor and the run-in counts as not attacking, so normal fights read well
@@ -59,89 +58,287 @@ local function respecced(before, now)
   for name, r in pairs(before or {}) do if (now[name] or 0) < r then return true end end
   return false
 end
-local function newLog()
-  return { v = FR.LOG_VERSION, duration = 0, active = 0, fights = 0, learnedAt = 0, rates = {}, strikes = {}, physical = {},
-    skipped = { targets = 0, uptime = 0 }, unknownTargets = 0, restarts = 0 }
+-- (6.0) Context-aware learning: each spec's fights are kept in three profiles by how many enemies
+-- took damage, single (1), small (2-3) and large (4+), in db.personal (Personal.lua reads it). A
+-- profile keeps what was observed, untransformed (damage, healing and casts per ability), next to
+-- the rates the evaluation uses. Older fights fade (each new fight weighs the profile's totals by
+-- DECAY); fights the enemy count is less sure of, and fights far from your usual damage split, count
+-- for less (and are listed, never dropped silently). Gear verdicts use the single-target profile.
+FR.SCHEMA = 1
+FR.PROFILES = { "single", "small", "large" }
+FR.SMALL_MAX = 3          -- enemies: 2-3 is a small pack, 4 or more a large one
+FR.DECAY = 0.97           -- each new fight in a profile: the totals before it x this (~ the last 30-60 count)
+FR.RING = 20              -- recent fights kept per profile (spread, confidence, unusual fights)
+FR.CONF_WEIGHT = { high = 1, medium = 1, low = 0.5 }   -- the enemy count's confidence (FR.EnemyCount)
+FR.OUTLIER_WEIGHT = 0.25  -- an unusual fight's weight
+FR.OUTLIER_MIN = 5        -- recent fights needed before any fight can be unusual
+FR.OUTLIER_FLOOR = 0.15   -- a damage split this close to your usual one (summed share differences) is never unusual
+-- confidence from the spread of your top ability's share over the recent fights (standard error, in
+-- points of share): first match wins. (6.0 M3 starting points: tuned on real fights later.)
+FR.CONFIDENCE = { { "learning", 10 }, { "developing", 5 }, { "established", 2.5 } }
+FR.CONFIDENCE_MIN = 3     -- fights before any confidence
+
+local function newProfile()
+  return { fights = 0, weight = 0, duration = 0, active = 0, learnedAt = 0, rates = {}, strikes = {}, physical = {},
+    abilities = {}, observedActive = 0, recent = {} }
 end
-local function scale(log, x)
-  log.duration, log.active, log.fights, log.learnedAt = log.duration * x, log.active * x, log.fights * x, log.learnedAt * x
-  for n, a in pairs(log.rates) do log.rates[n] = a * x end
-  for n, a in pairs(log.strikes) do log.strikes[n] = a * x end
-  for _, ph in pairs(log.physical) do ph.k = ph.k * x end
+FR.NewProfile = newProfile
+local function newSpec()
+  local sp = { profiles = {}, skipped = { uptime = 0, unknown = 0 }, unknownTargets = 0, restarts = 0 }
+  for _, name in ipairs(FR.PROFILES) do sp.profiles[name] = newProfile() end
+  return sp
+end
+FR.NewSpec = newSpec
+local function decay(P, x)
+  P.duration, P.active, P.weight, P.observedActive = P.duration * x, P.active * x, P.weight * x, P.observedActive * x
+  for n, a in pairs(P.rates) do P.rates[n] = a * x end
+  for n, a in pairs(P.strikes) do P.strikes[n] = a * x end
+  for _, ph in pairs(P.physical) do ph.k = ph.k * x end
+  for _, ab in pairs(P.abilities) do ab.damage, ab.healing, ab.casts = ab.damage * x, ab.healing * x, ab.casts * x end
 end
 
--- why a fight isn't learned from ("targets", "uptime"), or nil. enemies: Meter.Enemies (nil: unread)
+-- your spec's learned data (db.personal), made when create
+function FR.Spec(db, key, create)
+  if not db then return nil end
+  if not db.personal and create then db.personal = { schema = FR.SCHEMA, specs = {} } end
+  local specs = db.personal and db.personal.specs
+  if not specs then return nil end
+  if not specs[key] and create then specs[key] = newSpec() end
+  return specs[key]
+end
+
+-- how many enemies, and how sure: Blizzard's meter can list a pack as one enemy (5.7.1), nameplates
+-- miss enemies off screen or with nameplates turned off.
+--   both agree: high; they differ: the larger, medium; nameplates only: medium;
+--   the meter only: low (a pack may read as one); neither: nil (the fight isn't learned)
+function FR.EnemyCount(meterN, platesN)
+  if meterN and platesN then
+    if meterN == platesN then return meterN, "high" end
+    return math.max(meterN, platesN), "medium"
+  end
+  if platesN then return platesN, "medium" end
+  if meterN then return meterN, "low" end
+  return nil, nil
+end
+function FR.ProfileOf(enemies)
+  if not enemies or enemies < 1 then return nil end
+  if enemies == 1 then return "single" end
+  return enemies <= FR.SMALL_MAX and "small" or "large"
+end
+
+-- each ability's share of a fight's damage and healing (1% and up, to 3 decimals)
+local function shares(dmg, heal)
+  local total = 0
+  for _, a in pairs(dmg or {}) do total = total + a end
+  for _, a in pairs(heal or {}) do total = total + a end
+  local out = {}
+  if total <= 0 then return out end
+  for _, t in ipairs({ dmg or {}, heal or {} }) do
+    for n, a in pairs(t) do
+      local x = a / total
+      if x >= 0.01 then out[n] = math.floor((out[n] or 0) * 1000 + x * 1000 + 0.5) / 1000 end
+    end
+  end
+  return out
+end
+FR.Shares = shares
+
+local function sortedNames(...)
+  local seen, out = {}, {}
+  for i = 1, select("#", ...) do for n in pairs(select(i, ...) or {}) do if not seen[n] then seen[n] = true; out[#out + 1] = n end end end
+  table.sort(out)
+  return out
+end
+local function median(list)
+  if #list == 0 then return 0 end
+  local t = {}
+  for i, x in ipairs(list) do t[i] = x end
+  table.sort(t)
+  local m = (#t + 1) / 2
+  return (t[math.floor(m)] + t[math.ceil(m)]) / 2
+end
+local function distance(a, b)
+  local d = 0
+  for _, n in ipairs(sortedNames(a, b)) do d = d + math.abs((a[n] or 0) - (b[n] or 0)) end
+  return d
+end
+
+-- a fight whose damage split is far from your recent usual one (more than 3 robust deviations
+-- from the recent fights' median split, and at least OUTLIER_FLOOR): unusual, distance
+function FR.IsOutlier(recent, sh)
+  local base = {}
+  for _, e in ipairs(recent or {}) do if not e.outlier then base[#base + 1] = e end end
+  if #base < FR.OUTLIER_MIN then return false end
+  local seen, names, med = {}, {}, {}
+  for _, e in ipairs(base) do for n in pairs(e.shares) do if not seen[n] then seen[n] = true; names[#names + 1] = n end end end
+  table.sort(names)
+  for _, n in ipairs(names) do
+    local col = {}
+    for i, e in ipairs(base) do col[i] = e.shares[n] or 0 end
+    med[n] = median(col)
+  end
+  local ds = {}
+  for i, e in ipairs(base) do ds[i] = distance(e.shares, med) end
+  local dmed = median(ds)
+  local dev = {}
+  for i, d in ipairs(ds) do dev[i] = math.abs(d - dmed) end
+  local mad = median(dev) * 1.4826
+  local d = distance(sh, med)
+  return d > math.max(FR.OUTLIER_FLOOR, dmed + 3 * mad), d
+end
+
+-- how sure a profile is: state, standard error (points of share), the ability it's measured on.
+-- state: "insufficient" (under CONFIDENCE_MIN fights), "unrated" (fights from before 6.0 only: no
+-- spread kept), "learning", "developing", "established", "high"
+function FR.Confidence(P)
+  if not P or (P.fights or 0) < FR.CONFIDENCE_MIN then return "insufficient" end
+  local ring = P.recent or {}
+  if #ring < FR.CONFIDENCE_MIN then return "unrated" end
+  local sum, wsum = {}, 0
+  for _, e in ipairs(ring) do
+    wsum = wsum + (e.w or 1)
+    for n, x in pairs(e.shares or {}) do sum[n] = (sum[n] or 0) + x * (e.w or 1) end
+  end
+  local top, topMean
+  for _, n in ipairs(sortedNames(sum)) do
+    local m = sum[n] / wsum
+    if not topMean or m > topMean then top, topMean = n, m end
+  end
+  if not top then return "unrated" end
+  local var, w2 = 0, 0
+  for _, e in ipairs(ring) do
+    local w = e.w or 1
+    var = var + w * ((e.shares[top] or 0) - topMean) ^ 2
+    w2 = w2 + w * w
+  end
+  var = var / wsum
+  local nEff = wsum * wsum / w2      -- (effective number of fights: weighted-down ones count less)
+  local se = math.sqrt(var / nEff) * 100
+  for _, c in ipairs(FR.CONFIDENCE) do if se > c[2] then return c[1], se, top end end
+  return "high", se, top
+end
+
+-- the rotation a profile gives: casts a second of fighting. Your counted casts when there are some
+-- (observed, 6.0), else worked out from the damage (damage / the model's damage a cast).
+function FR.RotationFrom(P, name)
+  local rot = { rates = {}, strikes = {}, physical = {}, source = "measured", auto = true, fights = P.fights,
+    uptime = P.duration > 0 and P.active / P.duration or 1, profile = name or "single", observed = {} }
+  if P.active <= 0 then return rot end
+  for n, a in pairs(P.rates) do rot.rates[n] = a / P.active end
+  for n, a in pairs(P.strikes) do rot.strikes[n] = a / P.active end
+  for n, ph in pairs(P.physical) do rot.physical[n] = { k = ph.k / P.active, ranged = ph.ranged } end
+  if P.observedActive > 0 then
+    for n, ab in pairs(P.abilities) do
+      if ab.casts > 0 then
+        if rot.rates[n] then rot.rates[n] = ab.casts / P.observedActive; rot.observed[n] = true
+        elseif rot.strikes[n] then rot.strikes[n] = ab.casts / P.observedActive; rot.observed[n] = true end
+      end
+    end
+  end
+  return rot
+end
+
+-- why a fight isn't learned from ("uptime"), or nil. (6.0: fights against more than one enemy are
+-- learned, into the small or large profile; enemies is kept for callers from before)
 function FR.Skip(ctx, rec, enemies)
-  if enemies and enemies > 1 then return "targets" end
   local up = ns.Evaluator.Uptime(ctx, rec)
   if up and up < FR.MIN_UPTIME then return "uptime" end
 end
 
 -- add one fight; learn again when it's time. Pure apart from ns.db. Returns the rotation when it
--- was learned, and why the fight was left out when it was.
-function FR.Add(ctx, key, dmg, heal, duration, enemies)
+-- was learned, and why the fight wasn't learned into the single-target profile when it wasn't
+-- ("uptime", "unknown": no enemy count, or the profile it went to: "small", "large").
+--   casts: { [name] = casts } counted in the fight (nil: not counted); conf: the enemy count's
+--   confidence (FR.EnemyCount; nil: high)
+function FR.Add(ctx, key, dmg, heal, duration, enemies, casts, conf)
   local db = ns.db
   local Ev = ns.Evaluator
-  db.fightLog = db.fightLog or {}
-  local log = db.fightLog[key]
-  if not (log and log.v == FR.LOG_VERSION) then log = newLog(); db.fightLog[key] = log end
+  local spec = FR.Spec(db, key, true)
   local now = ranks(ctx.profile)
   if now then
-    if respecced(log.talents, now) then
-      local keep = { skipped = log.skipped, unknownTargets = log.unknownTargets, restarts = log.restarts + 1 }
-      log = newLog()
-      for k, x in pairs(keep) do log[k] = x end
-      db.fightLog[key] = log
+    if respecced(spec.talents, now) then
+      spec.profiles = newSpec().profiles
+      spec.restarts = spec.restarts + 1
     end
-    log.talents = now
+    spec.talents = now
   end
-  if not enemies then log.unknownTargets = log.unknownTargets + 1 end
   -- (5.7.1) the latest fights' enemy counts, for /eqn model: "1/1, 1/3, ?/2" (meter / nameplates)
   if FR.counts then
-    log.counts = log.counts or {}
-    table.insert(log.counts, 1, tostring(FR.counts.meter or "?") .. "/" .. tostring(FR.counts.plates or "?"))
-    while #log.counts > FR.READINGS do table.remove(log.counts) end
+    spec.counts = spec.counts or {}
+    table.insert(spec.counts, 1, tostring(FR.counts.meter or "?") .. "/" .. tostring(FR.counts.plates or "?"))
+    while #spec.counts > FR.READINGS do table.remove(spec.counts) end
+  end
+  local single = spec.profiles.single
+  local learning = single.learnedAt == 0
+  local function tell(reason)
+    if learning and FR.OnFight then pcall(FR.OnFight, { fights = math.floor(single.fights), need = FR.LEARN_AFTER, why = reason }) end
   end
   local rec = Ev.RecordFrom(ctx, dmg, heal, duration, 1)
   local up = Ev.Uptime(ctx, rec)
   if up then
-    log.readings = log.readings or {}
-    table.insert(log.readings, 1, math.floor(up * 100 + 0.5))
-    while #log.readings > FR.READINGS do table.remove(log.readings) end
+    spec.readings = spec.readings or {}
+    table.insert(spec.readings, 1, math.floor(up * 100 + 0.5))
+    while #spec.readings > FR.READINGS do table.remove(spec.readings) end
   end
-  local why = FR.Skip(ctx, rec, enemies)
-  -- (5.3.2) while it's still learning (before the first learning, or again after a respec or a
-  -- Retrain), each fight is told: counted, or left out and why (FR.OnFight)
-  local learning = log.learnedAt == 0
-  local function tell(reason)
-    if learning and FR.OnFight then pcall(FR.OnFight, { fights = math.floor(log.fights), need = FR.LEARN_AFTER, why = reason }) end
+  local pname = FR.ProfileOf(enemies)
+  if not pname then
+    spec.unknownTargets = spec.unknownTargets + 1
+    spec.skipped.unknown = spec.skipped.unknown + 1
+    tell("unknown")
+    return nil, "unknown"
   end
+  local why = FR.Skip(ctx, rec)
   if why then
-    log.skipped[why] = log.skipped[why] + 1
+    spec.skipped[why] = (spec.skipped[why] or 0) + 1
     tell(why)
     return nil, why
   end
+  local P = spec.profiles[pname]
   local one = Ev.LearnRotation(ctx, rec)
   local active = duration * (one.uptime or 1)
-  log.duration, log.active, log.fights = log.duration + duration, log.active + active, log.fights + 1
-  for n, r in pairs(one.rates) do log.rates[n] = (log.rates[n] or 0) + r * active end
-  for n, r in pairs(one.strikes) do log.strikes[n] = (log.strikes[n] or 0) + r * active end
+  local sh = shares(dmg, heal)
+  local outlier = FR.IsOutlier(P.recent, sh)
+  local w = (FR.CONF_WEIGHT[conf or "high"] or 1) * (outlier and FR.OUTLIER_WEIGHT or 1)
+  decay(P, FR.DECAY)
+  P.fights, P.weight = P.fights + 1, P.weight + w
+  P.duration, P.active = P.duration + duration * w, P.active + active * w
+  for n, r in pairs(one.rates) do P.rates[n] = (P.rates[n] or 0) + r * active * w end
+  for n, r in pairs(one.strikes) do P.strikes[n] = (P.strikes[n] or 0) + r * active * w end
   for n, ph in pairs(one.physical or {}) do
-    local t = log.physical[n] or { k = 0, ranged = ph.ranged }
-    t.k = t.k + ph.k * active
-    log.physical[n] = t
+    local t = P.physical[n] or { k = 0, ranged = ph.ranged }
+    t.k = t.k + ph.k * active * w
+    P.physical[n] = t
   end
-  if log.fights > FR.HALVE_AFTER then scale(log, 0.5) end
-  if log.fights >= FR.LEARN_AFTER and log.fights - log.learnedAt >= FR.RELEARN_EVERY and log.active > 0 then
-    local first = log.learnedAt == 0   -- (the first time since the log started: FR.OnLearned says so)
-    local rot = { rates = {}, strikes = {}, physical = {}, source = "measured", auto = true, fights = log.fights,
-      uptime = log.active / log.duration }
-    for n, a in pairs(log.rates) do rot.rates[n] = a / log.active end
-    for n, a in pairs(log.strikes) do rot.strikes[n] = a / log.active end
-    for n, ph in pairs(log.physical) do rot.physical[n] = { k = ph.k / log.active, ranged = ph.ranged } end
+  local function ability(n)
+    local ab = P.abilities[n] or { damage = 0, healing = 0, casts = 0, castsSeen = 0 }
+    P.abilities[n] = ab
+    return ab
+  end
+  for n, a in pairs(dmg or {}) do local ab = ability(n); ab.damage = ab.damage + a * w end
+  for n, a in pairs(heal or {}) do local ab = ability(n); ab.healing = ab.healing + a * w end
+  if casts then
+    P.observedActive = P.observedActive + active * w
+    for n, c in pairs(casts) do
+      if (dmg and dmg[n]) or (heal and heal[n]) or one.rates[n] or one.strikes[n] or P.abilities[n] then
+        local ab = ability(n); ab.casts = ab.casts + c * w; ab.castsSeen = ab.castsSeen + 1
+      end
+    end
+  end
+  local total = 0
+  for _, a in pairs(dmg or {}) do total = total + a end
+  table.insert(P.recent, 1, { n = P.fights, seconds = math.floor(duration * 10 + 0.5) / 10, dps = math.floor(total / duration + 0.5),
+    enemies = enemies, conf = conf or "high", outlier = outlier or nil, w = w, shares = sh })
+  while #P.recent > FR.RING do table.remove(P.recent) end
+  if pname ~= "single" then
+    tell(pname)
+    return nil, pname
+  end
+  if P.fights >= FR.LEARN_AFTER and P.fights - P.learnedAt >= FR.RELEARN_EVERY and P.active > 0 then
+    local first = P.learnedAt == 0   -- (the first time since the profile started: FR.OnLearned says so)
+    local rot = FR.RotationFrom(P, "single")
     db.rotation = db.rotation or {}
     db.rotation[key] = rot
-    log.learnedAt = log.fights
+    P.learnedAt = P.fights
     ns.evalContext = nil
     ns.Cache.Invalidate("evaluation")
     if first and FR.OnLearned then pcall(FR.OnLearned, rot) end
@@ -150,14 +347,41 @@ function FR.Add(ctx, key, dmg, heal, duration, enemies)
   tell(nil)
 end
 
+-- (6.0 migration 1) a version 3 fight log (5.7.1: single-target fights only) becomes the single
+-- target profile, its casts "inferred" (worked out from damage) until counted ones arrive. The old
+-- log stays where it was for one version (to go back to 5.7.1). Version 2 logs are left to FR.Relearn.
+function FR.MigrateLogs(db)
+  local n = 0
+  for key, log in pairs(db.fightLog or {}) do
+    if type(log) == "table" and log.v == 3 and not FR.Spec(db, key) then
+      local spec = FR.Spec(db, key, true)
+      spec.talents, spec.restarts, spec.unknownTargets = log.talents, log.restarts or 0, log.unknownTargets or 0
+      spec.skipped = { uptime = log.skipped and log.skipped.uptime or 0, unknown = 0 }
+      spec.counts, spec.readings = log.counts, log.readings
+      local P = spec.profiles.single
+      P.fights, P.weight, P.duration, P.active = log.fights or 0, log.fights or 0, log.duration or 0, log.active or 0
+      P.learnedAt, P.inferred = log.learnedAt or 0, true
+      for k, a in pairs(log.rates or {}) do P.rates[k] = a end
+      for k, a in pairs(log.strikes or {}) do P.strikes[k] = a end
+      for k, ph in pairs(log.physical or {}) do P.physical[k] = { k = ph.k, ranged = ph.ranged } end
+      n = n + 1
+    end
+  end
+  return n
+end
+ns.Database.MIGRATIONS = ns.Database.MIGRATIONS or {}
+ns.Database.MIGRATIONS[1] = FR.MigrateLogs
+
 -- Retrain (5.3.2): forget what was learned for this class and spec (the fight log, the rotation,
 -- and /eqn measure's measurements of it), to learn again from the next fights. Until then the
 -- rotation is the default one again (Warcraft Logs, assumed, or none). Returns true if anything went.
 function FR.Forget(key)
   local db = ns.db
   if not db then return false end
-  local gone = (db.fightLog and db.fightLog[key] ~= nil) or (db.rotation and db.rotation[key] ~= nil) or false
+  local gone = (db.fightLog and db.fightLog[key] ~= nil) or (db.rotation and db.rotation[key] ~= nil)
+    or FR.Spec(db, key) ~= nil or false
   if db.fightLog then db.fightLog[key] = nil end
+  if db.personal and db.personal.specs then db.personal.specs[key] = nil end
   if db.rotation then db.rotation[key] = nil end
   local kept = {}
   for _, m in ipairs(db.measurements or {}) do
@@ -220,10 +444,11 @@ function FR.OnCombatEnd()
   local meterN = Meter.Enemies(sess.id)
   local platesN = FR.plateEnemies
   FR.plateEnemies = nil
-  local enemies = meterN
-  if platesN and platesN > (enemies or 0) then enemies = platesN end
+  local enemies, conf = FR.EnemyCount(meterN, platesN)
   FR.counts = { meter = meterN, plates = platesN }
-  if db.learn then FR.Add(ctx, key, dmg, heal, sess.duration, enemies) end
+  local casts = FR.lastCasts
+  FR.lastCasts = nil
+  if db.learn then FR.Add(ctx, key, dmg, heal, sess.duration, enemies, casts, conf) end
   FR.counts = nil
   if db.share then FR.Share(ctx, dmg, heal, sess.duration) end
 end
@@ -275,14 +500,33 @@ Events.On("NAME_PLATE_UNIT_ADDED", "fightPlates", function(_, unit)
 end)
 Events.On("UNIT_COMBAT", "fightPlates", function(_, unit, event) FR.PlateHit(unit, event) end)
 
+-- (6.0) Your casts in this combat, counted: UNIT_SPELLCAST_SUCCEEDED (unit, castGUID, spellID) for
+-- you (Proc This! reads it on Forever). By the spell's name, as Blizzard's meter names damage. A
+-- hidden spell ID makes the whole fight's count incomplete: then it isn't used (nil), never a guess.
+-- (Casts before combat started, an opener, aren't in it.)
+local counting
+function FR.CastSeen(unit, spellID)
+  if not counting or unit ~= "player" then return end
+  if Compat.IsSecret(spellID) or type(spellID) ~= "number" then counting.hidden = counting.hidden + 1; return end
+  local name = ns.SpellAPI.Name(spellID)
+  if not name then counting.hidden = counting.hidden + 1; return end
+  counting.byName[name] = (counting.byName[name] or 0) + 1
+end
+Events.On("UNIT_SPELLCAST_SUCCEEDED", "fightCasts", function(_, unit, _, spellID) FR.CastSeen(unit, spellID) end)
+
 -- your own combat timer: a meter session longer than the combat that just ended isn't that fight
 local combatStart
-Events.On("PLAYER_REGEN_DISABLED", "fights", function() combatStart = GetTime(); hit = {}; FR.plateEnemies = nil end)
+Events.On("PLAYER_REGEN_DISABLED", "fights", function()
+  combatStart = GetTime(); hit = {}; FR.plateEnemies = nil
+  counting = { byName = {}, hidden = 0 }; FR.lastCasts = nil
+end)
 Events.On("PLAYER_REGEN_ENABLED", "fights", function()
   FR.combatLength = combatStart and (GetTime() - combatStart) or nil
   combatStart = nil
   FR.plateEnemies = FR.PlateCount()
   hit = nil
+  FR.lastCasts = counting and counting.hidden == 0 and counting.byName or nil
+  counting = nil
   -- (the meter's session closes a moment after combat ends)
   Events.Debounce("fightRecord", 2, function() ns.Safe("fight recorder", FR.OnCombatEnd) end)
 end)
@@ -299,6 +543,17 @@ function FR.Repair()
     if type(r.d) == "number" and r.d > 0 and r.d <= FR.MAX_FIGHT then kept[#kept + 1] = r else recs = recs + 1 end
   end
   db.shared = kept
+  for key, spec in pairs(db.personal and db.personal.specs or {}) do
+    local bad = false
+    for _, P in pairs(spec.profiles or {}) do
+      if type(P.duration) ~= "number" or ((P.weight or 0) > 0 and P.duration / P.weight > FR.MAX_FIGHT) then bad = true end
+    end
+    if bad then
+      db.personal.specs[key] = nil
+      if db.rotation and db.rotation[key] and db.rotation[key].auto then db.rotation[key] = nil end
+      rots = rots + 1
+    end
+  end
   for key, log in pairs(db.fightLog or {}) do
     -- (5.3.0: a log may hold no fights yet, every one left out so far: that's not a glitch)
     if type(log.duration) ~= "number" or ((log.fights or 0) > 0 and log.duration / log.fights > FR.MAX_FIGHT) then

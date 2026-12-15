@@ -37,9 +37,12 @@ ev:SetScript("OnEvent", function(_, event, arg1)
       end
       C_Timer.After(30, function() pcall(FR.MaybeRemind) end)   -- (records waiting from before)
       -- while learning: after each fight, how far it's got (counted, or left out and why)
-      local WHY = { targets = "more than one enemy", uptime = "too little auto-attacking" }
+      local WHY = { uptime = "too little auto-attacking", unknown = "enemies couldn't be counted: keep enemy nameplates on" }
+      local PACK = { small = "2-3 enemies", large = "4 or more enemies" }
       FR.OnFight = function(f)
-        if f.why then
+        if PACK[f.why] then
+          ns.Print(format("that fight (%s) was learned for packs, not for gear: still %d of %d single-target fights.", PACK[f.why], f.fights, f.need))
+        elseif f.why then
           ns.Print(format("that fight wasn't counted (%s): still %d of %d fights.", WHY[f.why] or f.why, f.fights, f.need))
         else
           ns.Print(format("learning how you play: %d of %d fights.", f.fights, f.need))

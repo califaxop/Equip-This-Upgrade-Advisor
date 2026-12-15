@@ -48,7 +48,8 @@ function MI.RotationSource(rot)
   rot = rot or {}
   if rot.source == "measured" then
     if rot.auto then
-      return SRC.learned, string.format("learned from %d of your single-target fights", math.floor((rot.fights or 0) + 0.5))
+      return SRC.learned, string.format("learned from %d of your single-target fights%s", math.floor((rot.fights or 0) + 0.5),
+        next(rot.observed or {}) and ", your casts counted" or "")
     end
     return SRC.measured, "from your own measurement (/eqn measure)"
   elseif rot.source == "logs" then
@@ -65,6 +66,8 @@ end
 ---------------------------------------------------------------------------
 -- { status, text, fights, need, ... }. status: "disabled" | "measured" | "learned" | "relearning" |
 -- "learning" | "default"
+MI.CONFIDENCE_WORDS = { insufficient = "too few fights yet", unrated = "not rated yet (needs 3 fights recorded by this version)",
+  learning = "learning", developing = "developing", established = "established", high = "high" }
 function MI.Learning(ctx)
   local db = ns.db or {}
   local FR = ns.FightRecorder or {}
@@ -76,16 +79,21 @@ function MI.Learning(ctx)
   local rot = ctx.rotation or {}
   local out = { key = key, fights = fights, need = need, source = rot.source, enabled = db.learn ~= false }
   if log and log.skipped then
-    out.skipped = { targets = log.skipped.targets or 0, uptime = log.skipped.uptime or 0 }
+    out.skipped = { uptime = log.skipped.uptime or 0, unknown = log.skipped.unknown or 0 }
     out.readings = log.readings
   end
+  -- (6.0) the three profiles: fights and how sure each is
+  out.profiles = log and log.profiles or {}
+  local single = out.profiles.single
+  out.confidence = single and single.confidence
   if saved and not saved.auto then
     out.status, out.text = "measured", "Using your own measurement (/eqn measure). Fights you record don't replace it."
   elseif saved and saved.auto then
     if fights < need and out.enabled then
       out.status, out.text = "relearning", string.format("Learned from your fights. Relearning since your last change: %d of %d fights.", fights, need)
     else
-      out.status, out.text = "learned", string.format("Learned from your fights (%d recorded).", math.floor((saved.fights or fights) + 0.5))
+      out.status, out.text = "learned", string.format("Learned from your single-target fights (%d recorded; confidence: %s).",
+        math.floor((saved.fights or fights) + 0.5), MI.CONFIDENCE_WORDS[out.confidence or "unrated"] or "not rated yet")
     end
   elseif not out.enabled then
     out.status, out.text = "disabled", "Learning from your fights is off (Settings), so a default is used."

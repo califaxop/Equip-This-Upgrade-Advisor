@@ -139,14 +139,16 @@ T.Test("MB M2: where the numbers come from, and learning, from the saved fight d
   local saved = ns.db
   ns.db = { learn = true }
   T.Eq(MI.Learning(ctx).status, "default")
-  ns.db.fightLog = { [key] = { v = ns.FightRecorder.LOG_VERSION, fights = 4, skipped = { targets = 1, uptime = 0 } } }
+  local sp = ns.FightRecorder.NewSpec()
+  sp.profiles.single.fights = 4
+  ns.db.personal = { schema = 1, specs = { [key] = sp } }
   local l = MI.Learning(ctx)
   T.Eq(l.status, "learning"); T.Eq(l.fights, 4); T.Ok(l.text:find("4 of 10"), l.text)
   ns.db.learn = false
   T.Eq(MI.Learning(ctx).status, "disabled")
   ns.db.learn = true
   ns.db.rotation = { [key] = { source = "measured", auto = true, fights = 12, rates = {}, strikes = {} } }
-  ns.db.fightLog[key].fights = 12
+  sp.profiles.single.fights = 12
   T.Eq(MI.Learning(ctx).status, "learned")
   ns.db.rotation[key].auto = nil
   T.Eq(MI.Learning(ctx).status, "measured", "/eqn measure's own")

@@ -32,6 +32,16 @@ check that `Engine/` is the bundled `EquipThisNext/`.
   saved data; your own rotation always comes before Warcraft Logs; each rotation has a trail of the
   layers tried; Warcraft Logs numbers are tagged "Warcraft Logs", not "Assumed".
 
+### Context-aware learning (6.0 M3)
+
+- `Tests/LearningTests.lua`: enemy count and its confidence (meter, nameplates); counted casts
+  making the rotation (and damage-based rates when a spell ID was hidden); casts counted only in
+  combat; the 0.97 fade; unusual fights weighted 0.25 and listed; confidence states; pack fights
+  never changing the gear rotation; a respec starting every profile over; the same fights giving
+  the same saved data; migration 1 (a 5.7.1 log becomes the single-target profile, once).
+- `Tests/Phase3Tests.lua` covers the recorder end to end (a real fight through the events, the
+  `/eqn model` text).
+
 Passing tests only mean the code does what the mock and the fixtures describe. Whether they match
 Forever is what the in-game checks are for (DEVELOPMENT.md, and below).
 

@@ -102,7 +102,7 @@ T.Test("5.0: after each fight the rotation is learned from the damage meter; opt
   for _, part in ipairs(ctx.base.dpsInfo.parts) do by[part.name] = part.dps end
   local key = n5.Evaluator.RotationKey(n5.profile)
   local function fight(id)
-    MOCK.meter = { id = id, duration = 20, spells = { [6603] = by["auto attack"] * 18, [17364] = by["Stormstrike"] * 12, [403] = 400 } }
+    MOCK.meter = { id = id, duration = 20, enemies = { 500 }, spells = { [6603] = by["auto attack"] * 18, [17364] = by["Stormstrike"] * 12, [403] = 400 } }
     MOCK.Fight(); MOCK.RunTimers()
   end
   for i = 1, 9 do fight(100 + i) end
@@ -112,7 +112,7 @@ T.Test("5.0: after each fight the rotation is learned from the damage meter; opt
   T.Ok(rot and rot.auto and rot.source == "measured", "learned after 10 fights")
   T.Ok(rot.rates["Lightning Bolt"], "Lightning Bolt learned")
   fight(110)
-  T.Eq(n5.db.fightLog[key].fights, 10, "the same fight isn't counted twice")
+  T.Eq(n5.FightRecorder.Spec(n5.db, key).profiles.single.fights, 10, "the same fight isn't counted twice")
   T.Eq(#n5.db.shared, 0, "nothing kept to share unless opted in")
   SlashCmdList.EQUIPTHISNEXT("share")
   fight(111)

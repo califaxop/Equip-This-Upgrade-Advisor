@@ -15,7 +15,11 @@ DB.DEFAULTS = {
   confirmed = {},
   learn = true,      -- learn how you fight from the game's damage meter after each fight (stays on your computer)
   share = false,     -- opt in: keep anonymous fight records to share (/eqn report): class, spec, level, damage per spell
-  fightLog = {},     -- ["CLASS:Tree"] = { v = 2, duration, active, fights, rates/strikes = { [name] = casts a second x active seconds },
+  personal = nil,    -- (6.0) your learned fights per spec and profile (FightRecorder, Personal.lua): { schema, specs = {
+                     --   ["CLASS:Tree"] = { talents, restarts, unknownTargets, skipped, counts, readings,
+                     --   profiles = { single, small, large = { fights, weight, duration, active, learnedAt, rates, strikes,
+                     --   physical, abilities = { [name] = { damage, healing, casts, castsSeen } }, observedActive, recent } } } } }
+  fightLog = {},     -- (before 6.0; kept for one version, read only by migration 1) ["CLASS:Tree"] = { v = 2, duration, active, fights, rates/strikes = { [name] = casts a second x active seconds },
                      --   physical = { [name] = { k x active, ranged } }, talents, skipped = { targets, uptime }, unknownTargets, restarts, readings = { % } }
   shared = {},       -- the opt-in records (at most 200)
   -- (also kept: lastSession, the damage meter session recorded last, so it is never recorded twice)
@@ -35,10 +39,24 @@ local function copy(v)
 end
 DB.Copy = copy
 
+-- (6.0) numbered migrations of the saved data, each run once, in order: db.migrated is the last
+-- one run. Registered by the module that owns the data (FightRecorder: 1).
+DB.MIGRATIONS = DB.MIGRATIONS or {}
+function DB.Migrate(db)
+  local done = db.migrated or 0
+  for i = done + 1, #DB.MIGRATIONS do
+    local ok = ns.Safe("migration " .. i, DB.MIGRATIONS[i], db)
+    if ok == false then return done end   -- (stops there: tried again next time)
+    db.migrated, done = i, i
+  end
+  return done
+end
+
 function DB.Load()
   EquipThisEngineDB = EquipThisEngineDB or {}
   for k, v in pairs(DB.DEFAULTS) do
     if EquipThisEngineDB[k] == nil then EquipThisEngineDB[k] = copy(v) end
   end
   ns.db = EquipThisEngineDB
+  DB.Migrate(ns.db)
 end

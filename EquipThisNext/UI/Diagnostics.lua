@@ -290,13 +290,39 @@ function Diag.Model()
   if rot.source == "measured" and (ctx.melee or ctx.ranged) and next(rot.rates or {}) then
     P("  (spells' casts a minute read high by the target's armor, which the model leaves out; that keeps their share of your damage, which is what the verdicts use, as in your fights)")
   end
-  -- the fight recorder (5.3.0): what it learned from and what it left out
-  local log = ns.Personal.FightLog(ns.db, ns.Evaluator.RotationKey(ctx.profile))
+  -- the fight recorder (6.0): fights by how many enemies, how sure each profile is, and what it left out
+  local key = ns.Evaluator.RotationKey(ctx.profile)
+  local log = ns.Personal.FightLog(ns.db, key)
   if log and log.skipped then
-    f("fights learned from: %d%s; left out: %d with more than one enemy, %d auto-attacking under %d%% of the time; enemies unread: %d%s",
-      log.fights + 0.5, log.fights < ns.FightRecorder.LEARN_AFTER and string.format(" (learns at %d)", ns.FightRecorder.LEARN_AFTER) or "",
-      log.skipped.targets, log.skipped.uptime, ns.FightRecorder.MIN_UPTIME * 100, log.unknownTargets,
+    local pr, parts = log.profiles or {}, {}
+    for _, name in ipairs({ "single", "small", "large" }) do
+      local x = pr[name]
+      if x then
+        parts[#parts + 1] = string.format("%s %d (confidence: %s%s%s)", ({ single = "single target", small = "small packs (2-3)", large = "large packs (4+)" })[name],
+          x.fights, x.confidence, x.se and string.format(", +/-%.1f points on %s", x.se, tostring(x.top)) or "",
+          x.outliers > 0 and string.format("; %d unusual fight(s) weighted down", x.outliers) or "")
+      end
+    end
+    f("your fights: %s; gear is judged on single target%s", table.concat(parts, ", "),
+      log.fights < ns.FightRecorder.LEARN_AFTER and string.format(" (learns at %d)", ns.FightRecorder.LEARN_AFTER) or "")
+    f("left out: %d auto-attacking under %d%% of the time, %d where enemies couldn't be counted%s",
+      log.skipped.uptime, ns.FightRecorder.MIN_UPTIME * 100, log.skipped.unknown,
       log.restarts > 0 and string.format("; started over after a respec %d time(s)", log.restarts) or "")
+    local obs = ns.Personal.Observed(ns.db, key, "single")
+    if obs then
+      local model = {}
+      for _, p in ipairs(b.dpsInfo and b.dpsInfo.parts or {}) do model[p.name] = p end
+      local names, rows = {}, {}
+      for n, o in pairs(obs) do if o.castsPerMin then names[#names + 1] = n end end
+      table.sort(names, function(x, y) return obs[x].share > obs[y].share end)
+      for _, n in ipairs(names) do
+        local o, m = obs[n], model[n]
+        local per = m and (m.perCast or (m.rate and m.rate > 0 and m.dps / m.rate)) or nil
+        rows[#rows + 1] = string.format("%s %.1f/min%s", n, o.castsPerMin,
+          o.damagePerCast and string.format(", %d a cast%s", o.damagePerCast + 0.5, per and string.format(" (model %d)", per + 0.5) or "") or "")
+      end
+      if #rows > 0 then f("counted in your single-target fights: %s", table.concat(rows, "; ")) end
+    end
     if log.counts and #log.counts > 0 then
       f("enemies in your latest fights, Blizzard's meter / nameplates (latest first; 1/1 is single target): %s", table.concat(log.counts, ", "))
     end

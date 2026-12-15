@@ -304,7 +304,7 @@ T.Test("5.3.1: learning's progress on Shift and in the settings; a chat line whe
   local ns = loadEQT(nil)
   local B, Eng = ns.Bridge, ns.Engine
   local FR = Eng.FightRecorder
-  Eng.db.rotation, Eng.db.fightLog = {}, {}
+  Eng.db.rotation, Eng.db.fightLog, Eng.db.personal = {}, {}, nil
   T.Eq(B.LearningText(), "Learning your rotation from your fights: 0 of 10")
   local said = 0
   FR.OnLearned = function() said = said + 1 end
@@ -333,6 +333,8 @@ T.Test("5.3.2: Retrain asks, then forgets this spec's rotation (fights, measurem
   Eng.db.rotation = { [key] = { auto = true, source = "measured", rates = { ["Lightning Bolt"] = 0.1 }, strikes = {} }, ["MAGE:Fire"] = { rates = {}, strikes = {} } }
   Eng.db.fightLog = { [key] = { v = FR.LOG_VERSION, fights = 14, duration = 400, active = 300, learnedAt = 13, rates = {}, strikes = {}, physical = {},
     skipped = { targets = 0, uptime = 0 }, unknownTargets = 0, restarts = 0 } }
+  Eng.db.personal = nil
+  T.Eq(FR.MigrateLogs(Eng.db), 1, "(6.0: the 5.7.1 log becomes the single-target profile)")
   Eng.db.measurements = { { key = key, duration = 30 }, { key = "MAGE:Fire", duration = 20 } }
   B.Sync()
   T.Eq(B.LearningText(), nil, "learned")
@@ -342,7 +344,7 @@ T.Test("5.3.2: Retrain asks, then forgets this spec's rotation (fights, measurem
   T.Ok(Eng.db.rotation[key], "nothing forgotten until yes")
   PRINTS = {}
   ask.onYes()
-  T.Eq(Eng.db.rotation[key], nil); T.Eq(Eng.db.fightLog[key], nil)
+  T.Eq(Eng.db.rotation[key], nil); T.Eq(Eng.db.fightLog[key], nil); T.Eq(FR.Spec(Eng.db, key), nil)
   T.Eq(#Eng.db.measurements, 1, "this spec's measurement gone"); T.Eq(Eng.db.measurements[1].key, "MAGE:Fire")
   T.Ok(Eng.db.rotation["MAGE:Fire"], "other specs kept")
   T.Ok(Eng.Context().rotation.source ~= "measured", "the default rotation until learned again")
@@ -354,14 +356,16 @@ T.Test("5.3.2: while learning, each fight says how far it's got in chat (or why 
   local ns = loadEQT(nil)
   local Eng = ns.Engine
   local FR = Eng.FightRecorder
-  Eng.db.rotation, Eng.db.fightLog = {}, {}
+  Eng.db.rotation, Eng.db.fightLog, Eng.db.personal = {}, {}, nil
   local ctx = Eng.Context()
   local key = Eng.Evaluator.RotationKey(Eng.profile)
   local by = {}
   for _, p in ipairs(ctx.base.dpsInfo.parts) do by[p.name] = p.dps end
   local function fight(enemies) PRINTS = {}; FR.Add(ctx, key, { Attack = by["auto attack"] * 24 }, {}, 30, enemies); return table.concat(PRINTS, " ") end
   T.Ok(fight(1):find("learning how you play: 1 of 10 fights.", 1, true))
-  T.Ok(fight(3):find("wasn't counted (more than one enemy): still 1 of 10", 1, true))
+  T.Ok(fight(3):find("that fight (2-3 enemies) was learned for packs, not for gear: still 1 of 10", 1, true))
+  T.Ok(fight(5):find("(4 or more enemies)", 1, true))
+  T.Ok(fight(nil):find("wasn't counted (enemies couldn't be counted: keep enemy nameplates on): still 1 of 10", 1, true))
   for _ = 2, 9 do fight(1) end
   T.Ok(fight(1):find("has learned how you play from your last 10 fights", 1, true), "the 10th: learned")
   T.Eq(fight(1), "", "learned: quiet")
