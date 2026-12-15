@@ -3,7 +3,7 @@
 local _, ns = ...
 ns.Suite.Changes("Equip This!", {
   { "5.7.1", {
-    "We've added your hit cap: item tooltips say how much more hit you need so your melee, ranged or spell attacks stop missing (for example \"You need 3% more hit for the melee hit cap (9%)\"), what the item changes, and when its hit would be wasted. Model Breakdown's Overview and Stat Weights say it too. Against a raid boss the cap is 9% for melee and ranged, dual wielders included, and 16% for spells. Healers don't get the line: heals can't miss.",
+    "We've added your hit cap: on items that change your hit, the tooltip says how much more hit you need so your melee, ranged or spell attacks stop missing and what the item changes (for example \"You need 3% more hit for the melee hit cap (9%); 1.5% with this item\"), or that its hit would be wasted. Model Breakdown's Overview and Stat Weights say it too. Against a raid boss the cap is 9% for melee and ranged, dual wielders included, and 16% for spells. Healers don't get the line: heals can't miss.",
   } },
   { "5.7.0", {
     "We've switched Raid at 60 to WoW: Forever's own raids: The Barrow Deeps, Hyjal Summit and Onyxia's Lair. How much of what hits you is magic, its schools and how hard the bosses swing are now measured on Forever's own Warcraft Logs from recent public raid kills. If you had a Classic raid picked, pick one of these.",

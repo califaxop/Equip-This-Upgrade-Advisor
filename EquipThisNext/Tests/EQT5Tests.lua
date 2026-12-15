@@ -488,20 +488,26 @@ T.Test("5.7.1: the tooltip's hit cap line: how much more hit you need, and what 
   local D = ns.Display
   local function plain(s) return s and (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
   local base = { kind = "melee", have = 6, cap = 9, need = 3, over = 0 }
-  T.Eq(plain(D.HitLine(base)), "You need 3% more hit for the melee hit cap (9%)")
+  T.Eq(D.HitLine(base), nil, "no comparison: no line")
+  T.Eq(D.HitLine(base, base), nil, "an item without hit: no line")
   T.Eq(plain(D.HitLine(base, { kind = "melee", have = 7.5, cap = 9, need = 1.5, over = 0 })),
     "You need 3% more hit for the melee hit cap (9%); 1.5% with this item")
   T.Eq(plain(D.HitLine(base, { kind = "melee", have = 9, cap = 9, need = 0, over = 0 })),
     "You need 3% more hit for the melee hit cap (9%); this item gets you there")
   local sp = { kind = "spell", have = 4, cap = 16, need = 12, over = 0 }
-  T.Eq(plain(D.HitLine(sp, sp)), "You need 12% more hit for the spell hit cap (16%)", "the item doesn't touch it")
+  T.Eq(D.HitLine(sp, sp), nil, "the item doesn't touch it: no line")
+  T.Eq(plain(D.HitLine(sp, { kind = "spell", have = 6, cap = 16, need = 10, over = 0 })), "You need 12% more hit for the spell hit cap (16%); 10% with this item")
   local capped = { kind = "melee", have = 10, cap = 9, need = 0, over = 1 }
   T.Eq(D.HitLine(capped, capped), nil, "at the cap, item without hit: no line")
   T.Eq(plain(D.HitLine(capped, { kind = "melee", have = 12, cap = 9, need = 0, over = 3 })), "You're at the melee hit cap (9%): this item's hit is wasted")
   T.Eq(plain(D.HitLine(capped, { kind = "melee", have = 7, cap = 9, need = 2, over = 0 })), "This item drops you 2% under the melee hit cap (9%)")
   local dw = { kind = "melee", have = 10, cap = 9, need = 0, over = 1, white = 28 }
-  T.Eq(D.HitLine(dw, { kind = "melee", have = 12, cap = 9, need = 0, over = 3, white = 28 }), nil, "dual wield: hit past 9% isn't wasted")
+  T.Eq(plain(D.HitLine(dw, { kind = "melee", have = 12, cap = 9, need = 0, over = 3, white = 28 })),
+    "You're at the melee hit cap (9%): this item's hit only lowers your auto attacks' misses", "dual wield: hit past 9% isn't wasted")
+  T.Eq(plain(D.HitLine(capped, { kind = "melee", have = 9.5, cap = 9, need = 0, over = 0.5 })), "You stay at the melee hit cap (9%) with this item")
   T.Eq(D.HitLine(nil, nil), nil, "healers: none")
+  -- a weapon of another type: the cap moves with your weapon skill, so the line shows
+  T.Eq(plain(D.HitLine(base, { kind = "melee", have = 6, cap = 9.4, need = 3.4, over = 0 })), "You need 3% more hit for the melee hit cap (9%); 3.4% with this item")
   -- on a real tooltip: the line comes from the comparison
   local link = "|cff0070dd|Hitem:1008::::::::42|h[Ring of Procs]|h|r"
   local c = ns.Bridge.Compare(link)

@@ -97,30 +97,32 @@ function D.Lines(link)
   return L, c
 end
 
--- (5.7.1) the hit cap: how much more hit you need so your attacks stop missing, and what this item
--- does to it. Nothing for healers, nor once you're at the cap and the item doesn't touch your hit.
+-- (5.7.1) the hit cap, on items that change your hit (or, a weapon of another type, the cap through
+-- your weapon skill): how much more hit you need so your attacks stop missing, and what this item
+-- does to it. Nothing for healers, nor for items that leave your hit alone.
 local function hitPct(x)
   local s = format("%.1f", x or 0)
   return (s:gsub("%.0$", ""))
 end
 function D.HitLine(base, new)
-  if not base then return nil end
+  if not (base and new) then return nil end
+  local gain = new.have - base.have
+  if math.abs(gain) < 0.05 and math.abs(new.need - base.need) < 0.05 then return nil end
   local what = base.kind == "spell" and "spell" or (base.kind == "ranged" and "ranged" or "melee")
   local cap = format("the %s hit cap (%s%%)", what, hitPct(base.cap))
   if base.need > 0.05 then
     local t = format("You need %s%% more hit for %s", hitPct(base.need), cap)
-    if new and math.abs(new.need - base.need) >= 0.05 then
+    if math.abs(new.need - base.need) >= 0.05 then
       t = t .. (new.need <= 0.05 and "; this item gets you there" or format("; %s%% with this item", hitPct(new.need)))
     end
     return ORANGE .. t .. "|r"
   end
-  if new and new.need > 0.05 then
+  if new.need > 0.05 then
     return ORANGE .. format("This item drops you %s%% under %s", hitPct(new.need), cap) .. "|r"
   end
-  if new and not base.white and new.have - base.have >= 0.05 then
-    return GREY .. format("You're at %s: this item's hit is wasted", cap) .. "|r"
-  end
-  return nil
+  if gain < 0 then return GREY .. format("You stay at %s with this item", cap) .. "|r" end
+  if base.white then return GREY .. format("You're at %s: this item's hit only lowers your auto attacks' misses", cap) .. "|r" end
+  return GREY .. format("You're at %s: this item's hit is wasted", cap) .. "|r"
 end
 
 ---------------------------------------------------------------------------
