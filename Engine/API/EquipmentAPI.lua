@@ -34,7 +34,10 @@ Equip.WEAPON_SLOT = { [16] = 0, [17] = 1, [18] = 2 }
 function Equip.VerifySlots()
   local bad = {}
   for _, s in ipairs(Equip.SLOTS) do
-    local ok, id = Compat.Call("GetInventorySlotInfo", s.key)
+    -- (6.0 M7) Forever has C_PaperDollInfo.GetInventorySlotInfo (its docs, 71346; its paper doll calls
+    -- it); the global was missing in game (every slot "missing" in /eqn diagnostics, 2026-11-27)
+    local ok, id = Compat.Call("C_PaperDollInfo.GetInventorySlotInfo", s.key)
+    if not ok then ok, id = Compat.Call("GetInventorySlotInfo", s.key) end
     if not ok then
       bad[#bad + 1] = s.key .. ": " .. tostring(id)
     elseif id ~= s.id then

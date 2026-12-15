@@ -55,7 +55,9 @@ Compat.KNOWN = {
   ["GetManaRegenFromSpirit"] = "docs", ["GetHealthRegenFromSpirit"] = "docs",
   ["C_SkillInfo.GetSkillLineInfoByID"] = "docs", ["C_SpecializationInfo.GetSpecialization"] = "docs",
   -- equipment and items
-  ["GetInventoryItemLink"] = "ui", ["GetInventoryItemID"] = "ui", ["GetInventorySlotInfo"] = "ui",
+  ["GetInventoryItemLink"] = "ui", ["GetInventoryItemID"] = "ui", ["GetInventorySlotInfo"] = "ui", ["C_PaperDollInfo.GetInventorySlotInfo"] = "docs",
+  -- (5.7.1) enemies counted from nameplates (FightRecorder.PlateHit)
+  ["UnitCanAttack"] = "docs", ["UnitThreatSituation"] = "docs",
   ["C_Item.GetItemInfo"] = "docs", ["C_Item.GetItemInfoInstant"] = "docs", ["C_Item.GetItemStats"] = "docs",
   ["C_Item.IsItemDataCachedByID"] = "docs", ["C_Item.RequestLoadItemDataByID"] = "docs",
   ["C_Item.GetItemSetInfo"] = "docs", ["C_Item.GetItemNumSockets"] = "docs", ["C_Item.GetItemGem"] = "docs",

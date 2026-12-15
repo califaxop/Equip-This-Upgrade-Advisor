@@ -128,3 +128,19 @@ T.Test("6.0 M7: layers: Reference never reads your data; Personal never reads Wa
     end
   end
 end)
+
+T.Test("6.0 M7: every game function called through Compat is listed with where it was verified", function()
+  local ns = fresh()
+  local KNOWN = ns.Compat.KNOWN
+  local toc, n = read("EquipThisNext.toc"), 0
+  for path in toc:gmatch("([%w_/\\]+%.lua)") do
+    path = path:gsub("\\", "/")
+    for name in code(path):gmatch('Compat%.%a+%(%s*"([%a_][%w_%.]*)"') do
+      n = n + 1
+      T.Ok(KNOWN[name], path .. ": " .. name .. " is in Compat.KNOWN")
+    end
+  end
+  T.Ok(n > 50, "found the calls (" .. n .. ")")
+  T.Eq(GetInventorySlotInfo, nil, "the mock is Forever: no global GetInventorySlotInfo")
+  T.Eq(#ns.EquipmentAPI.VerifySlots(), 0, "slots checked through C_PaperDollInfo")
+end)

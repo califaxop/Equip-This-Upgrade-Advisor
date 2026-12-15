@@ -169,7 +169,8 @@ end
 local SLOT_KEYS = { HEADSLOT = 1, NECKSLOT = 2, SHOULDERSLOT = 3, BACKSLOT = 15, CHESTSLOT = 5, WRISTSLOT = 9, HANDSSLOT = 10,
   WAISTSLOT = 6, LEGSSLOT = 7, FEETSLOT = 8, FINGER0SLOT = 11, FINGER1SLOT = 12, TRINKET0SLOT = 13, TRINKET1SLOT = 14,
   MAINHANDSLOT = 16, SECONDARYHANDSLOT = 17, RANGEDSLOT = 18 }
-function GetInventorySlotInfo(key) local id = SLOT_KEYS[key]; if not id then error("Invalid inventory slot") end return id end
+-- (6.0 M7) as on Forever: no global GetInventorySlotInfo (missing in game), C_PaperDollInfo has it
+local function slotInfo(key) local id = SLOT_KEYS[key]; if not id then error("Invalid inventory slot") end return id end
 function GetInventoryItemLink(_, slot) return MOCK.WORN[slot] end
 function GetInventoryItemID(_, slot) return idOf(MOCK.WORN[slot]) end
 C_Item = {
@@ -267,7 +268,7 @@ function GetCombatRatingBonusForCombatRatingValue(idx, value)
   local per = MOCK.RATING_PER_PCT[idx]
   return per and value / per or 0
 end
-C_PaperDollInfo = { GetArmorEffectiveness = function(armor, level) return s(armor / (armor + 400 + 85 * level)) end }
+C_PaperDollInfo = { GetArmorEffectiveness = function(armor, level) return s(armor / (armor + 400 + 85 * level)) end, GetInventorySlotInfo = slotInfo }
 function GetGlancingBlowChance(skill, def) if skill == nil then error("Usage: GetGlancingBlowChance([playerWeaponSkill], targetDefenseSkill)") end return s(0.10 + math.max(0, def - skill) * 0.02) end
 function GetGlancingBlowPenalty(skill, def) return s(0.05) end
 C_Spell.GetSpellDescription = function(id)

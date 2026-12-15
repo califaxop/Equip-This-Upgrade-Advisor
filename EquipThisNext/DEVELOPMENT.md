@@ -93,8 +93,10 @@ Sources:
   `GetItemGem`, `GetWeaponEnchantInfo(Enum.WeaponSlot)` (returns a list of
   `{ enchantType, timeLeft, charges, enchantID, enchantIconID }`), `GetItemSpell`,
   `C_PlayerInfo.CanUseItem`.
-- **Equipment (ui):** `GetInventoryItemLink`, `GetInventoryItemID`, `GetInventorySlotInfo`. These
-  aren't in the generated docs, but Blizzard's Forever paper doll and containers call them.
+- **Equipment (ui):** `GetInventoryItemLink`, `GetInventoryItemID`. These aren't in the generated
+  docs, but Blizzard's Forever paper doll (`Camelot/PaperDollFrame.lua`) calls them. The slot check
+  uses `C_PaperDollInfo.GetInventorySlotInfo` (in the docs; the paper doll calls it): the global
+  `GetInventorySlotInfo` is missing on Forever (every slot "missing" in `/eqn diagnostics`, 2026-11-27).
 - **Talents:** `C_ClassTalents.GetActiveConfigID`, `C_Traits.GetConfigInfo` (`treeIDs`),
   `GetTreeNodes(treeID)`, `GetNodeInfo` (`currentRank`, `ranksPurchased`, `maxRanks`,
   `activeEntry {entryID, rank}`, `entryIDs`, `groupIDs`), `GetEntryInfo` (`definitionID`,
