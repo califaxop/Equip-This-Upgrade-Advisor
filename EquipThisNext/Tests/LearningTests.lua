@@ -272,14 +272,14 @@ T.Test("6.0: Windfury Totem: how much of the time it was up is learned from its 
       d["Windfury Totem"] = full.dps * up * 24
       rot = FR.Add(ctx, key, d, {}, 30, 1, casts(0.1, 0.05), "high") or rot
     end
-    T.Ok(rot and rot.totems, "learned")
-    local u = rot.totems["Windfury Totem"]
-    T.Ok(math.abs(u - up) < 0.15, "learned ~" .. up .. ": " .. u .. " (test21: above 1 kept, test20 in game: ~4x)")
+    T.Ok(rot and rot.totemDps, "its damage carried (test22: the model works the uptime out)")
     T.Ok(not (rot.physical and rot.physical["Windfury Totem"]), "not also a physical ability (counted twice in test16)")
     local c = Ev.Context(DB.Copy(ns.profile), { targetOffset = 0, maxLevel = 60, rotation = { [key] = rot } })
     local n, dps, part = 0, 0, nil
     for _, p in ipairs(c.base.dpsInfo.parts) do if p.name == "Windfury Totem" then n, dps, part = n + 1, p.dps, p end end
     T.Eq(n, 1, "one part")
+    local u = part.calc.uptime * (part.calc.boost or 1)
+    T.Ok(math.abs(u - up) < 0.15, "~" .. up .. ": " .. u .. " (test21: above 1 kept, test20 in game: ~4x)")
     if up < 1 then T.Near(dps, full.dps * up, 1e-6, "its damage as seen")
     else T.Ok(math.abs(dps / (full.dps * up) - 1) < 0.1, "its damage as seen, not capped: " .. dps .. " vs " .. full.dps * up) end
     T.Ok(part.calc.uptime <= 1, "never up more than all of the time")
@@ -287,8 +287,8 @@ T.Test("6.0: Windfury Totem: how much of the time it was up is learned from its 
       T.Eq(part.calc.uptime, 1, "procs as with it always up")
     else T.Eq(part.calc.boost, nil) end
   end
-  -- (test20) fights recorded before its uptime was learned: the totem's damage alone gives the same part,
-  -- and migration 3 remakes saved rotations so it shows (test19: "Windfury Totem: not in the model")
+  -- (test20/22) saved rotations without it (before test17) or with test17-20's capped uptimes: the
+  -- migrations remake them from the fights' totem damage (test19: "not in the model"; test21: 2% vs 7%)
   fresh()
   for _ = 1, 10 do
     local d = play(0.1, 0.05)
@@ -296,9 +296,9 @@ T.Test("6.0: Windfury Totem: how much of the time it was up is learned from its 
     FR.Add(ctx, key, d, {}, 30, 1, casts(0.1, 0.05), "high")
   end
   local P = FR.Spec(ns.db, key).profiles.single
-  local learned = FR.RotationFrom(P, "single").totems["Windfury Totem"]
-  P.totems = nil
-  ns.db.rotation[key] = { auto = true, source = "measured", rates = {}, strikes = {} }   -- (saved before test17)
+  local learned = 0.4
+  P.totems = { ["Windfury Totem"] = P.active }   -- (a capped uptime of 1, as test20 saved them)
+  ns.db.rotation[key] = { auto = true, source = "measured", rates = {}, strikes = {}, totems = { ["Windfury Totem"] = 1 } }
   ns.db.migrated = 2
   ns.Database.Migrate(ns.db)
   local rot = ns.db.rotation[key]

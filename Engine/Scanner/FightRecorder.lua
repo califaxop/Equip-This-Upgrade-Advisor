@@ -242,12 +242,15 @@ function FR.RotationFrom(P, name)
   for n, a in pairs(P.rates) do rot.rates[n] = a / P.active end
   for n, a in pairs(P.strikes) do rot.strikes[n] = a / P.active end
   for n, ph in pairs(P.physical) do rot.physical[n] = { k = ph.k / P.active, ranged = ph.ranged } end
-  for n, u in pairs(P.totems or {}) do rot.totems = rot.totems or {}; rot.totems[n] = math.min(10, u / P.active) end   -- (above 1: more than Blizzard's data gives, Melee.lua)
-  -- (test20) Windfury Totem's damage a second of attacking, for fights recorded before 6.0 learned its
-  -- uptime: the melee model works the uptime out from it (Models/Melee.lua)
+  -- Windfury Totem: its damage a second of attacking, from the fights' own totals; the melee model
+  -- works out the uptime (and any damage above Blizzard's data) from it with the rotation in use
+  -- (test22: the per-fight uptimes saved by test17-20 were capped at 1, so a totem that did ~4x stayed
+  -- at 2% of the model against 7% seen). Those uptimes only when the fights have no totem damage.
   local wt = P.abilities and P.abilities["Windfury Totem"]
-  if wt and wt.damage > 0 and not (rot.totems and rot.totems["Windfury Totem"]) then
+  if wt and wt.damage > 0 then
     rot.totemDps = { ["Windfury Totem"] = wt.damage / P.active }
+  else
+    for n, u in pairs(P.totems or {}) do rot.totems = rot.totems or {}; rot.totems[n] = math.min(10, u / P.active) end
   end
   if P.observedActive > 0 then
     for n, ab in pairs(P.abilities) do
@@ -427,6 +430,8 @@ function FR.RemakeRotations(db)
   return n
 end
 ns.Database.MIGRATIONS[3] = FR.RemakeRotations
+-- migration 4 (test22): again, so the totem's uptime comes from its damage, not test17-20's capped uptimes
+ns.Database.MIGRATIONS[4] = FR.RemakeRotations
 
 -- Retrain (5.3.2): forget what was learned for this class and spec (the fight log, the rotation,
 -- and /eqn measure's measurements of it), to learn again from the next fights. Until then the

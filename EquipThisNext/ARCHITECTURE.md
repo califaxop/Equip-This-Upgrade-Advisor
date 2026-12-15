@@ -491,6 +491,12 @@ M5 can move earlier or run in parallel, since it's outside the addon. M6's A7 fi
   across reports (Enhancement 114 -> 101: talents read; the benchmarks' 96 also need 70% active).
   Fights tables: "A min"/"A cast"/"Model" -> "Casts/min"/"Dmg/cast"/"Expected" (user's call).
   Item names not cached are requested and the page refreshes when they arrive.
+- test22 (from test21 in game): item names still read "item N": MB.ItemName called the global
+  GetItemInfo, which Forever's client doesn't have; now C_Item.GetItemInfo (as ItemAPI). Windfury
+  Totem still 2% vs 7%: the per-fight uptimes test17-20 saved were capped at 1, and RotationFrom used
+  them first. Now the fights' own totem damage always gives `totemDps` (the model works out the
+  uptime and any boost); migration 4 remakes saved rotations. The Fights table's Expected column is
+  gone (user's call): the model uses Dmg/cast; the comparison with Blizzard's data stays in the row.
 - Golden: Enhancement's base DPS 181.96 -> 186.30 (the logs' Windfury Totem, ~3.5% of auto attack
   damage, wasn't counted at all before in this fixture). Raiders' learned
   up time is ~20%: unverified why that low (totem not in every group, or the model's extra attack

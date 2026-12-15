@@ -716,8 +716,11 @@ end
 MB.waitingItems = {}
 local itemEvents
 function MB.ItemName(id)
-  local name = GetItemInfo and GetItemInfo(id)
-  if name then return "[" .. name .. "]" end
+  -- (test22: Forever's client has C_Item.GetItemInfo, not the old global: names never showed)
+  local get = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  local ok, name = false, nil
+  if get then ok, name = pcall(get, id) end
+  if ok and type(name) == "string" then return "[" .. name .. "]" end
   if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
   MB.waitingItems[id] = true
   if not itemEvents and CreateFrame then
@@ -944,7 +947,7 @@ function MB.ProfileText(pr, name)
   return table.concat(L, "\n")
 end
 
-local SEEN_NOTE = DIM .. "Share: of the model's damage. Seen: of the damage in your fights. Casts/min: casts a minute of fighting, counted. Dmg/cast: damage a cast in your fights. Expected: damage a cast Blizzard's spell data gives at your stats (crits included), before your fights correct it. Click a row for more.|r"
+local SEEN_NOTE = DIM .. "Share: of the model's damage. Seen: of the damage in your fights. Casts/min: casts a minute of fighting, counted. Dmg/cast: damage a cast in your fights (what the model uses). Click a row to compare it with Blizzard's spell data.|r"
 
 function MB.SeenDetail(r, profile)
   local L = { GOLD .. MB.PartName(r.name) .. "|r" }
@@ -978,7 +981,6 @@ function MB.SeenRows(ab)
       m and Pct(m.share) or (DIM .. "-|r"), s and Pct(s.share) or (DIM .. "-|r"),
       s and s.perMin and string.format("%.1f", s.perMin) or (DIM .. "-|r"),
       s and s.perCast and Num(s.perCast, 0) or (DIM .. "-|r"),
-      m and m.basePerCast and Num(m.basePerCast, 0) or (DIM .. "-|r"),
       key = r.name, detail = MB.SeenDetail(r, ab.profile) }
   end
   return out
@@ -1073,8 +1075,8 @@ function MB.BuildDPS(page)
   page.gearLine = B.Text(fights, "")
   page.profiles = B.Choices(fights, "Fights:", MB.PROFILE_CHOICES, function(v) MB.profileView = v; page.Refresh(); MB.Relayout() end)
   page.profileText = B.Text(fights, "")
-  page.seenTable = B.Table(fights, { { "Ability", 0 }, { "Share", 38, "RIGHT" }, { "Seen", 36, "RIGHT" }, { "Casts/min", 54, "RIGHT" },
-    { "Dmg/cast", 52, "RIGHT" }, { "Expected", 52, "RIGHT" } }, "dps/seen")
+  page.seenTable = B.Table(fights, { { "Ability", 0 }, { "Share", 38, "RIGHT" }, { "Seen", 38, "RIGHT" }, { "Casts/min", 58, "RIGHT" },
+    { "Dmg/cast", 58, "RIGHT" } }, "dps/seen")
   B.Text(fights, SEEN_NOTE)
   local ab = Part(page, 2, "Abilities").body
   page.table = B.Table(ab, ABILITY_COLUMNS, "dps/calc")

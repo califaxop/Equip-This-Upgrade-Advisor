@@ -230,7 +230,7 @@ function M.DPS(state, ctx)
     -- it was up; above 1 (test20: ~4x in an Enhancement shaman's fights) it did more than Blizzard's data
     -- gives even when always up: each proc counts for that much more, as spells keep the damage a cast
     -- your fights show. Why it's more on Forever isn't known.)
-    if not (wft and wft > 0) then wft = (full * per > 0) and math.min(M.TOTEM_MAX, wtSeen / (full * per)) or 0 end
+    if wtSeen and wtSeen > 0 then wft = (full * per > 0) and math.min(M.TOTEM_MAX, wtSeen / (full * per)) or 0 end
     local up, boost = math.min(1, wft), math.max(1, wft)
     local lambda = full * up
     local d = lambda * per * boost

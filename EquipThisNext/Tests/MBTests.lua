@@ -1505,6 +1505,15 @@ T.Test("6.0 M5: Model Breakdown: where your damage sits among players of your sp
   T.Ok(t:find("correlation, not a cause", 1, true), "popularity isn't optimal: said so")
   local v = plain(MB.VsText({ packs = true, profile = "large", players = 30, fights = 40, yourFights = 2, rows = {} }, nil))
   T.Ok(v:find("pulls of 4+ enemies", 1, true) and v:find("level 55-60 dungeons", 1, true), v)
+  -- (test22) item names: C_Item.GetItemInfo (Forever has no global GetItemInfo: test21 showed "item N")
+  local iid, it = next(MOCK.ITEMS)
+  local was = MOCK.cached[iid]
+  MOCK.cached[iid] = nil
+  T.Eq(MB.ItemName(iid), "item " .. iid, "not cached yet")
+  T.Ok((MOCK.requested[iid] or 0) > 0 and MB.waitingItems[iid], "asked for, and waited on")
+  MOCK.cached[iid] = true
+  T.Eq(MB.ItemName(iid), "[" .. it[1] .. "]", "its name once it's there")
+  MOCK.cached[iid] = was
   -- (test20) attacking a fifth of the fight: the model's number over the whole fight too
   local pr = { list = { { name = "large", fights = 3, seconds = 33, enemies = 5, seenDps = 254, modelDps = 1249.1, attacking = 0.2, ready = true } } }
   local pt = plain(MB.ProfileText(pr, "large"))
