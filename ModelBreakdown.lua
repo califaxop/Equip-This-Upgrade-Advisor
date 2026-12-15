@@ -887,7 +887,7 @@ end
 
 local SEEN_NOTE = DIM .. "Share: of the model's damage. Seen: of the damage in your fights. A min: casts a minute of fighting, counted. A cast: damage a cast in your fights. Model: a cast from Blizzard's data before your fights correct it. Click a row for more.|r"
 
-function MB.SeenDetail(r)
+function MB.SeenDetail(r, profile)
   local L = { GOLD .. MB.PartName(r.name) .. "|r" }
   local m, s = r.model, r.seen
   if r.notModelled then L[#L + 1] = WARN .. "Not in the model: it isn't counted in your numbers.|r" end
@@ -901,7 +901,9 @@ function MB.SeenDetail(r)
   if s and s.perCast and m and m.basePerCast and m.basePerCast > 0 then
     local k = s.perCast / m.basePerCast
     L[#L + 1] = string.format("%sx%.2f%s Blizzard's data (%s a cast)%s", WHITE, k, "|r", Num(m.basePerCast, 0),
-      DIM .. (k > 1.05 and ": it hits harder on Forever, or crits more" or (k < 0.95 and ": the target's armor, misses and dodges cut it" or "")) .. ". The model uses what your fights show.|r")
+      DIM .. (k > 1.05 and ((profile and profile ~= "single") and ": here one cast can hit several enemies (Blizzard's data is one target, and one pulse for a totem)"
+        or ": it hits harder on Forever, or crits more") or (k < 0.95 and ": the target's armor, misses and dodges cut it, or the enemy died first" or ""))
+      .. ((profile and profile ~= "single") and "." or ". The model uses what your fights show.") .. "|r")
   end
   if m and s and math.abs(m.share - s.share) >= 0.05 then
     L[#L + 1] = DIM .. "The model's share and yours differ: for auto attacks and procs the model works out how often they happen, and the target's armor isn't in it.|r"
@@ -918,7 +920,7 @@ function MB.SeenRows(ab)
       s and s.perMin and string.format("%.1f", s.perMin) or (DIM .. "-|r"),
       s and s.perCast and Num(s.perCast, 0) or (DIM .. "-|r"),
       m and m.basePerCast and Num(m.basePerCast, 0) or (DIM .. "-|r"),
-      key = r.name, detail = MB.SeenDetail(r) }
+      key = r.name, detail = MB.SeenDetail(r, ab.profile) }
   end
   return out
 end

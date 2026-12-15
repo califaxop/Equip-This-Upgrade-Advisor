@@ -1452,6 +1452,11 @@ T.Test("6.0 M4: DPS: your fights by profile, the model next to them, you next to
   T.Eq(MB.profileView, "large")
   T.Ok(plain(page.profileText.fs:GetText()):find("3 fight(s)", 1, true) and plain(page.profileText.fs:GetText()):find("Gear isn't judged on this one", 1, true))
   page.profiles.buttons[1]:Click()
+  -- (test16) in packs, one cast can hit several enemies: that's why it reads high
+  local d = MB.SeenDetail({ name = "Fire Nova", model = { share = 0.28, basePerCast = 280 }, seen = { share = 0.28, perMin = 3.6, perCast = 1170 } }, "large")
+  T.Ok(plain(d):find("several enemies", 1, true) and not plain(d):find("harder on Forever", 1, true), d)
+  d = MB.SeenDetail({ name = "Lightning Bolt", model = { share = 0.2, basePerCast = 492 }, seen = { share = 0.2, perMin = 3, perCast = 946 } }, "single")
+  T.Ok(plain(d):find("harder on Forever", 1, true), d)
   -- you and raiders
   T.Ok(plain(page.vsText.fs:GetText()):find("^Raiders: %d+"), page.vsText.fs:GetText())
   T.Ok(#page.vsTable.data > 0)
