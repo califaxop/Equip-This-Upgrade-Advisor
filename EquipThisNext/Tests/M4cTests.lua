@@ -40,6 +40,32 @@ T.Test("M4c: threat modifiers from Forever's tables: stances and forms by their 
   T.Near(TM.Multiplier(TM.Sources(p), "Physical"), 0.71, 1e-9, "Rogue Passive -29%")
 end)
 
+T.Test("5.7.1: Spirit Weapons is -30% threat, but +30% while Rockbiter Weapon is on a weapon (Forever's spell text)", function()
+  local p = fixture()
+  local sw
+  for _, n in ipairs(p.talents.nodes) do if n.spellID == 16268 then sw = n end end
+  if not sw then
+    sw = { spellID = 16268, rank = 1, name = "Spirit Weapons" }
+    p.talents.nodes[#p.talents.nodes + 1] = sw
+  end
+  sw.rank = 1
+  local function spirit(src) for _, x in ipairs(src) do if x.name:find("^Spirit Weapons") then return x end end end
+  local off = spirit(TM.Sources(p))
+  T.Eq(off.pct, -30, "without Rockbiter")
+  local rb
+  for id, g in pairs(ns.GENERATED.imbues) do if g.kind == "rockbiter" then rb = id end end
+  p.abilities.imbues[16] = { enchantID = rb }
+  local on = spirit(TM.Sources(p))
+  T.Eq(on.pct, 30, "with Rockbiter on the main hand")
+  T.Eq(on.name, "Spirit Weapons with Rockbiter Weapon")
+  T.Near(TM.Multiplier(TM.Sources(p), "Fire"), 1.3, 1e-9, "every school")
+  p.abilities.imbues[16] = nil
+  p.abilities.imbues[17] = { enchantID = rb }
+  T.Eq(spirit(TM.Sources(p)).pct, 30, "or the off hand")
+  for id, g in pairs(ns.GENERATED.imbues) do if g.kind == "windfury" then p.abilities.imbues[17] = { enchantID = id } end end
+  T.Eq(spirit(TM.Sources(p)).pct, -30, "Windfury: the cut again")
+end)
+
 T.Test("M4c: a tank gets threat per second (its own number, not part of EHP); the role setting overrides", function()
   local p = fixture()
   T.Eq(Ev.Context(p, { targetOffset = 0 }).tank, false, "Enhancement, no threat aura")

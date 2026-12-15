@@ -8,6 +8,7 @@
 - We've made enchants count, with a line of their own on Shift whenever one is in the picture, saying what it adds for your build: "Enchanted with [Stamina +5 and Armor +40]: +0.2% for your build", and when yours is different, "If enchanted with [Stamina +10] (yours) instead: +0.6% for your build". An item is judged with its own enchant, and an enchant's hit (a +3% Hit scope, a +1% Hit head or leg enchant) moves the hit cap line too. Enchants that aren't plain stats (procs like Crusader, runes) say they aren't counted.
 - We've renamed "About the same" to "Sidegrade", now with its %, and lowered it from 1% to 0.2% either way: an item 0.2% better or worse for your build is an Upgrade or Downgrade. Numbers an item moves by 0.2% or more now show too.
 - We've fixed fights against a pack being learned as single-target fights: Blizzard's damage meter could count several enemies as one, so area spells (an Enhancement shaman's Fire Nova and Magma Totem) looked like part of your single-target rotation. Enemies are now also counted from nameplates (keep enemy nameplates on), your rotation is learned again from your next 10 single-target fights, and /eqn model lists each fight's count.
+- We've fixed Spirit Weapons always counting as 30% less threat: on Forever it's 30% less only without Rockbiter Weapon, and 30% more while Rockbiter Weapon is on one of your weapons. Threat now follows your imbue (Rockbiter's own extra threat isn't counted yet: Blizzard's data doesn't give its size).
 
 ## 5.7.0
 
