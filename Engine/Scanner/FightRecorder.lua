@@ -1,7 +1,7 @@
 -- (bundled from EquipThisNext: edit it there and run tools/next/bundle.py)
 -- FightRecorder (Equip This! 5.0): after each fight, what the game's damage meter says you did.
 --   learn (on by default; stays on your computer): each fight is turned into casts a second of
---     fighting (the same way /eqn measure does), with that fight's own character, so a fight from
+--     fighting (the same way /eqt measure does), with that fight's own character, so a fight from
 --     an earlier level counts the same as today's (5.3.0: the damage was added up and divided by
 --     today's damage per cast, so leveling made the rates come out low). Those are averaged per
 --     class and spec, weighted by the time you were fighting, and every few fights the rotation is
@@ -27,7 +27,7 @@ FR.RELEARN_EVERY = 3    -- fights between learnings
 -- model has no target armor and the run-in counts as not attacking, so normal fights read well
 -- under 1 (5.3.0 test: 38 % and 59 %; 0.5, then 0.3, left out normal fights)
 FR.MIN_UPTIME = 0.15
-FR.READINGS = 10        -- the latest fights' readings, kept for /eqn model
+FR.READINGS = 10        -- the latest fights' readings, kept for /eqt model
 FR.LOG_VERSION = 3      -- (5.3.0: per-fight rates; a log from before is replaced. 5.7.1: 3, enemies counted
                         -- from nameplates too: a version 2 log and its rotation are learned again, FR.Relearn)
 FR.SHARE_MAX = 200
@@ -229,7 +229,7 @@ end
 -- (6.0.1) where a fight was: "world", "dungeon", "raid" (not a boss), "boss" (a raid boss: an encounter
 -- began while in a raid), "pvp", or "unknown" (not read, or from before 6.0.1). GetInstanceInfo's
 -- instanceType (Forever's API docs: Blizzard_APIDocumentationGenerated/InstanceDocumentation.lua) and
--- ENCOUNTER_START (EncounterInfoDocumentation.lua); neither is checked in game yet (/eqn status shows
+-- ENCOUNTER_START (EncounterInfoDocumentation.lua); neither is checked in game yet (/eqt status shows
 -- what was read).
 FR.CONTEXTS = { "world", "dungeon", "raid", "boss", "pvp", "unknown" }
 FR.INSTANCE_KIND = { none = "world", party = "dungeon", raid = "raid", pvp = "pvp", arena = "pvp" }
@@ -496,7 +496,7 @@ function FR.Add(ctx, key, dmg, heal, duration, enemies, casts, conf, where)
     spec.talents = nil
   end
   local gear = FR.GearBuild(ctx.profile)
-  -- (5.7.1) the latest fights' enemy counts, for /eqn model: "1/1, 1/3, ?/2" (meter / nameplates)
+  -- (5.7.1) the latest fights' enemy counts, for /eqt model: "1/1, 1/3, ?/2" (meter / nameplates)
   if FR.counts then
     spec.counts = spec.counts or {}
     table.insert(spec.counts, 1, tostring(FR.counts.meter or "?") .. "/" .. tostring(FR.counts.plates or "?"))
@@ -699,7 +699,7 @@ end
 ns.Database.MIGRATIONS[6] = FR.AddContexts
 
 -- Retrain (5.3.2): forget what was learned for this class and spec (the fight log, the rotation,
--- and /eqn measure's measurements of it), to learn again from the next fights. Until then the
+-- and /eqt measure's measurements of it), to learn again from the next fights. Until then the
 -- rotation is the default one again (Warcraft Logs, assumed, or none). Returns true if anything went.
 function FR.Forget(key)
   local db = ns.db
@@ -1088,5 +1088,5 @@ function FR.MaybeRemind()
   FR.reminded = true
   db.lastReminded = now
   if FR.OnRemind then FR.OnRemind(#db.shared)
-  else ns.Print(string.format("%d fight records are waiting to be shared (optional): /eqn report", #db.shared)) end
+  else ns.Print(string.format("%d fight records are waiting to be shared (optional): /eqt report", #db.shared)) end
 end

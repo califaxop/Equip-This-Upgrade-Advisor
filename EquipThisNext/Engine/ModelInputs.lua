@@ -1,6 +1,6 @@
 -- ModelInputs (6.0 M2): picks each input the evaluation uses from the three layers, in a fixed
 -- order (personal first, then reference, then a default), and keeps a trail of what it tried, so
--- /eqn model and Model Breakdown can say where a number came from and why.
+-- /eqt model and Model Breakdown can say where a number came from and why.
 -- Results are exactly what Evaluator.Rotation gave before 6.0 (Tests/GoldenTests.lua).
 local _, ns = ...
 local MIn = ns.Module("ModelInputs")
@@ -14,11 +14,11 @@ function MIn.Rotation(ctx, settings)
   local function trail(layer, why) return { chosen = layer, why = why, tried = tried } end
 
   local r = P.Rotation(settings, key)
-  tried[#tried + 1] = { layer = "personal", found = r ~= nil, note = r and (r.auto and "learned from your fights" or "your /eqn measure") or "nothing saved for " .. key }
+  tried[#tried + 1] = { layer = "personal", found = r ~= nil, note = r and (r.auto and "learned from your fights" or "your /eqt measure") or "nothing saved for " .. key }
   if r then return r, trail("personal", r.auto and "learned from your own fights" or "your own measurement") end
 
   local last = P.LastMeasurement(settings, key, ctx.state.level)
-  tried[#tried + 1] = { layer = "personal", found = last ~= nil, note = last and "your last /eqn measure" or "no measurement for this spec" }
+  tried[#tried + 1] = { layer = "personal", found = last ~= nil, note = last and "your last /eqt measure" or "no measurement for this spec" }
   if last then return Ev.LearnRotation(ctx, last), trail("personal", "your last measurement") end
 
   local class = ctx.profile.identity and ctx.profile.identity.class
@@ -43,7 +43,7 @@ function MIn.Rotation(ctx, settings)
   return out, trail("default", out.source == "none" and "nothing known yet: spells aren't counted" or "a default")
 end
 
--- the trail in one line, for /eqn model: "your saved rotation: none > last /eqn measure: none >
+-- the trail in one line, for /eqt model: "your saved rotation: none > last /eqt measure: none >
 -- Warcraft Logs: your spec's logged raid kills (used)"
 MIn.LAYER_NAMES = { personal = "yours", reference = "Warcraft Logs", default = "default" }
 function MIn.TrailText(trail)

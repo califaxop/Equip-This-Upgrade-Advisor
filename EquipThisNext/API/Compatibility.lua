@@ -6,7 +6,7 @@
 --    marker Compat.SECRET before anything else sees them, so no other code ever holds a secret.
 --  * Every API this addon uses is listed in Compat.KNOWN with where it was verified to exist for
 --    Forever build 1.60.1.71091, and Compat.status records what happened when it was called
---    (/eqn api shows both).
+--    (/eqt api shows both).
 --
 -- Verification sources:
 --   docs  Blizzard_APIDocumentationGenerated in Blizzard's Forever UI source (build 71091)

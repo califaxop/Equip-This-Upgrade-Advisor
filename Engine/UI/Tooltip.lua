@@ -1,5 +1,5 @@
 -- (bundled from EquipThisNext: edit it there and run tools/next/bundle.py)
--- Tooltip: the comparison on item tooltips, and the evaluation context shared with /eqn.
+-- Tooltip: the comparison on item tooltips, and the evaluation context shared with /eqt.
 -- Uses TooltipDataProcessor.AddTooltipPostCall (Blizzard's tooltip pipeline; used by the released
 -- Equip This! on Forever). Nothing is computed in combat; results are cached per item until the
 -- character changes.

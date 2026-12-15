@@ -1,6 +1,6 @@
 -- (bundled from EquipThisNext: edit it there and run tools/next/bundle.py)
--- Diagnostics: /eqn commands that print what the scanners collected, so Milestone 1 can be checked
--- in the real client, and /eqn dump to save it (with the API results) for offline tests.
+-- Diagnostics: /eqt commands that print what the scanners collected, so Milestone 1 can be checked
+-- in the real client, and /eqt dump to save it (with the API results) for offline tests.
 local _, ns = ...; ns = ns.Engine
 local Diag = ns.Module("Diagnostics")
 local Compat = ns.Compat
@@ -49,7 +49,7 @@ function Diag.Status()
   for _, i in ipairs(p.issues) do f("%s%s|r [%s] %s", i.level == "warn" and BAD or NOTE, i.level, i.code, i.text) end
 end
 
--- /eqn status as lines (no colours), for the bug report
+-- /eqt status as lines (no colours), for the bug report
 function Diag.StatusLines()
   out = {}
   local ok, e = pcall(Diag.Status)
@@ -125,7 +125,7 @@ function Diag.Item(slotText)
   local p = profile()
   local slot = tonumber(slotText)
   local it = slot and p.equipment.slots[slot]
-  if not it then return P("usage: /eqn item <slot number> (1 head, 2 neck, 3 shoulders, 15 back, 5 chest, 9 wrists, 10 hands, 6 waist, 7 legs, 8 feet, 11-12 rings, 13-14 trinkets, 16 main hand, 17 off hand, 18 ranged)") end
+  if not it then return P("usage: /eqt slot <slot number> (1 head, 2 neck, 3 shoulders, 15 back, 5 chest, 9 wrists, 10 hands, 6 waist, 7 legs, 8 feet, 11-12 rings, 13-14 trinkets, 16 main hand, 17 off hand, 18 ranged)") end
   if it.empty then return f("slot %d is empty", slot) end
   f("slot %d: %s (item %s, %s)", slot, tostring(it.link), tostring(it.itemID), it.loaded and "loaded" or "loading")
   local keys = {}
@@ -139,7 +139,7 @@ end
 function Diag.Talents(all)
   local p = profile()
   local t = p.talents
-  if not t.readable then return P(BAD .. "talents not readable|r (see /eqn status)") end
+  if not t.readable then return P(BAD .. "talents not readable|r (see /eqt status)") end
   for _, tr in ipairs(t.trees) do
     local list = {}
     for _, n in ipairs(t.nodes) do
@@ -198,7 +198,7 @@ function Diag.Api()
   table.sort(rows)
   local bad = 0
   for _, r in ipairs(rows) do if r:find("MISSING") or r:find("errors") then bad = bad + 1; P(r) end end
-  f("%d APIs checked, %d missing or erroring (shown above). /eqn api all lists every one.", #rows, bad)
+  f("%d APIs checked, %d missing or erroring (shown above). /eqt api all lists every one.", #rows, bad)
   return rows
 end
 
@@ -280,12 +280,12 @@ function Diag.Model()
   end
   if ctx.resSick then P("Resurrection Sickness is on you: your stats are lowered, so these numbers are off until it wears off.") end
   local rot = ctx.rotation or {}
-  f("rotation: %s", rot.source == "measured" and (rot.auto and "learned from your fights" or "learned from your fights (/eqn measure)")
-    or rot.source == "none" and "your spells aren't counted until /eqn measure learns how you use them"
-    or rot.source == "logs" and string.format("from Warcraft Logs (%s players of %s, %s): /eqn measure learns yours",
+  f("rotation: %s", rot.source == "measured" and (rot.auto and "learned from your fights" or "learned from your fights (/eqt measure)")
+    or rot.source == "none" and "your spells aren't counted until /eqt measure learns how you use them"
+    or rot.source == "logs" and string.format("from Warcraft Logs (%s players of %s, %s): /eqt measure learns yours",
       tostring(rot.players), rot.borrowed and (rot.borrowed .. ", your class's closest logged spec") or "your spec",
       ns.Evaluator.LogsWhere(rot))
-    or "assumed (/eqn measure learns yours)")
+    or "assumed (/eqt measure learns yours)")
   local trail = ns.ModelInputs.TrailText(ctx.rotationTrail)
   if trail then f("  where from, in order tried: %s", trail) end
   if rot.source == "measured" and next(rot.scale or {}) then
@@ -417,7 +417,7 @@ local function matches(partName, spellName)
   for _, w in ipairs(MATCH[key] or { (key:gsub(" %d+$", "")) }) do if s:find(w) then return true end end
   return false
 end
--- /eqn measure [last|reset]: all fights since the meter's reset (default), or the last one
+-- /eqt measure [last|reset]: all fights since the meter's reset (default), or the last one
 -- Milestone 6: how long the model takes in the game, and the addon's memory
 function Diag.Bench()
   local C = ns.Compat
@@ -454,7 +454,7 @@ function Diag.Bench()
   for _ in pairs(ns.db.snapshots or {}) do snaps = snaps + 1 end
   local kept = 0
   for _ in pairs(ns.GENERATED and ns.GENERATED.spells or {}) do kept = kept + 1 end
-  f("of which: saved data (%d dump snapshot(s): /eqn dump clear removes them; %d measurements), caches (%d items, %d comparisons), spell data (%d spells%s)",
+  f("of which: saved data (%d dump snapshot(s): /eqt dump clear removes them; %d measurements), caches (%d items, %d comparisons), spell data (%d spells%s)",
     snaps, meas, ns.Cache.Count("item"), ns.Cache.Count("evaluation"), kept,
     ns.GENERATED and ns.GENERATED.prunedTo and (", " .. ns.GENERATED.prunedTo .. " only") or ", every class")
 end
@@ -466,10 +466,10 @@ function Diag.Measure(arg)
   if ns.Compat.InCombat() then return P("after the fight: the damage meter is hidden in combat") end
   if arg == "reset" then
     Meter.Reset()
-    return P("damage meter cleared (Blizzard's own meter too). Fight 15-20 mobs as you normally do, then /eqn measure.")
+    return P("damage meter cleared (Blizzard's own meter too). Fight 15-20 mobs as you normally do, then /eqt measure.")
   end
   local sessions = Meter.Sessions()
-  if #sessions == 0 then return P("no finished fight yet: fight 15-20 mobs as you normally do (/eqn measure reset first), then /eqn measure") end
+  if #sessions == 0 then return P("no finished fight yet: fight 15-20 mobs as you normally do (/eqt measure reset first), then /eqt measure") end
   local guid = ns.Compat.Value("UnitGUID", "player")
   local m, why2, dur, label, fights
   if arg == "last" then
@@ -558,7 +558,7 @@ function Diag.Measure(arg)
     table.sort(rows)
     f("learned how you fight (casts a minute of fighting; you were attacking %d%% of the time in combat): %s",
       (rot.uptime or 1) * 100 + 0.5, #rows > 0 and table.concat(rows, ", ") or "nothing to learn")
-    P("comparisons use this from now on (each /eqn measure updates it)")
+    P("comparisons use this from now on (each /eqt measure updates it)")
   end
   ns.evalContext = nil; ns.Cache.Invalidate("evaluation")
 end
@@ -616,7 +616,7 @@ function Diag.Weights()
 end
 
 function Diag.Compare(arg)
-  if not arg or arg == "" then return P("usage: /eqn compare <shift-click an item> (or an item ID)") end
+  if not arg or arg == "" then return P("usage: /eqt compare <shift-click an item> (or an item ID)") end
   local link = arg:match("|Hitem:[^|]+|h") and arg or (tonumber(arg) and ("item:" .. arg)) or nil
   if not link then return P("give an item link or ID") end
   ns.Cache.Invalidate("evaluation", link)
@@ -658,43 +658,44 @@ end
 function Diag.Target(arg)
   if arg == "auto" then ns.db.targetOffset = "auto"
   elseif tonumber(arg) and tonumber(arg) >= 0 and tonumber(arg) <= 3 then ns.db.targetOffset = tonumber(arg)
-  elseif arg then return P("usage: /eqn target auto, 0, 1, 2 or 3 (levels above yours; auto: +3 at the level cap, +0 below)") end
+  elseif arg then return P("usage: /eqt target auto, 0, 1, 2 or 3 (levels above yours; auto: +3 at the level cap, +0 below)") end
   ns.evalContext = nil; ns.Cache.Invalidate("evaluation")
   f("target: %s", ns.db.targetOffset == "auto" and "auto" or ("+" .. ns.db.targetOffset .. " levels"))
 end
 
-local HELP = {
-  "/eqn status (or /eqn diagnostics) - addon, client, scans, slot check, events, errors, issues",
-  "/eqn char - who you are, talent points per tree, counts",
-  "/eqn stats [text] - every character sheet value read (filter by text, e.g. /eqn stats crit)",
-  "/eqn gear - each slot: item, item level, enchant, gems, set, loaded or loading",
-  "/eqn item <slot> - one slot's item stats",
-  "/eqn talents [all] - talents with ranks per tree (all: also the ones at 0)",
-  "/eqn buffs - your buffs and debuffs (out of combat)",
-  "/eqn spells [text] - spells known (with text: list the matches)",
-  "/eqn api [all] - which game functions exist and how calls went",
-  "/eqn model - current DPS and EHP with the attack table and talents used",
-  "/eqn sheet - your gear vs the character sheet (buffs), and Blizzard's conversions",
-  "/eqn defense - your defense, and miss, dodge, parry, block, crit and crushing against each attacker level",
-  "/eqn weights - what 10 points of each stat change, right now",
-  "/eqn compare <item link or ID> - full comparison: each slot, each stat's part, effects not counted",
-  "/eqn target auto, 0, 1, 2 or 3 - target level above yours",
-  "/eqn abilities - your abilities, imbue and item effects as the model counts them",
-  "/eqn pvp - PvP numbers on tooltips on/off (burst, sustained, survival vs players)",
-  "/eqn fight <seconds> - how long a fight lasts, for mana (default 180)",
-  "/eqn learn - learning how you fight after each fight (Blizzard's damage meter) on/off",
-  "/eqn share - opt in: keep anonymous fight records to send the author (/eqn report) on/off",
-  "/eqn bench - how long comparisons take, and the addon's memory",
-  "/eqn probe heal - your last fight's healing per spell from Blizzard's meter (totalAmount and overkillAmount)",
-  "/eqn role auto, tank or notank - tank: threat on tooltips (auto: Protection, or a threat stance/form/aura)",
-  "/eqn measure [last or reset] - the model's DPS parts vs Blizzard's damage meter (all fights since reset, or the last)",
-  "/eqn tooltip - comparison on item tooltips on/off",
-  "/eqn scan - read everything again now",
-  "/eqn dump - save everything to the SavedVariables file (for bug reports and tests); /eqn dump clear removes the saved snapshots",
-  "/eqn debug - print caught errors as they happen",
+local HELP = {   -- (Diag.HELP: /eqt help lists these too)
+  "/eqt status (or /eqt diagnostics) - addon, client, scans, slot check, events, errors, issues",
+  "/eqt char - who you are, talent points per tree, counts",
+  "/eqt stats [text] - every character sheet value read (filter by text, e.g. /eqt stats crit)",
+  "/eqt gear - each slot: item, item level, enchant, gems, set, loaded or loading",
+  "/eqt slot <slot number> - one slot's item stats (/eqt item <link> is the full working for an item)",
+  "/eqt talents [all] - talents with ranks per tree (all: also the ones at 0)",
+  "/eqt buffs - your buffs and debuffs (out of combat)",
+  "/eqt spells [text] - spells known (with text: list the matches)",
+  "/eqt api [all] - which game functions exist and how calls went",
+  "/eqt model - current DPS and EHP with the attack table and talents used",
+  "/eqt sheet - your gear vs the character sheet (buffs), and Blizzard's conversions",
+  "/eqt defense - your defense, and miss, dodge, parry, block, crit and crushing against each attacker level",
+  "/eqt weights - what 10 points of each stat change, right now",
+  "/eqt compare <item link or ID> - full comparison: each slot, each stat's part, effects not counted",
+  "/eqt target auto, 0, 1, 2 or 3 - target level above yours",
+  "/eqt abilities - your abilities, imbue and item effects as the model counts them",
+  "/eqt pvp - PvP numbers on tooltips on/off (burst, sustained, survival vs players)",
+  "/eqt fight <seconds> - how long a fight lasts, for mana (default 180)",
+  "/eqt learn - learning how you fight after each fight (Blizzard's damage meter) on/off",
+  "/eqt share - opt in: keep anonymous fight records to send the author (/eqt report) on/off",
+  "/eqt bench - how long comparisons take, and the addon's memory",
+  "/eqt probe heal - your last fight's healing per spell from Blizzard's meter (totalAmount and overkillAmount)",
+  "/eqt role auto, tank or notank - tank: threat on tooltips (auto: Protection, or a threat stance/form/aura)",
+  "/eqt measure [last or reset] - the model's DPS parts vs Blizzard's damage meter (all fights since reset, or the last)",
+  "/eqt tooltip - comparison on item tooltips on/off",
+  "/eqt scan - read everything again now",
+  "/eqt dump - save everything to the SavedVariables file (for bug reports and tests); /eqt dump clear removes the saved snapshots",
+  "/eqt debug - print caught errors as they happen",
 }
+Diag.HELP = HELP
 
--- /eqn probe heal (6.0.1): your last fight's healing as Blizzard's meter keeps it, per spell: its
+-- /eqt probe heal (6.0.1): your last fight's healing as Blizzard's meter keeps it, per spell: its
 -- totalAmount and overkillAmount. Compare with the meter window's healing and overhealing: whether
 -- totalAmount leaves out overhealing isn't confirmed (Equip This! counts totalAmount as your healing).
 function Diag.ProbeHeal()
@@ -715,7 +716,7 @@ function Diag.ProbeHeal()
   P("Check: does the meter window's healing for that fight match totalAmount (overhealing left out) or totalAmount + overkillAmount?")
 end
 
--- /eqn defense (5.3.0): your defense and what it does against each attacker level, to check in
+-- /eqt defense (5.3.0): your defense and what it does against each attacker level, to check in
 -- game what the model can't read: that the sheet's dodge, parry and block include your defense
 -- (MODEL_ASSUMPTIONS.md, "Defense")
 function Diag.Defense()
@@ -733,14 +734,15 @@ function Diag.Defense()
       t.miss, t.dodge, t.parry, t.block, t.crit, t.crush))
   end
   P("To check: Blizzard's Defense tooltip (character sheet) lists miss, crit and crushing per attacker level: they should match. "
-    .. "Then note your sheet's Dodge, put on an item with Defense but no Agility or dodge, /eqn scan, /eqn defense: "
+    .. "Then note your sheet's Dodge, put on an item with Defense but no Agility or dodge, /eqt scan, /eqt defense: "
     .. "dodge on the sheet should change by 0.04% per Defense point (if it doesn't, tell the author: the model assumes it does).")
 end
 
-SLASH_EQUIPTHISENGINE1 = "/eqn"
-SlashCmdList.EQUIPTHISENGINE = function(msg)
-  local cmd, rest = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
+-- 6.0.1: every engine command runs under /eqt too (Init.lua sends it the words /eqt doesn't know
+-- itself); /eqn stays, so older notes still work. Returns false for a word it doesn't know.
+function Diag.Run(cmd, rest)
   cmd = (cmd or ""):lower()
+  rest = rest or ""
   local rawRest = rest
   rest = rest ~= "" and rest:lower() or nil
   local run = {
@@ -749,16 +751,20 @@ SlashCmdList.EQUIPTHISENGINE = function(msg)
     spells = function() Diag.Spells(rest) end,
     api = function() local rows = Diag.Api(); if rest == "all" then for _, r in ipairs(rows) do P(r) end end end,
     scan = function() profile(true); P("scanned.") ; Diag.Char() end,
+    slot = function() Diag.Item(rest) end,
     model = Diag.Model, sheet = Diag.Sheet, defense = Diag.Defense, weights = Diag.Weights, abilities = Diag.Abilities, measure = function() Diag.Measure(rest) end,
     fight = function()
       local n = tonumber(rest)
-      if n and n >= 10 and n <= 3600 then ns.db.fightLength = n; ns.evalContext = nil; ns.Cache.Invalidate("evaluation") end
+      if n and n >= 10 and n <= 3600 then
+        if ns.SetSetting then ns.SetSetting("fightLength", n) else ns.db.fightLength = n end   -- (Equip This!'s "Mana needs to last": 60-600 s)
+        ns.evalContext = nil; ns.Cache.Invalidate("evaluation")
+      end
       P(string.format("fight length for mana: %ds", ns.db.fightLength or 180))
     end,
     bench = function() Diag.Bench() end,
     probe = function()
       if rest == "heal" then return Diag.ProbeHeal() end
-      P("/eqn probe heal - your last fight's healing per spell from Blizzard's meter")
+      P("/eqt probe heal - your last fight's healing per spell from Blizzard's meter")
     end,
     learn = function()
       ns.db.learn = not ns.db.learn
@@ -766,19 +772,22 @@ SlashCmdList.EQUIPTHISENGINE = function(msg)
     end,
     share = function()
       ns.db.share = not ns.db.share
-      P("anonymous fight records to share: " .. (ns.db.share and "on (class, spec, level, damage per spell; /eqn report)" or "off"))
+      P("anonymous fight records to share: " .. (ns.db.share and "on (class, spec, level, damage per spell; /eqt report)" or "off"))
     end,
     report = function()
       local text, n = ns.FightRecorder.ReportText()
-      if n == 0 then return P("no shared fight records yet (/eqn share turns them on)") end
+      if n == 0 then return P("no shared fight records yet (/eqt share turns them on)") end
       for line in text:gmatch("[^\n]+") do P(line) end
     end,
     pvp = function()
-      ns.db.pvp = not ns.db.pvp; ns.evalContext = nil; ns.Cache.Invalidate("evaluation")
+      if ns.SetSetting then ns.SetSetting("pvp", not ns.db.pvp) else ns.db.pvp = not ns.db.pvp end
+      ns.evalContext = nil; ns.Cache.Invalidate("evaluation")
       P("PvP on tooltips " .. (ns.db.pvp and "on (a player of your level, armored like you; no glancing blows; half physical, half magic damage)" or "off"))
     end,
     role = function()
-      if rest == "auto" or rest == "tank" or rest == "notank" then ns.db.role = rest end
+      if rest == "auto" or rest == "tank" or rest == "notank" then
+        if ns.SetSetting then ns.SetSetting("role", rest) else ns.db.role = rest end   -- (Equip This!: its "I tank" setting)
+      end
       ns.evalContext = nil; ns.Cache.Invalidate("evaluation")
       local ctx = ns.Context()
       P("role: " .. tostring(ns.db.role) .. (ctx and (ctx.tank and " (tanking: threat on tooltips)" or " (not tanking)") or ""))
@@ -797,9 +806,16 @@ SlashCmdList.EQUIPTHISENGINE = function(msg)
     debug = function() ns.db.debug = not ns.db.debug; P("debug " .. (ns.db.debug and "on" or "off")) end,
   }
   local fn = run[cmd]
-  if not fn then for _, h in ipairs(HELP) do P(h) end return end
-  local ok, err = ns.Safe("/eqn " .. cmd, fn)
+  if not fn then return false end
+  local ok, err = ns.Safe("/eqt " .. cmd, fn)
   if ok == false then P(BAD .. "error:|r " .. tostring(err)) end
+  return true
+end
+
+SLASH_EQUIPTHISENGINE1 = "/eqn"
+SlashCmdList.EQUIPTHISENGINE = function(msg)
+  local cmd, rest = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
+  if not Diag.Run(cmd, rest) then for _, h in ipairs(HELP) do P(h) end end
 end
 
 ns.Events.On("PLAYER_LOGIN", "hello", function()

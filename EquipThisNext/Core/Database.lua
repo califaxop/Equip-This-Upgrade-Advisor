@@ -1,4 +1,4 @@
--- Database: saved settings (EquipThisNextDB). Snapshots taken with /eqn dump are kept per
+-- Database: saved settings (EquipThisNextDB). Snapshots taken with /eqt dump are kept per
 -- character so they can be copied out of the SavedVariables file and used as test fixtures.
 local _, ns = ...
 local DB = ns.Module("Database")
@@ -9,11 +9,11 @@ DB.DEFAULTS = {
   tooltip = true,         -- the comparison line on item tooltips
   snapshots = {},
   pvp = false,
-  fightLength = 180, -- seconds a fight lasts, for mana (/eqn fight)       -- PvP numbers on tooltips too (burst, sustained, survival vs players)
+  fightLength = 180, -- seconds a fight lasts, for mana (/eqt fight)       -- PvP numbers on tooltips too (burst, sustained, survival vs players)
   role = "auto",     -- "auto" (Protection spec or a threat stance/form/aura: tank), "tank", "notank"
   confirmed = {},
   learn = true,      -- learn how you fight from the game's damage meter after each fight (stays on your computer)
-  share = false,     -- opt in: keep anonymous fight records to share (/eqn report): class, spec, level, damage per spell
+  share = false,     -- opt in: keep anonymous fight records to share (/eqt report): class, spec, level, damage per spell
   personal = nil,    -- (6.0) your learned fights per spec and profile (FightRecorder, Personal.lua): { schema, specs = {
                      --   ["CLASS:Tree"] = { talents, restarts, unknownTargets, skipped, counts, readings,
                      --   profiles = { single, small, large = { fights, weight, duration, active, learnedAt, rates, strikes,
@@ -25,9 +25,9 @@ DB.DEFAULTS = {
   tree = "auto",     -- the spec to evaluate for: "auto" (your talents) or a tree name
   magicShare = nil,  -- share of incoming damage that's magic (Equip This!'s raid choice at 60); nil: the model's
   magicSchools = nil, -- { RES_FIRE = part, ... } of that magic (the raid picked); nil: split evenly
-  bossSwing = nil,   -- a boss's raw melee swing at the level cap (the raid's); nil: the model's   -- [model part] = true: a measurement (/eqn measure) agreed with the model
+  bossSwing = nil,   -- a boss's raw melee swing at the level cap (the raid's); nil: the model's   -- [model part] = true: a measurement (/eqt measure) agreed with the model
   measurements = {},
-  rotation = {},    -- ["CLASS:Tree"] = how often you use each ability and spell, learned by /eqn measure  -- the last /eqn measure results (model vs the game's damage meter)   -- ["Name-Realm"] = { taken = time, profile = CharacterProfile }
+  rotation = {},    -- ["CLASS:Tree"] = how often you use each ability and spell, learned by /eqt measure  -- the last /eqt measure results (model vs the game's damage meter)   -- ["Name-Realm"] = { taken = time, profile = CharacterProfile }
 }
 
 local function copy(v)

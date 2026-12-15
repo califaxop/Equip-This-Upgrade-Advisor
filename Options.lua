@@ -215,7 +215,7 @@ local function PageStatus(_, R)
   local now = R:Note("")
   R:Track({ Refresh = function() now:SetText(Now()) end })
   R:Section("Commands")
-  R:Note("Hold Shift on an item for where its numbers come from.  /eqt item <link>: the full working.  /eqn: the engine's diagnostics (/eqn model, /eqn measure).  /eqt bug: the bug report.")
+  R:Note("Hold Shift on an item for where its numbers come from.  /eqt item <link>: the full working.  /eqt help: every command (/eqt model, /eqt measure...).  /eqt bug: the bug report.")
 end
 
 local function BuildWindow()

@@ -1,6 +1,6 @@
 -- EquipmentAPI: what's worn in each slot. Slot numbers are the game's inventory slot IDs; at
 -- start-up each one is checked against GetInventorySlotInfo(slot name), and a mismatch is reported
--- by /eqn status instead of being trusted.
+-- by /eqt status instead of being trusted.
 local _, ns = ...
 local Equip = ns.Module("EquipmentAPI")
 local Compat = ns.Compat
@@ -34,7 +34,7 @@ function Equip.VerifySlots()
   local bad = {}
   for _, s in ipairs(Equip.SLOTS) do
     -- (6.0 M7) Forever has C_PaperDollInfo.GetInventorySlotInfo (its docs, 71346; its paper doll calls
-    -- it); the global was missing in game (every slot "missing" in /eqn diagnostics, 2026-11-27)
+    -- it); the global was missing in game (every slot "missing" in /eqt diagnostics, 2026-11-27)
     local ok, id = Compat.Call("C_PaperDollInfo.GetInventorySlotInfo", s.key)
     if not ok then ok, id = Compat.Call("GetInventorySlotInfo", s.key) end
     if not ok then

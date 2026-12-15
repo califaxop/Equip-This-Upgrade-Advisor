@@ -85,7 +85,7 @@ function TalentScanner.Scan(profile)
   local loose = 0
   for _, n in ipairs(t.nodes) do if (n.rank or 0) > 0 and not n.groupID then loose = loose + n.rank end end
   if loose > 0 then
-    ns.CharacterProfile.AddIssue(profile, "warn", "talents-untreed", loose .. " talent point(s) in talents not matched to a tree (/eqn talents shows them)")
+    ns.CharacterProfile.AddIssue(profile, "warn", "talents-untreed", loose .. " talent point(s) in talents not matched to a tree (/eqt talents shows them)")
   end
   profile.talents = t
   if t.readable then Cache.Set("talents", "active", ns.Database.Copy(t)) end

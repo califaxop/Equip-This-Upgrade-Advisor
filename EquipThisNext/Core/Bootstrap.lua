@@ -21,7 +21,7 @@ end
 local PREFIX = "|cff33ff99Equip This! Next|r:"
 function ns.Print(...) print(PREFIX, ...) end
 
--- Lua errors inside our own code are caught, counted and kept for /eqn status instead of
+-- Lua errors inside our own code are caught, counted and kept for /eqt status instead of
 -- surfacing as game errors. ns.Safe(label, fn, ...) returns ok, results...
 ns.errors = { count = 0, recent = {} }
 local function pack(...) return { n = select("#", ...), ... } end

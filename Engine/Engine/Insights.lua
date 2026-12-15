@@ -1,5 +1,5 @@
 -- (bundled from EquipThisNext: edit it there and run tools/next/bundle.py)
--- Insights (6.0 M4): what Model Breakdown and /eqn model explain beyond the numbers themselves.
+-- Insights (6.0 M4): what Model Breakdown and /eqt model explain beyond the numbers themselves.
 --   Profiles: your single-target, small-pack and large-pack fights side by side (fights, how long,
 --     how many enemies, the DPS seen there, the model's DPS with that profile's rotation).
 --   Abilities: per ability, what the model works out next to what was seen in your fights.
@@ -166,7 +166,7 @@ function I.Profiles(ctx)
     out.gear = { profile = "single", source = "yours", why = before and "learned from your single-target fights with your previous talents, until your new ones are learned"
       or "learned from your single-target fights", previousBuild = before or nil }
   elseif rot.source == "measured" then
-    out.gear = { profile = "single", source = "yours", why = "your own measurement (/eqn measure)" }
+    out.gear = { profile = "single", source = "yours", why = "your own measurement (/eqt measure)" }
   else
     local need = FR.LEARN_AFTER or 10
     out.gear = { profile = "single", source = trail.chosen == "reference" and "Warcraft Logs" or "default",

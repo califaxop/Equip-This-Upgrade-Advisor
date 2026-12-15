@@ -1577,7 +1577,7 @@ T.Test("6.0.1 G: Model Breakdown: a healer's healing a second next to healers', 
   local ref = { n = 67, fights = 135, p25 = 302, p50 = 368, p75 = 425, p90 = 523 }
   local t = plain(MB.BenchText({ context = "raid", metric = "hps", ref = ref, enough = true, you = 400, band = "the median to P75", match = "direct", healNote = true }))
   T.Ok(t:find("Healing a second of players of your spec on raid bosses: P25 302", 1, true) and t:find("Yours: 400 (the median to P75)", 1, true), t)
-  T.Ok(t:find("leaves out overhealing (Warcraft Logs)", 1, true) and t:find("/eqn probe heal", 1, true), t)
+  T.Ok(t:find("leaves out overhealing (Warcraft Logs)", 1, true) and t:find("/eqt probe heal", 1, true), t)
   T.Ok(not plain(MB.BenchText({ context = "raid", metric = "dps", ref = ref, enough = true })):find("overhealing", 1, true), "not for damage")
 end)
 

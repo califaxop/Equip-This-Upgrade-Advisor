@@ -15,7 +15,7 @@ local _, ns = ...; ns = ns.Engine
 local MI = ns.Module("ModelInspector")
 
 MI.SOURCES = {
-  measured = "Measured",       -- seen in your own fights (/eqn measure)
+  measured = "Measured",       -- seen in your own fights (/eqt measure)
   observed = "Observed",       -- (6.0) counted directly in your fights, like your casts
   learned = "Learned",         -- worked out from the fights the recorder kept
   logs = "Warcraft Logs",      -- (6.0) other players' logged raid kills on WoW: Forever (Reference layer)
@@ -51,7 +51,7 @@ function MI.RotationSource(rot)
       return SRC.learned, string.format("learned from %d of your single-target fights%s", math.floor((rot.fights or 0) + 0.5),
         next(rot.observed or {}) and ", your casts counted" or "")
     end
-    return SRC.measured, "from your own measurement (/eqn measure)"
+    return SRC.measured, "from your own measurement (/eqt measure)"
   elseif rot.source == "logs" then
     return SRC.logs, string.format("from Warcraft Logs: %s players of %s (%s)", tostring(rot.players or "?"),
       rot.borrowed and (rot.borrowed .. ", your class's closest logged spec") or "your spec", ns.Evaluator.LogsWhere(rot))
@@ -87,7 +87,7 @@ function MI.Learning(ctx)
   local single = out.profiles.single
   out.confidence = single and single.confidence
   if saved and not saved.auto then
-    out.status, out.text = "measured", "Using your own measurement (/eqn measure). Fights you record don't replace it."
+    out.status, out.text = "measured", "Using your own measurement (/eqt measure). Fights you record don't replace it."
   elseif saved and saved.auto then
     if fights < need and out.enabled then
       out.status, out.text = "relearning", string.format("Learned from your fights. Relearning since your last change: %d of %d fights.", fights, need)
@@ -103,7 +103,7 @@ function MI.Learning(ctx)
     out.status, out.text = "default", string.format("Using a default for now. Equip This! learns how you play over your next %d fights against a single enemy.", need)
   end
   if rot.source == "measured" and not saved and rot.at then
-    out.lastMeasurement = true   -- (Rotation fell back on the last /eqn measure)
+    out.lastMeasurement = true   -- (Rotation fell back on the last /eqt measure)
   end
   return out
 end

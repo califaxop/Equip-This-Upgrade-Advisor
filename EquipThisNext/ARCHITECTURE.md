@@ -37,14 +37,14 @@ Rule kept throughout: edit `EquipThisNext/` and the root front end only, never `
  Settings (EquipThisDB) ─► Bridge.Sync ─► engine db ─────────────┤
                                                                  ▼
                      Evaluator.Context(profile, settings)  ◄── Ev.Rotation: personal (db.rotation)
-                       StatEngine + TalentInterpreter            else last /eqn measure
+                       StatEngine + TalentInterpreter            else last /eqt measure
                        + AbilityInterpreter                      else Warcraft Logs (Data/Rotations)
                        Models: Melee, Spells, Ranged,            else assumed
                        Threat, Survival  ─► ctx.base (DPS/HPS/TPS/EHP)
                                                                  │
              ┌───────────────────────────────┬───────────────────┼──────────────────────┐
              ▼                               ▼                   ▼                      ▼
-   Tooltip.Evaluate(link)          ModelInspector.Get      WhatIf (own copies)   Diagnostics (/eqn)
+   Tooltip.Evaluate(link)          ModelInspector.Get      WhatIf (own copies)   Diagnostics (/eqt)
    Ev.Compare + EnchantOptions     (read-only snapshot)
    cache "evaluation" (300)                │
              ▼                             ▼
@@ -75,7 +75,7 @@ Rule kept throughout: edit `EquipThisNext/` and the root front end only, never `
 ### SavedVariables today
 
 - `EquipThisDB` (front end): build and mix per spec, tooltip and UI settings, presets, What-If store.
-- `EquipThisEngineDB` (engine): `fightLog` (aggregates per spec, version 3 since test 8), `rotation` (learned or measured, per spec), `measurements` (last 5), `shared` (opt-in records, at most 200, cleared each login), `snapshots` (`/eqn dump`, per character, unbounded but on request only), `confirmed`, settings copies.
+- `EquipThisEngineDB` (engine): `fightLog` (aggregates per spec, version 3 since test 8), `rotation` (learned or measured, per spec), `measurements` (last 5), `shared` (opt-in records, at most 200, cleared each login), `snapshots` (`/eqt dump`, per character, unbounded but on request only), `confirmed`, settings copies.
 
 Each part has a cap except `snapshots`, which is only written on request. Sizes on a real account are unknown; see §8.
 
@@ -88,13 +88,13 @@ Ranked by the priority order: accuracy, reliability, explainability, performance
 | # | Problem | Evidence | Kind |
 |---|---|---|---|
 | A1 | **The learned "casts a minute" aren't observed.** They're damage ÷ the model's damage per cast. Anything the model gets wrong per cast (target armor, resists, pulses such as Magma Totem's) shows up as wrong usage. The share of damage is right; the frequency often isn't. | Code (`Ev.LearnRotation`); your screenshot (Magma Totem 32.3 "casts" a minute, Fire Nova 14.6) | Accuracy |
-| A2 | **Fights against a pack were learned as single target.** Fixed in test 8 with nameplate counts. The cause (the meter listing a pack as one enemy) is still a hypothesis. | Your report; `/eqn model` with 125 left out but Fire Nova learned | Accuracy, now fixed pending in-game proof |
+| A2 | **Fights against a pack were learned as single target.** Fixed in test 8 with nameplate counts. The cause (the meter listing a pack as one enemy) is still a hypothesis. | Your report; `/eqt model` with 125 left out but Fire Nova learned | Accuracy, now fixed pending in-game proof |
 | A3 | **Personal data is stored already transformed.** Only rates (casts × active seconds) are kept, not the observed damage per ability. A model change can't reinterpret old fights; it can only throw them away. | Code (`fightLog`) | Reliability |
-| A4 | **Multi-target fights are thrown away**: 75% of your fights in the `/eqn model` output you sent. | Your `/eqn model` | Coverage |
+| A4 | **Multi-target fights are thrown away**: 75% of your fights in the `/eqt model` output you sent. | Your `/eqt model` | Coverage |
 | A5 | **One source wins wholesale.** `Ev.Rotation` uses the personal rotation, else Warcraft Logs, else assumed, with no per-ability blending and no record of why. | Code | Explainability |
 | A6 | **Warcraft Logs stats are incomplete.** Combatant info gives Strength, Agility, Stamina, Intellect, Spirit and item level. Crit, Haste, Mastery and the like come back 0 (retail fields Forever doesn't fill). Hit, crit, attack power and spell power can't be read; they'd have to be worked out from gear. | Data (206 pulled fights) | Reference limits |
 | A7 | **Every rescan empties the whole evaluation cache**, even when nothing an evaluation uses changed. `UNIT_AURA` (any buff on you) marks buffs and stats for a rescan, and `Refresh` always invalidates. In questing and combat that may mean the cache rarely hits. Not measured in game yet. | Code (`CharacterScanner.Refresh`) | Performance (to measure) |
-| A8 | Cache hits and misses are counted but `/eqn` doesn't show them. | Code | Diagnostics |
+| A8 | Cache hits and misses are counted but `/eqt` doesn't show them. | Code | Diagnostics |
 | A9 | Pull scripts not in the repository (§1). | Verified | Reliability |
 
 ---
@@ -106,7 +106,7 @@ Ranked by the priority order: accuracy, reliability, explainability, performance
 | API | What it gives | Status |
 |---|---|---|
 | `C_DamageMeter` sessions, `GetCombatSessionSourceFromID` (DamageDone, HealingDone) | Your damage and healing per spell ID per finished session. Values are hidden in combat; read after. | Verified (game, in use since 5.0) |
-| `C_DamageMeter` EnemyDamageTaken sources | A list of enemies per session, with `sourceCreatureID`. **Whether a pack of the same creature is one entry or several is unverified.** That's the A2 hypothesis; test 8's `/eqn model` line ("meter / nameplates") will show it. | Partly verified |
+| `C_DamageMeter` EnemyDamageTaken sources | A list of enemies per session, with `sourceCreatureID`. **Whether a pack of the same creature is one entry or several is unverified.** That's the A2 hypothesis; test 8's `/eqt model` line ("meter / nameplates") will show it. | Partly verified |
 | `DamageMeterCombatSpell.combatSpellDetails` (unitName, amount) | Documented in Blizzard's API files. What it holds for your own DamageDone (per target?) is unknown. **Not to be relied on until probed.** | Unverified |
 | Combat log (`COMBAT_LOG_EVENT_UNFILTERED`) | Closed to addons (ADDON_ACTION_FORBIDDEN). | Verified (game, Siobi Combat Text probe) |
 | `UNIT_COMBAT` on `nameplateN`, `target`, `player` | Event and flag readable (`WOUND`, `MISS`...); amount hidden; no source. | Verified (game, Siobi Combat Text probe) |
@@ -114,7 +114,7 @@ Ranked by the priority order: accuracy, reliability, explainability, performance
 | `UnitThreatSituation("player", unit)` | Readable (hidden for threat values in a party, not for the state). | Verified (game, Holdfast) |
 | `UnitGUID(nameplateN)` | **Unknown whether hidden.** Test 8 works either way: it falls back to a per-plate id. | Unverified |
 | `UNIT_SPELLCAST_SUCCEEDED` (player) | Your casts with spell ID (the ID can be hidden; then skip it). This gives **observed casts a minute** and fixes A1. | Verified (game, Proc This! uses it) |
-| `debugprofilestop`, `GetAddOnMemoryUsage` | Timing and memory for `/eqn bench`. | In the code; an in-game result isn't on record |
+| `debugprofilestop`, `GetAddOnMemoryUsage` | Timing and memory for `/eqt bench`. | In the code; an in-game result isn't on record |
 
 Not available, so it won't be built: damage per target for your own spells (no combat log); other players' casts; exact enemy counts when nameplates are off (the count is then "unknown", never 1).
 
@@ -180,7 +180,7 @@ Three layers, each with its own data and a narrow interface. Together they're ab
 
 ### Provenance (1.5)
 
-`ModelInspector.SOURCES` gets a "Benchmarked" (Warcraft Logs) and "Observed" (seen in your fights, not transformed) value. "Learned" stays for values worked out from observations. Every rotation entry carries `{ source, confidence, why }`. Model Breakdown shows it; `/eqn model` prints it.
+`ModelInspector.SOURCES` gets a "Benchmarked" (Warcraft Logs) and "Observed" (seen in your fights, not transformed) value. "Learned" stays for values worked out from observations. Every rotation entry carries `{ source, confidence, why }`. Model Breakdown shows it; `/eqt model` prints it.
 
 ---
 
@@ -216,7 +216,7 @@ P = { fights, seconds, active,              -- decayed sums (weight x 0.97 a fig
 
 - **Usage (rotation)** = observed casts ÷ active time. It doesn't depend on gear, so a gear change keeps it.
 - **Damage per cast** belongs to the gear it was seen with. The model's per-cast damage stays the evaluation's; the observed value is shown next to it.
-- **Outliers**: a fight whose damage-share vector is far from the profile's (more than 3 robust deviations, from the ring) is kept in the ring but weighted down. It isn't dropped silently: `/eqn model` lists it.
+- **Outliers**: a fight whose damage-share vector is far from the profile's (more than 3 robust deviations, from the ring) is kept in the ring but weighted down. It isn't dropped silently: `/eqt model` lists it.
 - **Confidence states**: from the effective sample size and the standard error of the top abilities' shares (from the ring), not fight counts alone.
   - Insufficient: under 3 fights.
   - Learning: SE over 10 points.
@@ -228,7 +228,7 @@ P = { fights, seconds, active,              -- decayed sums (weight x 0.97 a fig
 ### Migration
 
 - Version 3 `fightLog` (test 8: single-target only) becomes the `single` profile's totals, marked "learned (inferred casts)" until observed casts arrive.
-- `db.rotation` entries from `/eqn measure` (not auto) are kept as they are.
+- `db.rotation` entries from `/eqt measure` (not auto) are kept as they are.
 - Auto entries become a derived cache, rebuilt from `personal`.
 - The old tables are left in place for one version (rollback), then removed.
 - Each step is a numbered migration, tested on saved-data fixtures.
@@ -280,9 +280,9 @@ Offline numbers: Lua 5.1 through lupa on the build machine, so not game timings.
 - evaluation cache hit rate (A7);
 - `UNIT_COMBAT` handler cost in big pulls;
 - `EquipThisEngineDB` size on your account;
-- `/eqn bench` in game.
+- `/eqt bench` in game.
 
-M6 starts with these: an `/eqn perf` line with scans, cache hits and misses per kind, recorder time and saved-data size, played for an hour.
+M6 starts with these: an `/eqt perf` line with scans, cache hits and misses per kind, recorder time and saved-data size, played for an hour.
 
 ### Optimization opportunities, to be measured before they're built
 
@@ -335,12 +335,12 @@ Each milestone ends with tests, a test build, the in-game checks to do, and a re
 
 | Milestone | Content | Depends on |
 |---|---|---|
-| **0. Ship 5.7.1** (recommended first) | Test 8 is in your hands. The meter / nameplates line from `/eqn model` answers A2, which M3 needs. | - |
-| **M2: layers and golden tests** | Golden values. `Reference.lua` (wraps Rotations, Builds, MeasuredProcs, RaidData + `Meta()`). `ModelInputs.Rotation` (today's chain, unchanged results, with a provenance trail). `Personal.lua` reading today's `fightLog`. New source tags. No visible change but provenance in `/eqn model`. | 0 |
+| **0. Ship 5.7.1** (recommended first) | Test 8 is in your hands. The meter / nameplates line from `/eqt model` answers A2, which M3 needs. | - |
+| **M2: layers and golden tests** | Golden values. `Reference.lua` (wraps Rotations, Builds, MeasuredProcs, RaidData + `Meta()`). `ModelInputs.Rotation` (today's chain, unchanged results, with a provenance trail). `Personal.lua` reading today's `fightLog`. New source tags. No visible change but provenance in `/eqt model`. | 0 |
 | **M3: context-aware learning** | Observed casts, the three profiles, enemy-count confidence, the new `personal` store, decay, outliers, confidence states, migrations, respec scoping. Model Breakdown shows profile and confidence (minimal UI). | M2 |
 | **M4: Model Breakdown and tooltips** | DPS section redesign (profile switch, observed vs modelled, bars), You vs reference, stat weights (absolute and %, confidence), What-If (absolute DPS and reasons), model health, recommendation confidence. | M3 |
 | **M5: Warcraft Logs expansion** | Pull scripts into `tools/wcl/`. Dungeon and trash fights (enemy counts), performance distributions (P25-P90 with sample sizes), gear and weapon setups, enchants per slot with performance kept apart, dataset metadata. Per-class pruning. | M2 (can run alongside M3/M4) |
-| **M6: performance** | `/eqn perf`, in-game baseline, A7 fingerprint, Bridge cache, recorder and UI checks, re-measured. | Baseline from the game |
+| **M6: performance** | `/eqt perf`, in-game baseline, A7 fingerprint, Bridge cache, recorder and UI checks, re-measured. | Baseline from the game |
 | **M7: release validation** | Full regression, migrations on real saved data, docs (README, MODEL_BREAKDOWN.md, this file), 6.0.0. | All |
 
 M5 can move earlier or run in parallel, since it's outside the addon. M6's A7 fix could also move earlier if the in-game counts show a low hit rate; it's small and independent.
@@ -356,12 +356,12 @@ M5 can move earlier or run in parallel, since it's outside the addon. M6's A7 fi
   `Evaluator.LogsFor`), `Overheal`, `Build`, `ProcRate`, `Meta` (27 specs, 3,260 players, December
   2026). `Evaluator.LogsFor/Overheal` and `ItemEffects.Rate` now go through it.
 - **Personal layer (read side):** `Engine/Personal.lua`: `Rotation`, `LastMeasurement`, `FightLog`
-  (a copy). The model inspector, `/eqn model` and `Bridge.Learning` read through it. The fight
-  recorder and `/eqn measure` stay the only writers.
+  (a copy). The model inspector, `/eqt model` and `Bridge.Learning` read through it. The fight
+  recorder and `/eqt measure` stay the only writers.
 - **ModelInputs:** `Engine/ModelInputs.lua`: `Rotation` is today's chain (yours, your last
   measurement, Warcraft Logs, default) and returns a trail (`ctx.rotationTrail`: chosen layer, why,
   each layer tried). `Evaluator.Rotation` delegates to it. The trail is in the inspector's snapshot
-  and in `/eqn model` ("where from, in order tried: ...").
+  and in `/eqt model` ("where from, in order tried: ...").
 - **Source tags:** new "Warcraft Logs" and "Observed" (Observed is used from M3). The logged
   rotation, overhealing, a raid's magic share and proc rates measured on Warcraft Logs were tagged
   "Assumed"; they're now "Warcraft Logs" (A5's provenance half).
@@ -407,7 +407,7 @@ M5 can move earlier or run in parallel, since it's outside the addon. M6's A7 fi
 - **Unusual fights:** the L1 distance between a fight's damage split and the ring's median split;
   unusual above max(0.3, median + 3 x 1.4826 x MAD), once at least 10 usual fights are in the ring
   (test12: with 5 and 0.15, 4 of the next 5 leveling fights were flagged). They count x0.25 and are
-  listed in `/eqn model` with their distance and the limit, for tuning (unverified).
+  listed in `/eqt model` with their distance and the limit, for tuning (unverified).
 - **Confidence:** the standard error (points) of the top ability's share over the ring, weighted:
   under 3 fights insufficient; migrated with no ring unrated; above 10 learning, above 5
   developing, above 2.5 established, else high.
@@ -415,7 +415,7 @@ M5 can move earlier or run in parallel, since it's outside the addon. M6's A7 fi
   the rest and is reported. Migration 1 moves a 5.7.1 (v3) fight log into the single-target profile
   (inferred, unrated); version 2 logs relearn as in 5.7.1; the old `fightLog` stays one version.
 - **Read side:** `Personal.FightLog` (profiles, confidence, unusual fights; falls back to an old log),
-  `Personal.Observed` (share, casts a minute, damage a cast). `/eqn model`, the inspector and Model
+  `Personal.Observed` (share, casts a minute, damage a cast). `/eqt model`, the inspector and Model
   Breakdown's learning text use them.
 - **Determinism and golden values:** no personal data in the fixtures, so the golden values are
   unchanged; the same fights give the same saved data (test).
@@ -454,7 +454,7 @@ M5 can move earlier or run in parallel, since it's outside the addon. M6's A7 fi
   equipment, your fights, Warcraft Logs, what's judged with, confidence).
 - **Stat Weights:** "How sure" above the table; each stat's detail says which abilities it helps most.
 - **What-If:** already had before/after, absolute and %, and ability-by-ability reasons; unchanged.
-- **`/eqn model`:** a "confidence:" line with the factors that lower it.
+- **`/eqt model`:** a "confidence:" line with the factors that lower it.
 - **Performance:** confidence 0.01 ms a context, 0.002 ms a comparison (measured); the bench's
   comparison 0.56-0.96 ms against M3's 0.56-0.77 in the same runs (noise on this machine). Model
   Breakdown's DPS page works out up to 2 extra rotations (packs) when it refreshes, only while open.
@@ -535,7 +535,7 @@ M5 can move earlier or run in parallel, since it's outside the addon. M6's A7 fi
 - **Windows (user's call):** raids are new, so the reference is their first clears (RAID_DAYS=21
   reaches back past release); dungeons the last 30 days (PACK_DAYS=30), and build.py drops pulls
   older than that. The meta records the window and the dates the data covers (`from`/`to`), which
-  model health and `/eqn model` show. Dec 15 data: kills Dec 9-14, dungeon pulls Dec 12-15 (the
+  model health and `/eqt model` show. Dec 15 data: kills Dec 9-14, dungeon pulls Dec 12-15 (the
   newest-first search filled its quota inside four days).
 - **Quality rules:** a player counts once per spec and context (median of their fights); fights
   under 30 s (raids) / 20 s (pulls) out; players active under 70% out; tanks out of benchmarks; role
@@ -549,7 +549,7 @@ M5 can move earlier or run in parallel, since it's outside the addon. M6's A7 fi
   common items in slots where you wear none of them, set bonuses.
 - **UI:** DPS's "You and Warcraft Logs raiders" follows the fights switch (single target: raid
   bosses; packs: level 55-60 dungeon pulls) with the P25-P90 line and your band; Overview's build part
-  lists weapons, items and sets, "a correlation, not a cause". `/eqn model`: a "reference:" line and
+  lists weapons, items and sets, "a correlation, not a cause". `/eqt model`: a "reference:" line and
   raiders' spread.
 - **Left out (not available or not reliable):** buffs and consumables (events only), player level,
   encounter difficulty (Forever logs one difficulty), gear progression cohorts (too few players per
@@ -597,7 +597,7 @@ Limitation: a buff's stack count (Lightning Shield charges) still counts as a ch
   (`CreateFrame`, `GetInventoryItemLink/ID`, `GetNumQuestChoices`, `GetQuestItemLink`, `PlaySound`,
   `GetMouseFocus`), `InCombatLockdown` documented under RestrictedActions, `InterfaceOptions_AddCategory`
   guarded (absent: the Settings API is used). Found: the global `GetInventorySlotInfo` is missing on
-  Forever (in-game `/eqn diagnostics`, 2026-11-27, every slot "missing"); the slot check now uses
+  Forever (in-game `/eqt diagnostics`, 2026-11-27, every slot "missing"); the slot check now uses
   `C_PaperDollInfo.GetInventorySlotInfo` (verified in game, test26: "all 17 match", no errors). A test keeps every `Compat` call listed in `Compat.KNOWN`.
 - **Generated files:** rebuilt from their sources and compared byte for byte: `Data/Generated.lua` from
   Forever's 71346 client tables (wago.tools); `Data/Benchmarks.lua`, `Data/Builds.lua`,

@@ -4,7 +4,7 @@ The rebuild of Equip This!'s item evaluation: from fixed stat weights to modelle
 (DPS, healing, tanking, PvP) of the character as it is. Built in milestones; each one is tested in
 the WoW: Forever client before the next starts.
 
-It's developed as a separate addon, **EquipThisNext** (own folder, own saved data, `/eqn`), so it
+It's developed as a separate addon, **EquipThisNext** (own folder, own saved data, `/eqt`), so it
 runs alongside the released Equip This! without touching it, on the `next-foundation` branch
 (the weekly release only ships `release-*` branches).
 
@@ -29,7 +29,7 @@ EquipThisNext/
   Data/        StatDefinitions (item stat keys -> engine stats, ratings), Talents (what talents do to stats), ItemEffects (tooltip lines: stats vs effects)
   Engine/      CharacterProfile, TalentInterpreter, StatEngine, Models/Melee, Models/Survival, Evaluator (all pure Lua)
   Scanner/     Stat, Equipment, Talent, Buff, Spell, Calc scanners; CharacterScanner (builds ns.profile, event-driven)
-  UI/          Tooltip (comparison on item tooltips), Diagnostics (/eqn)
+  UI/          Tooltip (comparison on item tooltips), Diagnostics (/eqt)
   Tests/       MockAPI (a stand-in client), run.lua (runner), Cache/Compat/Profile/Scanner tests
 ```
 
@@ -65,7 +65,7 @@ Sources:
 - **ui:** called by Blizzard's own Forever UI code (mostly `Blizzard_UIPanels_Game/Camelot`).
 - **eqt:** used by the released Equip This! and working for players.
 
-`/eqn api` shows each one's source and what happened when it was called in your client.
+`/eqt api` shows each one's source and what happened when it was called in your client.
 `Compat.KNOWN` is the full list.
 
 ### Verified, used as documented
@@ -96,7 +96,7 @@ Sources:
 - **Equipment (ui):** `GetInventoryItemLink`, `GetInventoryItemID`. These aren't in the generated
   docs, but Blizzard's Forever paper doll (`Camelot/PaperDollFrame.lua`) calls them. The slot check
   uses `C_PaperDollInfo.GetInventorySlotInfo` (in the docs; the paper doll calls it): the global
-  `GetInventorySlotInfo` is missing on Forever (every slot "missing" in `/eqn status`, 2026-11-27).
+  `GetInventorySlotInfo` is missing on Forever (every slot "missing" in `/eqt status`, 2026-11-27).
   Verified in Forever with `C_PaperDollInfo.GetInventorySlotInfo`: "all 17 match" (test26, 2026-12-15).
 - **Talents:** `C_ClassTalents.GetActiveConfigID`, `C_Traits.GetConfigInfo` (`treeIDs`),
   `GetTreeNodes(treeID)`, `GetNodeInfo` (`currentRank`, `ranksPurchased`, `maxRanks`,
@@ -129,7 +129,7 @@ Sources:
 ### Needs the in-game test
 - **Talent trees:** `C_Traits.GetGroupDisplayInfoByTreeID(treeID)` → `{ groupID, displayName,
   orderIndex }` names the three trees. Its shape comes from the released Equip This!'s code, not from
-  the docs. Whether each node's `groupIDs[1]` is its tree is assumed. Check with `/eqn talents`.
+  the docs. Whether each node's `groupIDs[1]` is its tree is assumed. Check with `/eqt talents`.
 - **Power:** `UnitPowerMax` is not read: on Forever the player's mana is hidden from addons even out
   of combat (seen by Proc This!).
 - **`GetSpellCritChance`:** the docs show no school argument on Forever. Check that it returns a
@@ -185,7 +185,7 @@ Confidence made visible:
 - `Evaluator.Assumptions(ctx)` lists the assumptions that touch this character: crit vs higher
   levels, off-hand damage, a tank's parry and ability threat, normalized speeds, spell crits and
   resists, overhealing.
-- They show on Shift ("Assumed: ...") and in `/eqn model`.
+- They show on Shift ("Assumed: ...") and in `/eqt model`.
 - Glancing blows falling back to Classic's formula now lowers confidence and says so.
 
 Investigated, kept (each classified, and shown where it matters):
@@ -246,12 +246,12 @@ Suspected, not changed (for later phases):
 - A tank found only by a threat stance or aura gets threat as its metric but its build's non-tank
   survival share (MODEL_ASSUMPTIONS.md, exceptions).
 
-`/eqn defense` (new) shows defense's effects per attacker level and how to check in game that the
+`/eqt defense` (new) shows defense's effects per attacker level and how to check in game that the
 sheet includes defense (the one inferred step).
 
 ## Milestone 6: optimization and accuracy (0.8.0)
 
-**Benchmark** (Tests/Bench.lua: `python tools/run_next_tests.py bench`; in game `/eqn bench`):
+**Benchmark** (Tests/Bench.lua: `python tools/run_next_tests.py bench`; in game `/eqt bench`):
 | | per spec (9 specs, level-60 test characters) |
 |---|---|
 | baseline (character, rotation, models) | 0.07-0.15 ms |
@@ -263,7 +263,7 @@ Memory: 1.2 MB of Lua memory loaded, 727 KB of it Forever's tables (Data/Generat
 every class 615 KB). Now pruned to your class at login: 512 KB freed (about 0.7 MB in use).
 
 **Mana** (accuracy: healers and casters valued Intellect, Spirit and MP5 at nothing): over a fight
-(180 s by default, assumed; `/eqn fight <seconds>`), you can spend your mana pool / its length plus
+(180 s by default, assumed; `/eqt fight <seconds>`), you can spend your mana pool / its length plus
 your regen while casting; a rotation that costs more is cast that much less, so Intellect (15 mana
 a point: MANA_PER_INTELLECT in Forever's paper doll code), Spirit (GetManaRegenFromSpirit per point,
 times the share kept while casting) and MP5 (/5 a second) count when mana runs short, and a longer
@@ -277,16 +277,16 @@ In game (0.8.0, level 42 shaman, 17 items): baseline 0.82 ms, 0.24 ms a comparis
 ms. Memory 4403 KB by the game's meter: far above the offline 0.7 MB. The meter counts garbage
 not yet collected (the benchmark itself makes plenty), the saved data (dump snapshots, measurements)
 and the caches, which had no limit (every item hovered all session). 0.8.1: caches capped (400 items,
-300 comparisons); `/eqn bench` shows memory before and after a garbage collection and what the saved
-data holds; `/eqn dump clear` removes snapshots.
+300 comparisons); `/eqt bench` shows memory before and after a garbage collection and what the saved
+data holds; `/eqt dump clear` removes snapshots.
 
 Still not counted: talents that change spell or ability damage (measurements absorb them), Forever's
 spell miss and crit multiplier (Classic's assumed), pets.
 
 In-game check (0.8.0):
-1. `/eqn bench`: comparison times and memory.
-2. `/eqn model`: unchanged for your shaman (your measured rotation isn't mana-limited).
-3. A healer or caster, if you ever have one: `/eqn model` shows the mana line; Intellect and MP5 on
+1. `/eqt bench`: comparison times and memory.
+2. `/eqt model`: unchanged for your shaman (your measured rotation isn't mana-limited).
+3. A healer or caster, if you ever have one: `/eqt model` shows the mana line; Intellect and MP5 on
    tooltips.
 
 ## Milestone 5: all classes (0.7.0)
@@ -297,7 +297,7 @@ data, in three parts:
 **Physical abilities from their share of the damage** (Evaluator.PhysicalScale, LearnRotation).
 Forever's tables describe warrior, rogue, druid and hunter abilities many ways (weapon %, normalized
 weapon damage, weapon damage + a bonus, attack-power scripts kept on the server: Bloodthirst,
-Execute), so they aren't modelled one by one. An ability's damage share (from your `/eqn measure`,
+Execute), so they aren't modelled one by one. An ability's damage share (from your `/eqt measure`,
 or the logs) is its value now, and it moves with gear like a special attack: (weapon DPS + attack
 power / 14) x the normalized speed (TBC's constants, which Forever's "normalized" abilities use:
 2H 3.3, dagger 1.7, else 2.4, ranged 2.8) x (hit + 2 x crit). Rage, energy and combo points are in
@@ -322,7 +322,7 @@ ranged / caster / healer), taking only abilities in your spellbook; else the ass
 anchor (auto attack / Auto Shot), a spell is never counted as cast more often than the logs' casts
 a minute (5.7.0: Forever's Serpent Sting and an Enhancement shaman's Lightning Bolt hit 2-6x harder
 than Blizzard's spell data says, which made too many casts and overvalued spell damage); seals are
-left uncapped (their damage comes from hits). Your own `/eqn measure` always replaces it.
+left uncapped (their damage comes from hits). Your own `/eqt measure` always replaces it.
 
 The same pull gives Raid at 60 (RaidData.lua: the magic share of the damage that hits tanks and
 everyone else, its schools, and the hardest-hitting enemy's median raw swing on the tanks, from
@@ -383,11 +383,11 @@ auras (Data/Generated.lua `threat`, 70+ spells), and they aren't Classic's:
 - Not counted: abilities' own extra threat (Sunder Armor, Heroic Strike, Rockbiter...: the server
   keeps those, not the client's tables), healing threat, taunts.
 - You're a tank (threat on tooltips instead of DPS, next to EHP) with a Protection spec or a
-  threat-raising stance, form or aura on you; `/eqn role auto|tank|notank` overrides.
+  threat-raising stance, form or aura on you; `/eqt role auto|tank|notank` overrides.
 - Not validated in game yet: needs a tank character (the threat values are secret in combat; a
   check would compare the model with UnitDetailedThreatSituation out of combat).
 
-**PvP**: its own assumptions, never PvE's (`/eqn pvp` puts it on tooltips; `/eqn compare` always
+**PvP**: its own assumptions, never PvE's (`/eqt pvp` puts it on tooltips; `/eqt compare` always
 shows it):
 - target: a player of your level, armored like you (your armor's reduction vs your level, from the
   game's calculator); no glancing blows (a mob mechanic); its dodge 5% (assumed), parry not counted
@@ -399,21 +399,21 @@ shows it):
 - Not counted: crowd control, trinkets that break it, healing during a fight, Resilience (Forever
   has none).
 
-In-game results (0.6.0): /eqn model: DPS 308 (auto attack 24%, Stormstrike 17%, Windfury 16%,
+In-game results (0.6.0): /eqt model: DPS 308 (auto attack 24%, Stormstrike 17%, Windfury 16%,
 Flame Shock 14%, Earth Shock 14%, Lightning Shield 9%, Chain Lightning 5%, Lightning Bolt 2%);
 threat 216 a second (Spirit Weapons -30%); PvP burst 3163 in 6 s, sustained 267 DPS (armor cuts
 24%), survival 2614. The Flayer + Savage Boar's Guard vs Rage of the Storm: PvE DPS -12.2%, EHP
 +19.0%; PvP burst -5.5%, sustained -10.7%, survival +8.8% (the shield's armor does nothing vs the
-magic half). `/eqn role tank` showed threat in place of DPS. 0.6.1: "/eqn model" said "melee DPS"
+magic half). `/eqt role tank` showed threat in place of DPS. 0.6.1: "/eqt model" said "melee DPS"
 for the total with spells; now "DPS".
 
 In-game test (0.6.0):
-1. `/eqn model`: the PvP line (burst, sustained, survival) and threat (with Spirit Weapons -30%).
-2. `/eqn pvp`, then hover a few items: a "PvP:" line. A Stamina item should help PvP survival
+1. `/eqt model`: the PvP line (burst, sustained, survival) and threat (with Spirit Weapons -30%).
+2. `/eqt pvp`, then hover a few items: a "PvP:" line. A Stamina item should help PvP survival
    more than PvE EHP (half the damage is magic).
-3. `/eqn role tank`: tooltips show threat instead of DPS. `/eqn role auto` to go back.
+3. `/eqt role tank`: tooltips show threat instead of DPS. `/eqt role auto` to go back.
 4. If you have a warrior, paladin or druid: Defensive Stance / Righteous Fury / Bear Form, then
-   `/eqn model` (threat modifiers listed).
+   `/eqt model` (threat modifiers listed).
 
 ### 4b (0.5.0): spells, the rotation learned from your fights, healing
 
@@ -427,11 +427,11 @@ In-game test (0.6.0):
 - Per cast: (amount + coefficient x spell damage or healing) x (1 - miss) x (1 + crit x 0.5), DoTs
   and HoTs without crits. Spell miss 4/5/6/17% vs +0-3 levels, at least 1% (Classic's, assumed).
   Not counted yet: talents that change spells (Concussion, Call of Flame, Elemental Fury...), mana.
-- **How often each is cast: learned, not guessed.** `/eqn measure` turns each ability's and spell's
+- **How often each is cast: learned, not guessed.** `/eqt measure` turns each ability's and spell's
   damage (and healing) into casts per second of fighting: its damage / the model's damage per cast
   / the time attacking (combat time x auto-attack uptime = measured auto-attack damage / the
   model's). Kept per class and spec (`db.rotation["SHAMAN:Enhancement"]`) and used by every
-  comparison; each `/eqn measure` updates it. A 0.4.x measurement is learned from at once.
+  comparison; each `/eqt measure` updates it. A 0.4.x measurement is learned from at once.
   This also replaces "Stormstrike on cooldown" with how often you really press it.
 - Without a measurement: a melee spec's spells aren't counted (no guess at how a hybrid mixes them;
   confidence says so); casters get DoTs kept up, cooldowns on cooldown and the best damage per
@@ -458,11 +458,11 @@ only (the sheet's spell damage is now kept per school); spell penetration counts
 at or below your level are assumed to have no resistance to pierce).
 
 In-game test (0.5.0):
-1. `/eqn model`: "rotation: learned from your fights", and the DPS parts with your spells.
-2. `/eqn abilities`: your spells' text as the game shows it.
+1. `/eqt model`: "rotation: learned from your fights", and the DPS parts with your spells.
+2. `/eqt abilities`: your spells' text as the game shows it.
 3. Hover items with spell damage, and your Rage of the Storm vs the Flayer again.
-4. `/eqn measure reset`, 15-20 fights, `/eqn measure`: the learned numbers update.
-5. If you can, a few fights as Elemental or Restoration (or another class): `/eqn model`.
+4. `/eqt measure reset`, 15-20 fights, `/eqt measure`: the learned numbers update.
+5. If you can, a few fights as Elemental or Restoration (or another class): `/eqt model`.
 
 ### 4a: what's counted, and from where
 
@@ -500,25 +500,25 @@ isn't used. Expected values throughout (rate x average), no random simulation.
 Not counted yet: spells (shocks, Lightning Bolt, Lightning Shield's damage), mana and rage limits,
 Flametongue / Frostbrand, Flurry from ability crits, extra attacks from Windfury triggering more.
 
-### Checking it: /eqn measure
+### Checking it: /eqt measure
 
 `C_DamageMeter` (Blizzard_APIDocumentationGenerated, build 71091; values secret in combat) gives
 your damage per spell, per fight and over all fights since its reset. Forever has no target
-dummies, so `/eqn measure` reads all fights since `/eqn measure reset` (15-20 ordinary mob fights);
-`/eqn measure last` reads the last one. Short fights use an ability on cooldown at each pull too
+dummies, so `/eqt measure` reads all fights since `/eqt measure reset` (15-20 ordinary mob fights);
+`/eqt measure last` reads the last one. Short fights use an ability on cooldown at each pull too
 (floor(fight / cooldown) + 1 times, not fight / cooldown): the model's share is adjusted to the
-fights' lengths. `/eqn measure` compares the model's parts with it as
+fights' lengths. `/eqt measure` compares the model's parts with it as
 shares of the damage the model covers (so downtime and unmodelled spells don't skew it), lists the
 spells not modelled, and marks a part "confirmed" when its share agrees within 15% (then its
 unconfirmed numbers stop lowering confidence). The last 5 measurements are saved for the dump.
 
 In-game test (0.4.0):
-1. Put Windfury on your weapon. `/eqn abilities`: Stormstrike's and Windfury's text as the game
+1. Put Windfury on your weapon. `/eqt abilities`: Stormstrike's and Windfury's text as the game
    shows them, and what the model takes from them.
-2. `/eqn model`: the DPS parts (auto attack, Stormstrike, Windfury) and procs a minute.
-3. `/eqn measure reset`, fight 15-20 mobs as you normally do, then `/eqn measure`.
+2. `/eqt model`: the DPS parts (auto attack, Stormstrike, Windfury) and procs a minute.
+3. `/eqt measure reset`, fight 15-20 mobs as you normally do, then `/eqt measure`.
 4. Hover a few items (Rage of the Storm vs another weapon; a trinket or ring with a proc).
-5. `/eqn dump` + `/reload`, send the SavedVariables file.
+5. `/eqt dump` + `/reload`, send the SavedVariables file.
 
 In-game results (0.4.0, level 42 Enhancement Shaman):
 - Stormstrike's description says **110%** weapon damage (Forever's table: 100%): the game's text is
@@ -526,9 +526,9 @@ In-game results (0.4.0, level 42 Enhancement Shaman):
 - Windfury rank 2's description: **2 extra attacks with 202 attack power**. 202 = (119 + 12.8 x
   (42 - 40)) x 1.40: rank 2's own spell (8236), with Elemental Weapons 3/3 = +40% already in it.
   0.4.0 added Elemental Weapons again (283): fixed in 0.4.1. Whether the server uses that or the
-  shared spell 439431's 103.6 (x 1.4) is what `/eqn measure` will show.
+  shared spell 439431's 103.6 (x 1.4) is what `/eqt measure` will show.
 - Model: 163 DPS = auto attack 46%, Stormstrike 25%, Windfury 29% (4.2 procs a minute).
-- No target dummies in Forever: `/eqn measure` now reads all fights since a reset (0.4.1).
+- No target dummies in Forever: `/eqt measure` now reads all fights since a reset (0.4.1).
 
 In-game results (0.4.1): 30 mob fights, 305 s in combat, 66,610 damage (218 DPS). By spell:
 Attack 31%, Stormstrike 17%, Windfury 15%, Flame Shock 14%, Earth Shock 13%, Lightning Shield 6%,
@@ -588,11 +588,11 @@ Real numbers (0.2.0 dump with 3.6 speed): the I'lalai Flayer (2.6 one-hand axe) 
   milestone 4.
 
 In-game test (0.3.0):
-1. `/eqn gear`: weapons show speed; enchanted items show their enchant's text.
+1. `/eqt gear`: weapons show speed; enchanted items show their enchant's text.
 2. Hover one-handers, shields and two-handers: the tooltip says what it pairs with and what it replaces.
 3. Hover items of your Scarlet set and other belts or legs: set bonus gained or lost.
-4. `/eqn compare` on a weapon: "the weapon itself" part, then stats.
-5. `/eqn dump` + `/reload`: weapon speeds, enchant texts and set bonuses become test data.
+4. `/eqt compare` on a weapon: "the weapon itself" part, then stats.
+5. `/eqt dump` + `/reload`: weapon speeds, enchant texts and set bonuses become test data.
 
 In-game results (0.3.0) and the 0.3.1 fixes (each has a regression test from the dump):
 - Weapon speeds, enchant texts (tooltip with vs without the enchant) and inactive set bonuses read right.
@@ -675,7 +675,7 @@ Not in milestone 2:
 - Weapons, shields, off-hands and relics (milestone 3).
 - Set bonuses (counted, not valued: milestone 3).
 - Enchants on the compared item vs yours (milestone 3).
-- Separating buffs from gear: buffs stay in the baseline. `/eqn sheet` shows what's beyond gear.
+- Separating buffs from gear: buffs stay in the baseline. `/eqt sheet` shows what's beyond gear.
 - Hit rating is assumed to raise melee, ranged and spell hit like crit rating does. Not confirmed: no
   hit-rating item seen in game yet.
 
@@ -687,14 +687,14 @@ Real numbers from the fixture (level 42 Enhancement Shaman, glancing and armor a
   0.093 %, hit 0 (the 5 % miss is already covered by +5 % hit). Stamina 0.438 % EHP.
 
 In-game test (0.2.0):
-1. `/eqn sheet`: rating conversions, glancing and armor reduction read from the game.
-2. `/eqn model`: DPS and EHP with the attack table; talent lines (Flurry's % from its description).
-3. `/eqn weights`: does the order look right for your character?
+1. `/eqt sheet`: rating conversions, glancing and armor reduction read from the game.
+2. `/eqt model`: DPS and EHP with the attack table; talent lines (Flurry's % from its description).
+3. `/eqt weights`: does the order look right for your character?
 4. Hover items (bags, vendors, quest rewards): an "EqT Next: DPS +x% EHP +y%" line, the slot it
-   replaces, and confidence. Check a few against your expectations; `/eqn compare <shift-click item>`
+   replaces, and confidence. Check a few against your expectations; `/eqt compare <shift-click item>`
    for each slot and each stat's part.
-5. `/eqn target 3` and `/eqn model`: vs a boss, hit should start to matter.
-6. `/eqn dump` and `/reload`: the calculators' values become test data.
+5. `/eqt target 3` and `/eqt model`: vs a boss, hit should start to matter.
+6. `/eqt dump` and `/reload`: the calculators' values become test data.
 
 In-game test of 0.2.0 (level 42 Shaman, build 71091):
 - **The calculators read correctly:**
@@ -757,7 +757,7 @@ Found and fixed in 0.1.1 and 0.1.2:
 - **`GetGlancingBlowChance([playerWeaponSkill], targetDefenseSkill)`** needs arguments. It's a
   calculator for the performance model, not a character-sheet value, so it's no longer scanned.
 - A missing optional return (no off-hand speed) was listed as "unavailable". It no longer is.
-- **`/eqn status` showed the last scan, not the present.** It now also shows live: in combat now,
+- **`/eqt status` showed the last scan, not the present.** It now also shows live: in combat now,
   stats hidden now (with a probe read), auras hidden now, and whether a rescan is waiting for combat
   to end.
 
@@ -773,22 +773,22 @@ Offline (no game): `python3 tools/run_next_tests.py` (needs `pip install lupa`),
 `Tests/MockAPI.lua`, a stand-in client shaped like the documented API. Knobs can turn on hidden stats,
 hidden auras, items that load late, missing events and API errors. 50 tests cover the cache, the
 compatibility layer, link parsing, sets, talent points, profile validation, fingerprints, the full
-scan, late-loading items, combat, gear and talent changes, and every `/eqn` command.
+scan, late-loading items, combat, gear and talent changes, and every `/eqt` command.
 
 Passing tests only mean the code does what the mock describes. Whether the mock matches Forever is
 what the in-game test checks.
 
 In game (milestone 1 check):
-1. `/eqn status`: client build 71091 and interface 16001, all 17 slots match, all events
+1. `/eqt status`: client build 71091 and interface 16001, all 17 slots match, all events
    registered, 0 errors.
-2. `/eqn char` and `/eqn talents`: three trees with the right points; your talents with ranks.
-3. `/eqn gear`: every worn item with item level, enchant and set, nothing stuck on "loading".
-4. `/eqn stats`: crit, hit, attack power, spell damage per school, resistances, defense skill, weapon
+2. `/eqt char` and `/eqt talents`: three trees with the right points; your talents with ranks.
+3. `/eqt gear`: every worn item with item level, enchant and set, nothing stuck on "loading".
+4. `/eqt stats`: crit, hit, attack power, spell damage per school, resistances, defense skill, weapon
    skill, and the conversions (`critFromStat.AGI`...).
-5. `/eqn api`: no missing or erroring functions.
-6. Enter combat, then `/eqn status`: "stats-hidden" issue, last readable stats kept. Leave combat:
+5. `/eqt api`: no missing or erroring functions.
+6. Enter combat, then `/eqt status`: "stats-hidden" issue, last readable stats kept. Leave combat:
    fresh again.
-7. `/eqn dump`, then `/reload`: the snapshot lands in `SavedVariables/EquipThisNext.lua`. Send it
+7. `/eqt dump`, then `/reload`: the snapshot lands in `SavedVariables/EquipThisNext.lua`. Send it
    over; it becomes a test fixture for milestone 2.
 
 ## Known limitations (milestone 1)
@@ -803,10 +803,10 @@ In game (milestone 1 check):
 
 ## Outstanding
 
-- Milestones 1-3: done. A second class's `/eqn dump` (e.g. a rogue or warrior) would widen the fixtures.
-- Milestone 4a: the in-game test and `/eqn measure` (Windfury's attack power, Elemental Weapons).
+- Milestones 1-3: done. A second class's `/eqt dump` (e.g. a rogue or warrior) would widen the fixtures.
+- Milestone 4a: the in-game test and `/eqt measure` (Windfury's attack power, Elemental Weapons).
 - Milestone 4c: the in-game test; a tank character to check threat.
-- Milestone 5-6: done offline; real players of other classes (an opt-in `/eqn report` beta) would
+- Milestone 5-6: done offline; real players of other classes (an opt-in `/eqt report` beta) would
   check them in game.
 - Released Equip This!: fix the `UnitDefense` call (see above).
 
@@ -830,24 +830,24 @@ Confirmed defects, fixed (regression tests in `Tests/Phase3Tests.lua`):
    (the uptime was only floored at 5 %). Melee and ranged fights with an auto-attack reading under
    0.15 are now left out (`Evaluator.Uptime`, `FightRecorder.MIN_UPTIME`): almost no melee. First
    0.5, then 0.3: both left out normal fights in the in-game test (readings 38 % and 59 %), since
-   the melee model has no target armor and the run-in counts as not attacking. `/eqn model` shows
+   the melee model has no target armor and the run-in counts as not attacking. `/eqt model` shows
    the latest 10 readings.
 5. **Investigated, not a defect: the target's armor.** The PvE model has none, so physical damage
    in fights reads low against it, and so does the time attacking. Physical rates come out as
    played; spells' come out high by 1 / (1 − armor). Together they give each part its share of
    your real damage, which is what verdicts use (test: armor 0, 30 and 45 %). Only the casts a
-   minute shown for spells and the DPS total are off; `/eqn model` says so.
+   minute shown for spells and the DPS total are off; `/eqt model` says so.
 6. **A log with no fights would be "repaired" away** (with its rotation) at login, once fights can
    be left out. `Repair` now only drops logs with an impossible fight length.
 
 Kept as they were:
 - Sharing: the opt-in records are still raw damage per spell, recorded whether or not the fight is
   learned from. Nothing new is recorded or shared.
-- `/eqn measure` learns from what you measure, as before (you choose the fights).
+- `/eqt measure` learns from what you measure, as before (you choose the fights).
 - A log from before 5.3.0 is replaced (its totals can't be split back into fights); the rotation
   learned from it stays until relearned.
 
-`/eqn model` shows the fights learned from, the ones left out and why, the fights whose enemy count
+`/eqt model` shows the fights learned from, the ones left out and why, the fights whose enemy count
 couldn't be read, and restarts after a respec.
 
 ## Engineering review, Phase 4: classes and specs (Equip This! 5.3.0)
@@ -897,9 +897,9 @@ Found, not fixed (data, recorded in MODEL_ASSUMPTIONS.md):
 - Automated: `.github/workflows/tests.yml` runs the tests on every push and pull request; the
   release workflow runs them before building and won't upload on a failure. Both check that
   `Engine/` is the bundled `EquipThisNext/` (a release with a stale engine was possible before).
-- Diagnostics (in game): `/eqn model` (the model, assumptions, learned rotation and the fight
-  recorder's counts), `/eqn defense` (each outcome per attacker level), `/eqn measure` (the model
-  against the damage meter), `/eqn sheet`, `/eqn weights`, `/eqn compare`, `/eqn dump`.
+- Diagnostics (in game): `/eqt model` (the model, assumptions, learned rotation and the fight
+  recorder's counts), `/eqt defense` (each outcome per attacker level), `/eqt measure` (the model
+  against the damage meter), `/eqt sheet`, `/eqt weights`, `/eqt compare`, `/eqt dump`.
 
 Totals: 201 tests, all passing.
 
@@ -919,7 +919,7 @@ Totals: 201 tests, all passing.
 ## 5.3.2: Retrain, and 10 fights
 
 - `FightRecorder.LEARN_AFTER` is 10 (was 8): a better sample before the first learning.
-- `FightRecorder.Forget(key)`: forgets a class and spec's fight log, learned rotation and its `/eqn
+- `FightRecorder.Forget(key)`: forgets a class and spec's fight log, learned rotation and its `/eqt
   measure` measurements (`Ev.Rotation` would otherwise fall back to the last one). `Bridge.Retrain`
   asks first (`UI.Confirm`), then forgets the current spec's; the settings' "Retrain" button (Fight
   Logs) and `/eqt retrain`. The first learning after it says so (`FightRecorder.OnLearned`).
@@ -932,7 +932,7 @@ Totals: 201 tests, all passing.
 `Evaluator.ResSick(profile)`: the debuff on you (by name, or Classic's spell ID 15007, not
 confirmed for Forever). The character is read as it is, so while it lasts the numbers are off:
 `ctx.resSick` adds a reason (confidence low), a tooltip line (`Bridge.Compare` → `Display`) and a
-line in `/eqn model`. When it ends, UNIT_AURA reads the character again.
+line in `/eqt model`. When it ends, UNIT_AURA reads the character again.
 
 ## 5.3.4: gear changed before combat
 

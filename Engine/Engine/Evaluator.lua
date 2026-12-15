@@ -48,7 +48,7 @@ end
 --          when ready), use effects at full strength, the rest at their sustained rate
 --   survival: EHP vs players: half physical, half magic (assumed), attacker your level, no crushing
 Ev.BURST = 6
--- how long a fight lasts for mana (a boss fight, assumed; /eqn fight changes it)
+-- how long a fight lasts for mana (a boss fight, assumed; /eqt fight changes it)
 Ev.FIGHT_LENGTH = 180
 Ev.PVP_MAGIC_SHARE = 0.5
 function Ev.PvPContext(ctx)
@@ -174,7 +174,7 @@ function Ev.Overheal(ctx)
   return ctx.profile and ns.Reference.Overheal(Ev.RotationKey(ctx.profile))
 end
 
--- where a logged rotation is from, for the reasons and /eqn model
+-- where a logged rotation is from, for the reasons and /eqt model
 function Ev.LogsWhere(rot)
   return rot and rot.classic and "Classic Era raids at 60: Forever's logs don't have your spec yet" or "WoW: Forever's raids"
 end
@@ -246,7 +246,7 @@ function Ev.RecordFrom(ctx, byName, healByName, duration, fights)
   return rec
 end
 
--- A rotation from a measurement (rec: /eqn measure's record): each ability's and spell's casts
+-- A rotation from a measurement (rec: /eqt measure's record): each ability's and spell's casts
 -- per second of fighting = its damage (or healing) / the model's damage per cast / the time you
 -- were fighting. "Fighting" time = combat time x your auto-attack uptime (measured auto-attack
 -- damage / the model's), so it's on the same footing as the melee model (always attacking).
@@ -622,7 +622,7 @@ end
 -- the metric a comparison picks its best slot by: healing for healers, else damage, else EHP
 -- The model's assumptions that touch this character's numbers: Classic mechanics not confirmed for
 -- Forever, and what isn't modelled (MODEL_ASSUMPTIONS.md). Shown with the comparison (Shift on a
--- tooltip, /eqn model) so they're never silent (5.3.0).
+-- tooltip, /eqt model) so they're never silent (5.3.0).
 function Ev.Assumptions(ctx)
   local a = {}
   local function add(t) a[#a + 1] = t end
@@ -1118,7 +1118,7 @@ function Ev.Compare(ctx, candidate)
   if ctx.state.missingRating and next(ctx.state.missingRating) then reasons[#reasons + 1] = "a rating conversion is unknown" end
   if ctx.profile.stats.stale then reasons[#reasons + 1] = "stats are from before combat" end
   local rot = ctx.rotation or {}
-  if rot.source == "none" then reasons[#reasons + 1] = "your spells aren't counted until /eqn measure learns how you use them"
+  if rot.source == "none" then reasons[#reasons + 1] = "your spells aren't counted until /eqt measure learns how you use them"
   elseif rot.source == "assumed" and next(rot.rates or {}) then reasons[#reasons + 1] = "rotation assumed (learned from your fights later)"
   elseif rot.source == "logs" then reasons[#reasons + 1] = "rotation from Warcraft Logs (" .. Ev.LogsWhere(rot) .. ") until it's learned from your fights" end
   if ctx.melee or next(rot.rates or {}) then
@@ -1128,7 +1128,7 @@ function Ev.Compare(ctx, candidate)
     reasons[#reasons + 1] = (res2 and (res2 .. " and ") or "") .. "talents that change spells aren't counted"
   end
   if ctx.base.manaInfo and ctx.base.manaInfo.limit < 1 then
-    reasons[#reasons + 1] = string.format("mana runs short over a %ds fight (assumed length; /eqn fight)", ctx.base.manaInfo.fight)
+    reasons[#reasons + 1] = string.format("mana runs short over a %ds fight (assumed length; /eqt fight)", ctx.base.manaInfo.fight)
   end
   if ctx.abilities and ctx.abilities.unchecked > 0 then reasons[#reasons + 1] = "an ability or imbue number isn't confirmed" end
   if b and b.assumedRates and #b.assumedRates > 0 then reasons[#reasons + 1] = "proc rate assumed (once a minute): " .. table.concat(b.assumedRates, ", ") end

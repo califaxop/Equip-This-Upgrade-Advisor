@@ -3,7 +3,7 @@
 -- Default rotations per spec: each ability's share of the spec's damage (and, for healers, of
 -- their healing: effective healing, overhealing left out), from Warcraft Logs, WoW: Forever's
 -- raids (forever.warcraftlogs.com, 200 recent public kills, December 2026), class abilities and auto attacks only.
--- Used until /eqn measure learns a player's own. ROTATIONS["CLASS:Tree"] = { players, fights,
+-- Used until /eqt measure learns a player's own. ROTATIONS["CLASS:Tree"] = { players, fights,
 --   damage = { { name, share, school, cpm } }, healing = { { name, share, cpm } } }
 local _, ns = ...; ns = ns.Engine
 ns.ROTATIONS = {

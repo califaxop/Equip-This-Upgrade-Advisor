@@ -1,6 +1,6 @@
 -- Personal (6.0 M2): the Personal model layer, read side. What Equip This! has seen of you:
--- your /eqn measure results and rotations learned from your own fights (db.rotation), the last
--- measurement, and the fight recorder's log (db.fightLog). The fight recorder and /eqn measure are
+-- your /eqt measure results and rotations learned from your own fights (db.rotation), the last
+-- measurement, and the fight recorder's log (db.fightLog). The fight recorder and /eqt measure are
 -- the only writers; everything here reads, and what it hands out about the log is a copy.
 -- Personal data always comes first: a benchmark (Reference) never replaces it (ModelInputs).
 local _, ns = ...
@@ -12,7 +12,7 @@ function P.Rotation(settings, key)
   return settings and settings.rotation and settings.rotation[key]
 end
 
--- your last /eqn measure, when it's for this spec (records from 0.4.x have no key: taken when
+-- your last /eqt measure, when it's for this spec (records from 0.4.x have no key: taken when
 -- the level matches), or nil
 function P.LastMeasurement(settings, key, level)
   local last = settings and settings.lastMeasurement

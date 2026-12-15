@@ -180,7 +180,7 @@ function M.DPS(state, ctx)
     local learned = ctx.rotation and ctx.rotation.strikes or {}
     local scales = ctx.rotation and ctx.rotation.scale or {}
     for _, st in ipairs(ab.strikes) do
-      -- how often: learned from your fights (/eqn measure: shocks share the global cooldown), else on cooldown
+      -- how often: learned from your fights (/eqt measure: shocks share the global cooldown), else on cooldown
       local casts = learned[st.name] or 1 / st.cooldown
       local model = state.swing * st.weaponPct / 100 * (1 + (abilityPct[st.name] or 0) / 100) * (y.hit + y.crit * M.CRIT_MULT) / 100
       local k = scales[st.name] or 1      -- (6.0: your damage a use / the model's, with counted uses)

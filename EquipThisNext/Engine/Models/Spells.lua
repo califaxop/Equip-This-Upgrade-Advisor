@@ -6,7 +6,7 @@
 --   heal:   (direct + coef x healing) x (1 + crit x 0.5)  +  (HoT + coef x healing)
 --   spell miss vs 0-3 levels above: 4 / 5 / 6 / 17 %, at least 1%, less your spell hit (Classic's
 --   table, assumed for Forever); spell crits do 150% (Classic's; talents that change it aren't in yet).
--- How often each spell is cast: the rotation (Evaluator: learned from your fights by /eqn measure,
+-- How often each spell is cast: the rotation (Evaluator: learned from your fights by /eqt measure,
 -- else a stated assumption). Output: parts per spell, DPS, HPS, healing per mana.
 local _, ns = ...
 local S = ns and ns.Module and ns.Module("SpellModel") or {}

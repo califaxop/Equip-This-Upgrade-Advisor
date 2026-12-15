@@ -40,7 +40,7 @@ check that `Engine/` is the bundled `EquipThisNext/`.
   never changing the gear rotation; a respec starting every profile over; the same fights giving
   the same saved data; migration 1 (a 5.7.1 log becomes the single-target profile, once).
 - `Tests/Phase3Tests.lua` covers the recorder end to end (a real fight through the events, the
-  `/eqn model` text).
+  `/eqt model` text).
 
 ### Model Breakdown and confidence (6.0 M4)
 
@@ -49,7 +49,7 @@ check that `Engine/` is the bundled `EquipThisNext/`.
   attack, a totem isn't the imbue); you next to Warcraft Logs (too few fights, a different setting,
   missing, similar, a possible opportunity only when clearly less and meaningful; never "mistake");
   one confidence (source, sample, completeness; close calls and uncounted effects per item); health;
-  the `/eqn model` confidence line.
+  the `/eqt model` confidence line.
 - `Tests/MBTests.lua` (last test): the DPS page's fights view and profile switch, you and raiders, the
   Overview's confidence and model health, what a stat helps, the tooltip's confidence line.
 
@@ -90,25 +90,25 @@ Forever is what the in-game checks are for (DEVELOPMENT.md, and below).
 | D | Places (world, dungeon, raid, raid boss), encounter events, per-place totals, direct / contextual / approximate | IntegrityTests |
 | E | Gear fingerprint (weapons, trinkets, set pieces), history counts | IntegrityTests |
 | F | Confidence caps; rotation, damage, healing, placement and reference ratings; Model Breakdown's "How sure" | IntegrityTests, LearningTests, MBTests |
-| G | Openers before a pull, healer placement, `/eqn probe heal` | IntegrityTests, MBTests |
+| G | Openers before a pull, healer placement, `/eqt probe heal` | IntegrityTests, MBTests |
 | H | Tank numbers: shape, tanks placed among tanks only, never damage dealers; shamans told they aren't logged as tanks | ReferenceTests, MBTests |
 | I | Migrations 5 and 6 (once each), `CheckStore` on the new fields | IntegrityTests |
 
 ### In-game checks (6.0.1)
 
-1. `/eqn model` after a world fight, a dungeon fight and a raid boss: "where:" counts each. (GetInstanceInfo and ENCOUNTER_START aren't verified in game before this.)
-2. Cast a damage spell, pull within 2.5 s: `/eqn model` says "last fight: 1 cast(s) from the 2.5 s before the pull counted with it". Verified 2026-12-15.
-3. On a tank (Defensive Stance, Bear Form, Righteous Fury, or `/eqn role tank`): Model Breakdown's comparison says "tanks of your spec", or for a shaman that Warcraft Logs doesn't list the class as a tank.
-4. A healer: `/eqn probe heal` after a fight, next to the meter window's healing and overhealing: does totalAmount leave out overhealing? (Not checked: no healer available.)
+1. `/eqt model` after a world fight, a dungeon fight and a raid boss: "where:" counts each. (GetInstanceInfo and ENCOUNTER_START aren't verified in game before this.)
+2. Cast a damage spell, pull within 2.5 s: `/eqt model` says "last fight: 1 cast(s) from the 2.5 s before the pull counted with it". Verified 2026-12-15.
+3. On a tank (Defensive Stance, Bear Form, Righteous Fury, or `/eqt role tank`): Model Breakdown's comparison says "tanks of your spec", or for a shaman that Warcraft Logs doesn't list the class as a tank.
+4. A healer: `/eqt probe heal` after a fight, next to the meter window's healing and overhealing: does totalAmount leave out overhealing? (Not checked: no healer available.)
 5. Model Breakdown, Your fights: lines tagged Observed, Inferred, Warcraft Logs; "How sure" lines.
 6. After a respec: Shift on a tooltip says it's relearning for your new talents.
-7. `/eqn model`'s "how sure (single target)": rotation, damage, placement, reference with reasons. Verified 2026-12-15 (rotation then reworked to a standard error).
+7. `/eqt model`'s "how sure (single target)": rotation, damage, placement, reference with reasons. Verified 2026-12-15 (rotation then reworked to a standard error).
 
 ## Fixtures
 
 | Fixture | What |
 |---|---|
-| `FixtureShaman42.lua` | A real level 42 Enhancement Shaman, from `/eqn dump` (Forever build 71091) |
+| `FixtureShaman42.lua` | A real level 42 Enhancement Shaman, from `/eqt dump` (Forever build 71091) |
 | `FixtureClass.lua`, `FixtureSpecs.lua` | Every class and spec at level 60 (27 specs), from Warcraft Logs stat profiles |
 | `FixtureTalents.lua` | Talent trees |
 | `Phase1Tests.lua`'s `tank()` | A level 60 tank vs a level 63 boss: defense 320 (20 over the cap), dodge 10 %, parry 12 %, block 15 % with a shield, 0.4 defense skill per Defense Rating point |
@@ -191,7 +191,7 @@ Every defect confirmed in the review, and its test:
 | the mix picks too | All survival keeps the Stamina ring; all damage keeps the attack power one |
 | a hunter's ranged weapon | Modelled (no "isn't modelled" note); a warrior's bow says it isn't, and adds nothing to melee DPS |
 | threat parts | Threat built from the same damage parts as DPS, for the option and the baseline; each stat's part has its threat % |
-| `/eqn defense` | The table per attacker level and the in-game check |
+| `/eqt defense` | The table per attacker level and the in-game check |
 | 5.3.4 (EQT5Tests) | Gear changed but not read yet (combat): "your gear changed", not a comparison with the old gear; compared again once read |
 | 5.3.5 (EQT5Tests) | A metric an item moves under 1 % (`Bridge.SAME`) isn't shown; none moving 1 %: no numbers line |
 | 5.3.4 (EQT5Tests) | A verdict under `Bridge.SAME` (0.2 % since 5.7.1) reads Sidegrade |
@@ -230,10 +230,10 @@ were: crit vs higher levels, the dual-wield penalty, the spell table.
 | earlier levels | 6 fights with a weaker character, 7 with a stronger one, played the same: the learned rates are the ones played |
 | more than one enemy | Left out and counted; one enemy is learned from |
 | enemy count | Read from the meter; none listed or a hidden value is unknown (nil), never one; unknown fights are learned from and counted |
-| low uptime | A melee fight reading 10 %, or no auto attacks, is left out; 20 % is kept; the readings are kept for `/eqn model`; a caster never is |
+| low uptime | A melee fight reading 10 %, or no auto attacks, is left out; 20 % is kept; the readings are kept for `/eqt model`; a caster never is |
 | respec | A talent with fewer points starts over and keeps the old rotation; a point added (leveling) or talents not read doesn't |
 | old log | A log from before 5.3.0 is replaced and its rotation kept; a log with every fight left out isn't "repaired" away |
-| a real fight | Through the meter and combat events; `/eqn model` shows the counts |
+| a real fight | Through the meter and combat events; `/eqt model` shows the counts |
 | target armor | Not modelled: with armor 0, 30 or 45 %, the learned rotation gives each part your fights' share of damage |
 
 Run against the code before Phase 3, the first 7 fail. The armor test pins behaviour that was
@@ -269,20 +269,20 @@ These cover gaps rather than defects: all pass on the code before Phase 5 too.
 
 ## In-game checks (5.3.0)
 
-1. `/eqn defense`. The miss, crit and crushing lines should match the game's own Defense tooltip
+1. `/eqt defense`. The miss, crit and crushing lines should match the game's own Defense tooltip
    (character sheet, hover Defense) for each attacker level.
    **Done in 5.3.0's test:** the tooltip's crit (5.60 % vs +3), crit and crushing damage, crushing
    from +3 only, and 440 vs raid bosses all match.
-2. Note the sheet's Dodge. Put on an item with Defense and no Agility or dodge, then `/eqn scan` and
-   `/eqn defense`. The sheet's dodge should change by 0.04 % per Defense point. If it doesn't,
+2. Note the sheet's Dodge. Put on an item with Defense and no Agility or dodge, then `/eqt scan` and
+   `/eqt defense`. The sheet's dodge should change by 0.04 % per Defense point. If it doesn't,
    the assumption in MODEL_ASSUMPTIONS.md ("Defense") is wrong for Forever.
    **Done in 5.3.0's test:** +4 Defense moved dodge, parry and block by +0.16 % each.
 3. As a tank (or with "I tank" ticked), hover a ring. The verdict and the slot it says it replaces
    should both follow threat and the slider.
-4. `/eqn target 3` then `/eqn model`: vs a +3 target at full weapon skill, miss is 9.0 % less your
+4. `/eqt target 3` then `/eqt model`: vs a +3 target at full weapon skill, miss is 9.0 % less your
    hit (4.0 % with Forever's 5 %) and dodge 6.5 %. Shift on a tooltip shows "Assumed: ..." with what
    the model assumes for you.
-5. Fight a pack (two or more enemies), then a single enemy, with learning on. `/eqn model`'s
+5. Fight a pack (two or more enemies), then a single enemy, with learning on. `/eqt model`'s
    "fights learned from" line should say 1 left out "with more than one enemy", and "enemies
    unread: 0". If unread goes up instead, Forever doesn't give the enemy count
    (API_COMPATIBILITY.md).
@@ -290,7 +290,7 @@ These cover gaps rather than defects: all pass on the code before Phase 5 too.
    from, enemies unread 0. Of 23 fights: 13 learned from, 4 with more than one enemy, enemies
    unread 0; normal fights read 38-75 % auto-attacking, one at 13 % left out; the area spells
    (Chain Lightning, Fire Nova, Magma Totem) gone from the learned rotation.
-6. (A druid) In Cat Form, `/eqn model` should say "Cat and Bear Form: a weapon's damage and speed
+6. (A druid) In Cat Form, `/eqt model` should say "Cat and Bear Form: a weapon's damage and speed
    don't count". Note the sheet's damage, swap to a weapon with different damage and no Strength
    or Agility, and look again in Cat Form: if the damage changes, the inferred rule is wrong for
    Forever.

@@ -76,7 +76,7 @@ end
 -- source = the source's own totalAmount, spells = { { id, total, overkill } } } or nil, why.
 -- DamageMeterCombatSpell has totalAmount and overkillAmount (Forever's API docs); for healing,
 -- overkillAmount is taken to be overhealing, and whether totalAmount already leaves it out isn't
--- confirmed in game: /eqn probe heal shows both, to check against the meter's own window.
+-- confirmed in game: /eqt probe heal shows both, to check against the meter's own window.
 function Meter.MyHealing(sessionID, guid)
   local ok, src = Compat.Call("C_DamageMeter.GetCombatSessionSourceFromID", sessionID, Meter.HEALING_DONE, guid)
   if not ok or type(src) ~= "table" then return nil, "no healing for that fight" end

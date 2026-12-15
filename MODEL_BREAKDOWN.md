@@ -37,7 +37,7 @@ client UI source (Blizzard_UIPanels_Game/Camelot). It records what the later mil
   - `ctx.rotation`: `Rotation(ctx, settings)`.
   - The threat sources, the calc tables, `tank`/`front` and `pvpBase`.
 - **`Evaluator.Rotation(ctx, settings)`** returns the rotation's source:
-  - `measured`: `/eqn measure`, or the last measurement through `LearnRotation(ctx, rec)`;
+  - `measured`: `/eqt measure`, or the last measurement through `LearnRotation(ctx, rec)`;
   - `logs`: Warcraft Logs (`RotationFromLogs`);
   - `assumed` (`SpellModel.DefaultRotation`), or `none`.
 - **FightRecorder:** learns after 10 fights and relearns every 3. It writes `db.rotation[key].auto` when it learns on its own. `Bridge.Learning()` gives `{fights, need, relearn}`. Learning is off when `Eng.db.learn == false`.
@@ -51,7 +51,7 @@ client UI source (Blizzard_UIPanels_Game/Camelot). It records what the later mil
 - **`Evaluator.Weights(ctx, step)`:** a % change per point for 17 stats, for dps, hps, tps and ehp.
 - **`StatEngine.Baseline`:** the slopes (AP, crit, dodge, health and regen per stat), ratings, spell power by school, manaMax and regenCast.
 - **`Evaluator.Assumptions(ctx)`, `MainMetric`, `Score`, `Evaluate`, `Compare`:** the verdict pipeline. It covers each stat's part, the weapon and effects parts, sets, and confidence.
-- **Diagnostics already prints most of this as text** (`/eqt model`, `/eqn weights`). The inspector will return it as data instead.
+- **Diagnostics already prints most of this as text** (`/eqt model`, `/eqt weights`). The inspector will return it as data instead.
 
 ## 4. Hypothetical states (What-If)
 - **Attributes:** `StatEngine.Apply(state, delta, talents, weapons)` returns a copy, then `Evaluator.Performance(copy, ctx)`. `Evaluator.Weights` works the same way.
@@ -81,7 +81,7 @@ client UI source (Blizzard_UIPanels_Game/Camelot). It records what the later mil
   - `Learning(ctx)` reads the fight recorder's saved data and never writes to it.
   - `Get()` keeps one snapshot per `ns.Context()`. The learning status is read fresh each time.
 - **Sources:**
-  - **Rotation:** `measured` (`/eqn measure`) is Measured, `measured` with `auto` is Learned, Warcraft Logs and the default rotation are Assumed, and `none` is Unavailable.
+  - **Rotation:** `measured` (`/eqt measure`) is Measured, `measured` with `auto` is Learned, Warcraft Logs and the default rotation are Assumed, and `none` is Unavailable.
   - **Sheet values, spell data and Blizzard's tables:** Game data.
   - **Classic rules:** Inferred.
   - **Enemy level, magic share and enemy swing:** Assumed.

@@ -122,7 +122,7 @@ function B.MainMetric()
 end
 
 -- How far learning your rotation from your fights has got (5.3.1): { fights, need, relearn }, or
--- nil when it's learned, off, or yours from /eqn measure
+-- nil when it's learned, off, or yours from /eqt measure
 function B.Learning()
   local Eng = E()
   if not (Eng and Eng.db and Eng.db.learn ~= false and Eng.profile and Eng.FightRecorder and Eng.Evaluator) then return nil end
@@ -224,9 +224,19 @@ local function Push(db)
   db.bossSwing = B.BossSwing()
   db.mix = B.Mix()   -- (the engine picks the best option by the same mix the verdict shows)
 end
+-- 6.0.1: the engine's /eqt fight, /eqt pvp and /eqt role change these settings (Push overwrote the
+-- engine's own copies at the next refresh, so they never stuck in Equip This!)
+function B.SetSetting(k, v)
+  if k == "fightLength" then ns.db.fightLength = math.max(60, math.min(600, math.floor(v / 30 + 0.5) * 30))
+  elseif k == "pvp" then ns.db.pvp = v and true or false
+  elseif k == "role" then B.SetTank(v == "tank") end
+  B.Sync()
+end
+
 function B.Sync()
   local Eng = E()
   if not (Eng and Eng.db) then return end
+  Eng.SetSetting = B.SetSetting
   Push(Eng.db)
   Eng.BeforeContext = function() Push(Eng.db) end
   Eng.evalContext = nil

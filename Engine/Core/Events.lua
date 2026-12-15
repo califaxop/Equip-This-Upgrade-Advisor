@@ -1,6 +1,6 @@
 -- (bundled from EquipThisNext: edit it there and run tools/next/bundle.py)
 -- Events: one frame, many listeners. Registering an event the client doesn't have is caught and
--- recorded (Events.failed) instead of erroring, so a missing event shows up in /eqn status.
+-- recorded (Events.failed) instead of erroring, so a missing event shows up in /eqt status.
 local _, ns = ...; ns = ns.Engine
 local Events = ns.Module("Events")
 

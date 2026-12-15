@@ -77,7 +77,7 @@ BY_KEY.method.build = function(page) MB.BuildMethod(page) end
 
 -- Where a number comes from (Methodology, and a tag next to each number in later builds)
 MB.SOURCES = {
-  { "Measured", { 0.4, 0.85, 1 }, "You measured it in a fight (/eqn measure)." },
+  { "Measured", { 0.4, 0.85, 1 }, "You measured it in a fight (/eqt measure)." },
   { "Observed", { 0.55, 0.95, 0.85 }, "Counted directly in your own fights, like how often you cast a spell." },
   { "Learned", { 0.3, 0.9, 0.4 }, "Learned from fights Equip This! recorded for you." },
   { "Warcraft Logs", { 0.95, 0.6, 0.85 }, "Other players of your spec in WoW: Forever's logged raid kills. Used until Equip This! has learned yours." },
@@ -915,10 +915,10 @@ end
 
 -- the summary of one profile
 -- (6.0.1) healing: Warcraft Logs' leaves out overhealing; Blizzard's meter's totalAmount isn't confirmed to
-MB.HEAL_NOTE = "Their healing leaves out overhealing (Warcraft Logs). Whether Blizzard's meter leaves yours out isn't confirmed yet: /eqn probe heal shows both numbers."
+MB.HEAL_NOTE = "Their healing leaves out overhealing (Warcraft Logs). Whether Blizzard's meter leaves yours out isn't confirmed yet: /eqt probe heal shows both numbers."
 
 -- (6.0.1) how sure, each on its own: "How sure: rotation high, damage moderate, healing not enough yet."
--- (hover-free: the reasons are in /eqn status)
+-- (hover-free: the reasons are in /eqt status)
 local DIM_WORDS = { insufficient = "not enough yet", low = "low", moderate = "moderate", high = "high" }
 local DIM_NAMES = { rotation = "rotation", damage = "damage", healing = "healing", placement = "your place among them", reference = "their numbers" }
 function MB.DimsText(dims, order)
@@ -1262,7 +1262,7 @@ function MB.ManaRows(snap)
     { "Mana back while casting", Num(m.regen, 1) .. " a second", "Game data" },
   }
   if m.cost then rows[#rows + 1] = { "Mana you spend", Num(m.cost, 1) .. " a second", "Inferred" } end
-  rows[#rows + 1] = { "Fight length (/eqn fight <seconds>)", string.format("%d s", m.fight or 180), "Assumed" }
+  rows[#rows + 1] = { "Fight length (/eqt fight <seconds>)", string.format("%d s", m.fight or 180), "Assumed" }
   if m.cost and m.cost > 0 then rows[#rows + 1] = { "Runs out after", m.oom and string.format("%d s", m.oom + 0.5) or "never", "Inferred" } end
   if m.limit and m.limit < 1 and not m.measured then rows[#rows + 1] = { "Spells cast", string.format("%d%% as often", m.limit * 100 + 0.5), "Inferred" } end
   for _, r in ipairs(rows) do r.colors = { [3] = SOURCE_COLOR[r[3]] } end
@@ -2615,7 +2615,7 @@ function MB.CalcRows(snap, ctx)
     local col = (plan.status == "sustainable" and "|cff33dd55") or (plan.status == "unsustainable" and "|cffff5544") or (plan.status == "partial" and WARN) or DIM
     add("mana", "Mana: " .. col .. (plan.label or "?") .. "|r", plan.limit and string.format("%d%%", math.floor(plan.limit * 100 + 0.5)) or (DIM .. "-|r"), MB.SourceTag("Game data") .. ", " .. MB.SourceTag(snap.rotation.class or "Assumed"),
       MB.ManaStages(plan), nil, plan.why or (plan.limit and string.format("%s: you can cast %d%% as often as your rotation wants (the number in Yours)", plan.label or "", math.floor(plan.limit * 100 + 0.5))),
-      "the fight's length is a setting (/eqn fight). Drinking between fights isn't counted.")
+      "the fight's length is a setting (/eqt fight). Drinking between fights isn't counted.")
   end
   add("weights", "Stat weights", DIM .. "per point|r", DIM .. "as the numbers they move|r", {
     Step(1, "Give yourself a few more points of one stat."),

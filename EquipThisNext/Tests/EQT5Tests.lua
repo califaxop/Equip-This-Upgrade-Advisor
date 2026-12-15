@@ -107,6 +107,33 @@ T.Test("5.0: the slider mixes the verdict; the numbers stay apart", function()
   ns.Bridge.SetBuild("damage"); T.Eq(ns.Display.BuildMix(), "all damage")
 end)
 
+T.Test("6.0.1: every /eqn command works under /eqt; /eqt help lists them; /eqn still works", function()
+  local ns = loadEQT(nil)
+  local function run(slash, msg) PRINTS = {}; SlashCmdList[slash](msg); return table.concat(PRINTS, " / ") end
+  for _, c in ipairs({ "status", "char", "gear", "weights", "abilities", "defense", "sheet", "bench", "talents", "buffs", "probe heal", "slot 1", "measure last", "fight 200", "role auto" }) do
+    local out = run("EQUIPTHIS", c)
+    T.Ok(#PRINTS > 0 and not out:find("no such command", 1, true), "/eqt " .. c .. ": " .. out)
+    T.Ok(not out:find("error:", 1, true), "/eqt " .. c .. " ran without errors: " .. out)
+  end
+  T.Ok(run("EQUIPTHIS", "slot 1"):find("slot 1", 1, true), "/eqt slot 1: one slot's item")
+  local fl = run("EQUIPTHIS", "fight"); T.Ok(fl:find("210s", 1, true), "/eqt fight 200 set the slider (30 s steps): " .. fl)
+  T.Eq(ns.db.fightLength, 210, "Mana needs to last")
+  run("EQUIPTHIS", "role tank"); T.Ok(ns.Bridge.IsTank(), "/eqt role tank ticks I tank, and it sticks")
+  T.Ok(run("EQUIPTHIS", "role"):find("tanking", 1, true), "still tanking after a refresh")
+  run("EQUIPTHIS", "role notank"); T.Ok(not ns.Bridge.IsTank(), "/eqt role notank unticks it")
+  local pvp = ns.db.pvp; run("EQUIPTHIS", "pvp"); T.Eq(ns.db.pvp, not pvp, "/eqt pvp turns the setting")
+  run("EQUIPTHIS", "pvp")
+  -- /eqt's own words keep their meaning: item is the full working, report the submit window
+  T.Ok(#run("EQUIPTHIS", "item |cff0070dd|Hitem:1008::::::::42|h[Ring of Procs]|h|r") > 0, "/eqt item: the full working")
+  local help = run("EQUIPTHIS", "help")
+  for _, w in ipairs({ "/eqt measure", "/eqt probe heal", "/eqt weights", "/eqt slot", "/eqt bug" }) do T.Ok(help:find(w, 1, true), "help lists " .. w) end
+  T.Ok(not help:find("/eqn ", 1, true) or help:find("also under /eqn", 1, true), "help lines say /eqt")
+  T.Ok(run("EQUIPTHIS", "nosuchword"):find("no such command", 1, true), "an unknown word says so")
+  T.Ok(#run("EQUIPTHISNEXT", "weights") > 0, "/eqn weights still works")
+  T.Ok(run("EQUIPTHISNEXT", "nosuchword"):find("/eqt status", 1, true), "/eqn with an unknown word lists the commands")
+  T.Eq(ns.Engine.errors.count, 0)
+end)
+
 T.Test("5.0: settings window, commands, quest rewards", function()
   local ns = loadEQT(nil)
   local okO, eO = pcall(ns.OpenOptions)

@@ -37,7 +37,7 @@ function AI.Cooldown(text)
   if unit:find("^min") then return n * 60 elseif unit:find("^sec") then return n end
 end
 
--- confirmed: { [part name] = true } for parts a measurement (/eqn measure) agreed with
+-- confirmed: { [part name] = true } for parts a measurement (/eqt measure) agreed with
 function AI.Interpret(profile, talents, confirmed)
   local G = ns.GENERATED or {}
   local A = profile.abilities or {}

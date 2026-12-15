@@ -15,7 +15,7 @@ model below. Phase 3 (5.3.0) covers the rotations learned from your fights. Phas
 and spec ("Classes and specs").
 
 The assumptions that touch a character's numbers are listed with each comparison
-(`Evaluator.Assumptions`). They show on the tooltip with Shift ("Assumed: ...") and in `/eqn model`,
+(`Evaluator.Assumptions`). They show on the tooltip with Shift ("Assumed: ...") and in `/eqt model`,
 so none of them is silent.
 
 **Forever's UI files.** Forever's client loads `Camelot/PaperDollFrame.lua` first, then
@@ -176,7 +176,7 @@ included since 5.3.0). They're only mixed into the verdict.
 |---|---|
 | Mana per Intellect: 15 | Documented by Forever's UI (`MANA_PER_INTELLECT`; over `INTELLECT_BREAK`) |
 | Regen while casting: the sheet's (`GetManaRegen`); Spirit's share per point: `GetManaRegenFromSpirit` / Spirit × casting / base | Verified (read); proportional per point: Assumed |
-| Over a fight of N seconds (180 by default, `/eqn fight`) you spend your pool plus regen; a rotation that costs more is cast that much less | Assumed (the fight length); not applied to a rotation learned from your own fights |
+| Over a fight of N seconds (180 by default, `/eqt fight`) you spend your pool plus regen; a rotation that costs more is cast that much less | Assumed (the fight length); not applied to a rotation learned from your own fights |
 
 ## Item procs and use effects
 
@@ -212,7 +212,7 @@ included since 5.3.0). They're only mixed into the verdict.
 | Formula | Class |
 |---|---|
 | Weapon strikes: "N% weapon damage" from the spell's own description (the game resolves your talents into it), else game data; cooldown from the tooltip, else game data | Verified (read); each says its source |
-| Windfury Weapon: its chance, extra attacks and attack power from its description | Verified in Forever (0.4.0 test, `/eqn measure` agreed) |
+| Windfury Weapon: its chance, extra attacks and attack power from its description | Verified in Forever (0.4.0 test, `/eqt measure` agreed) |
 | Other physical abilities: your weapon's damage + AP at a normalized speed (1H 2.4, 2H 3.3, dagger 1.7, ranged 2.8), on the special attack table | Inferred (TBC's normalization; not confirmed for Forever). Shown as an assumption |
 | How often each is used: learned from your fights, else Warcraft Logs, else on cooldown | See "Learned rotations" |
 
@@ -223,18 +223,18 @@ ability's and spell's casts per second of fighting are learned, per class and ta
 
 | Behaviour | Class |
 |---|---|
-| Damage and healing per spell, per fight: `C_DamageMeter.GetCombatSessionSourceFromID` (types 0, 2) | Verified in Forever (read since 0.4.x; `/eqn measure` agreed with the model) |
+| Damage and healing per spell, per fight: `C_DamageMeter.GetCombatSessionSourceFromID` (types 0, 2) | Verified in Forever (read since 0.4.x; `/eqt measure` agreed with the model) |
 | Casts = the spell's damage / the model's damage per cast, for that fight's character | Inferred (the model's per-cast damage is itself classified above) |
 | "Fighting" time = combat time × auto-attack uptime (measured auto-attack damage / the model's) | Inferred: the model is always attacking, so rates are on its footing |
 | Each fight learned with its own character, averaged weighted by fighting time | Inferred (5.3.0; was: damage added up over levels and divided by today's damage per cast) |
 | Enemies in a fight: `C_DamageMeter.GetCombatSessionFromID(id, 10)` (EnemyDamageTaken), sources with damage | Verified in Forever (5.3.0 test: one enemy and a pack told apart) |
 | More than one enemy took damage: the fight is left out | Inferred: area spells hit each enemy, so their rate per target comes out high. Anyone's damage counts, so in a group an enemy others hit counts too (cautious: fewer fights are learned from) |
-| Enemy count unreadable: learned from as before, and counted ("enemies unread" in `/eqn model`) | Assumed one target. Never silent |
-| Melee and ranged: an auto-attack reading under 0.15 (`MIN_UPTIME`): left out | Assumed (tuning): only fights with almost no melee (kiting). The melee model has no target armor and the run-in counts as not attacking, so normal fights read well under 1: 38-75 % in the 5.3.0 test (13 fights), and 0.5, then 0.3, left out normal fights. `/eqn model` shows the latest 10 readings |
-| The target's armor isn't modelled (PvE): the reading counts it as time not attacking | Inferred, tested: spells' learned rates come out high by 1 / (1 − the armor's reduction), physical ones as played, so the share of damage each part has is your fights' own (`Phase3Tests`, armor 0 / 30 / 45 %). Verdicts follow those shares, so they aren't affected; the casts a minute shown for spells and the DPS total are (`/eqn model` says so). Correcting the spell rates alone would undervalue spell power; a mob armor value would be assumed (it isn't read) |
+| Enemy count unreadable: learned from as before, and counted ("enemies unread" in `/eqt model`) | Assumed one target. Never silent |
+| Melee and ranged: an auto-attack reading under 0.15 (`MIN_UPTIME`): left out | Assumed (tuning): only fights with almost no melee (kiting). The melee model has no target armor and the run-in counts as not attacking, so normal fights read well under 1: 38-75 % in the 5.3.0 test (13 fights), and 0.5, then 0.3, left out normal fights. `/eqt model` shows the latest 10 readings |
+| The target's armor isn't modelled (PvE): the reading counts it as time not attacking | Inferred, tested: spells' learned rates come out high by 1 / (1 − the armor's reduction), physical ones as played, so the share of damage each part has is your fights' own (`Phase3Tests`, armor 0 / 30 / 45 %). Verdicts follow those shares, so they aren't affected; the casts a minute shown for spells and the DPS total are (`/eqt model` says so). Correcting the spell rates alone would undervalue spell power; a mob armor value would be assumed (it isn't read) |
 | A talent with fewer points than before: the averages start over; the old rotation is used until 10 new fights learn a new one | Inferred (a respec within the same tree). Talents not read are never taken for a respec |
 | Learned from 10 fights (8 before 5.3.2), again every 3; older fights count half past 60 | Assumed (tuning) |
-| Retrain (5.3.2): this spec's fight log, learned rotation and `/eqn measure` measurements are forgotten; the default rotation until learned again | Your choice |
+| Retrain (5.3.2): this spec's fight log, learned rotation and `/eqt measure` measurements are forgotten; the default rotation until learned again | Your choice |
 | A log from before 5.3.0 (damage totals): replaced; the rotation learned from it is kept until relearned | Its totals can't be split back into fights |
 | Abilities you started using while leveling count as unused in the fights before | Assumed; the halving past 60 fights lets it fade |
 
@@ -313,7 +313,7 @@ low before learning; learning doesn't add those spells either.
   the target's armor, misses and time not attacking are in it. The model's number is before armor.
 - **Healing** is Blizzard's meter's `totalAmount` for your spells. Whether it leaves out overhealing
   (`overkillAmount`, assumed to be overhealing) isn't confirmed in game; Warcraft Logs' healing does.
-  `/eqn probe heal` shows both. Healing that couldn't be read (hidden) is unavailable, never 0.
+  `/eqt probe heal` shows both. Healing that couldn't be read (hidden) is unavailable, never 0.
 - **Places** come from `GetInstanceInfo`'s instance type and `ENCOUNTER_START` (Forever's API docs;
   not checked in game before 6.0.1). A raid boss is a raid fight with an encounter on; a dungeon boss
   stays "dungeon". Fights before 6.0.1 are "unknown".
@@ -325,7 +325,7 @@ low before learning; learning doesn't add those spells either.
   Shamans can tank on Forever but Warcraft Logs logs them as damage dealers or healers, and no log
   shows one tanking: in the 200 raid kills pulled no shaman took more than 6% of a fight's melee swings,
   and in 283 endgame dungeon reports of the last 30 days (709 shamans) none took the most melee damage
-  (at most 13%, third most). So there are no shaman tank numbers. A shaman is treated as a tank with `/eqn role tank`.
+  (at most 13%, third most). So there are no shaman tank numbers. A shaman is treated as a tank with `/eqt role tank`.
 - **Openers**: casts within 2.5 s before combat count with the fight when the fight has that spell's
   damage or healing and no fight ended in those seconds.
 - **How sure**: rotation and damage/healing are the standard error of their mean over recent fights

@@ -92,7 +92,7 @@ T.Test("M4b: an Enhancement shaman's spells aren't guessed: counted once /eqn me
   local res = Ev.Compare(ctx, { link = "item:1", itemID = 1, name = "Ring", loaded = true, equipLoc = "INVTYPE_FINGER", classID = 4, subclassID = 0,
     canUse = true, effects = {}, modeled = {}, stats = { ITEM_MOD_SPELL_POWER_SHORT = 10 } })
   local said
-  for _, r in ipairs(res.reasons) do if r:find("/eqn measure") then said = true end end
+  for _, r in ipairs(res.reasons) do if r:find("/eqt measure") then said = true end end
   T.Ok(said, "the reason says how to count them")
 end) end)
 

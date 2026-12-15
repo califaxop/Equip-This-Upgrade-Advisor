@@ -69,7 +69,6 @@ local HELP = {
   "/eqt welcome - the welcome window again (how Equip This! learns how you play)",
   "/eqt model - your character as Equip This! sees it: damage parts, rotation, threat, PvP, effective health",
   "/eqt breakdown [section] - Model Breakdown on your character panel (open the panel first); /eqt breakdown probe - how it joined the panel",
-  "/eqn - the engine's diagnostics (/eqn measure, /eqn abilities, /eqn weights, /eqn dump...)",
 }
 
 SLASH_EQUIPTHIS1, SLASH_EQUIPTHIS2 = "/equipthis", "/eqt"
@@ -96,8 +95,13 @@ SlashCmdList.EQUIPTHIS = function(msg)
     ns.ModelBreakdown.Command(rest)
   elseif cmd == "help" then
     for _, h in ipairs(HELP) do ns.Print(h) end
-  else
+    ns.Print("The engine's checks (also under /eqn, as before):")
+    for _, h in ipairs(Diag and Diag.HELP or {}) do ns.Print(h) end
+  elseif cmd == "" then
     local ok, e = pcall(ns.OpenOptions)
     if not ok then ns.Print("settings error: " .. tostring(e)) end
+  elseif not (Diag and Diag.Run(cmd, rest)) then
+    -- (6.0.1: every /eqn command works under /eqt)
+    ns.Print("/eqt " .. cmd .. ": no such command. /eqt help lists them.")
   end
 end
