@@ -518,18 +518,22 @@ T.Test("5.7.1: the tooltip's hit cap line: how much more hit you need, and what 
   OUT("    " .. tostring(plain(want)) .. " / " .. tostring(c.hitBase and c.hitBase.kind))
 end)
 
-T.Test("5.7.1: the tooltip's enchant line: Enchanted: what it is and what it's worth; with yours instead", function()
+T.Test("5.7.1: the tooltip's enchant lines: what each enchant adds for your build, only when one's in the picture", function()
   local ns = loadEQT(nil)
   local D = ns.Display
   local function plain(s) return (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
-  T.Eq(plain(D.EnchantLines({ pct = 4.2, enchants = { same = true, yours = "Stamina +10", own = "Stamina +10" } })[1]), "Enchanted: Stamina +10 (the same as yours)")
-  T.Eq(plain(D.EnchantLines({ pct = 4.2, enchants = { same = true, yours = "Stamina +10" } })[1]), "Enchanted: Stamina +10 (yours, kept on it)")
-  local L = D.EnchantLines({ pct = 4.2, enchants = { own = "Hit +2%", yours = "Stamina +10", ownPct = 4.2, yoursPct = 2 } })
-  T.Eq(plain(L[1]), "Enchanted: Hit +2% (yours: Stamina +10)"); T.Eq(plain(L[2]), "With your Stamina +10 instead: Upgrade +2.0%")
-  T.Eq(plain(D.EnchantLines({ enchants = { own = "Hit +2%", yours = "Stamina +10", ownPct = 1, yoursPct = -0.3 } })[2]), "With your Stamina +10 instead: Sidegrade -0.3%")
-  local one = D.EnchantLines({ pct = -0.4, enchants = { own = "Stamina +5 and Armor +40", ownPct = -0.4, yoursPct = -0.6 } })
-  T.Eq(#one, 1); T.Eq(plain(one[1]), "Enchanted: Stamina +5 and Armor +40 (worth +0.2% of this; you have none there)")
-  T.Eq(plain(D.EnchantLines({ pct = 1, enchants = { own = "Crusader", yours = "Stamina +10", uncounted = "Crusader" } })[1]),
-    "Enchanted: Crusader (not counted: judged with your Stamina +10)")
-  T.Eq(#D.EnchantLines({ pct = 1 }), 0, "no enchants: no line")
+  T.Eq(plain(D.EnchantLines({ enchants = { own = "Stamina +5 and Armor +40", ownWorth = 0.2 } })[1]),
+    "Enchanted with [Stamina +5 and Armor +40]: +0.2% for your build")
+  local L = D.EnchantLines({ enchants = { own = "Hit +2%", yours = "Stamina +10", ownWorth = 1.5, yoursWorth = 0.6 } })
+  T.Eq(plain(L[1]), "Enchanted with [Hit +2%]: +1.5% for your build")
+  T.Eq(plain(L[2]), "If enchanted with [Stamina +10] (yours) instead: +0.6% for your build")
+  T.Eq(plain(D.EnchantLines({ enchants = { same = true, own = "Stamina +10", yours = "Stamina +10", yoursWorth = 0.6 } })[1]),
+    "Enchanted with [Stamina +10] (the same as yours): +0.6% for your build")
+  T.Eq(plain(D.EnchantLines({ enchants = { yours = "Stamina +10", yoursWorth = 0.6 } })[1]), "If enchanted with [Stamina +10] (yours): +0.6% for your build")
+  local u = D.EnchantLines({ enchants = { own = "Crusader", uncounted = "Crusader", yours = "Stamina +10", yoursWorth = 0.6 } })
+  T.Eq(plain(u[1]), "Enchanted with [Crusader]: not counted"); T.Eq(plain(u[2]), "If enchanted with [Stamina +10] (yours) instead: +0.6% for your build")
+  T.Eq(#D.EnchantLines({ pct = 1 }), 0, "no enchant in the picture: no line")
+  -- from a comparison: the worths are the item with the enchant vs bare
+  local B = ns.Bridge
+  T.Ok(B.SAME == 0.5)
 end)

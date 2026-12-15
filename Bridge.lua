@@ -305,10 +305,16 @@ function B.Compare(link)
   end
   if b.carry and b.carry[1] then c.enchant = tostring(b.carry[1]):gsub("^Enchanted: ", "") end
   -- (5.7.1) the verdict with each enchant: "With the same enchant", or "With its ..." / "With your ..."
+  -- (each enchant's worth: the item with it vs the item bare, in your build's score)
   local en = b.enchant
   if en then
-    c.enchants = { same = en.same, own = en.own, yours = en.yours, uncounted = en.uncounted, ownPct = c.pct,
-      yoursPct = en.alt and mix(en.alt) or nil }
+    local bare = en.bare and mix(en.bare)
+    c.enchants = { same = en.same, own = en.own, yours = en.yours, uncounted = en.uncounted }
+    if bare then
+      if en.own and not en.uncounted and not en.same then c.enchants.ownWorth = c.pct - bare end
+      local withYours = en.alt and mix(en.alt) or ((not en.own or en.same or en.uncounted) and c.pct) or nil
+      if en.yours and withYours then c.enchants.yoursWorth = withYours - bare end
+    end
   end
   if item and item.effects and #item.effects > 0 then c.unread = table.concat(item.effects, " | ") end
   return c

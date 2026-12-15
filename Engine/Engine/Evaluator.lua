@@ -953,15 +953,15 @@ function Ev.Evaluate(ctx, changes, label, notes, extra)
 end
 
 -- (5.7.1) Enchants. Blizzard's item stats leave them out, and the ones you wear are in your sheet: by
--- default yours stay (as if you put the same enchant on the new item: "With the same enchant"). An
--- item with an enchant of its own that isn't yours is judged as it is, its enchant in and yours out
--- ("With its ..."), with yours on it as the other choice ("With your ..."). An enchant whose line isn't
--- plain stats (a proc, a rune) can't be weighed: the default, and said so. opt.enchant =
--- { same, own, yours, alt (the option with yours), uncounted (its enchant's name) }.
+-- default yours stay (as if you put the same enchant on the new item). An item with an enchant of its
+-- own that isn't yours is judged as it is, its enchant in and yours out. Each enchant's worth is the
+-- item with it vs the item bare (no enchant): opt.enchant = { own, yours, same, uncounted, alt (the
+-- item with yours, when its own differs), bare (the item with none) }. An enchant whose line isn't
+-- plain stats (a proc, a rune) can't be weighed: the default, and said so.
 function Ev.EnchantOptions(ctx, changes, label, notes, candidate)
   local IT = ns.ItemText
   local eq = ctx.profile.equipment.slots
-  local mine, names, mineUnread = {}, {}, nil
+  local mine, names, mineRead = {}, {}, true
   for slot in pairs(changes) do
     local old = eq[slot]
     local name = old and not old.empty and old.enchantText and IT.EnchantName(old.enchantText)
@@ -969,7 +969,7 @@ function Ev.EnchantOptions(ctx, changes, label, notes, candidate)
       names[#names + 1] = name
       local st = IT.EnchantStats(old.enchantText)
       -- (a proc enchant you wear isn't in the models either: nothing of it to take out)
-      if st then for k, v in pairs(st) do mine[k] = (mine[k] or 0) + v end else mineUnread = name end
+      if st then for k, v in pairs(st) do mine[k] = (mine[k] or 0) + v end else mineRead = false end
     end
   end
   local yours = #names > 0 and table.concat(names, " + ") or nil
@@ -977,13 +977,24 @@ function Ev.EnchantOptions(ctx, changes, label, notes, candidate)
   if base.status ~= "ok" then return base end
   local own = candidate and candidate.enchantText and IT.EnchantName(candidate.enchantText)
   if own == "" then own = nil end
+  if not own and not yours then return base end
+  -- the item bare: yours taken out (when it's read)
+  local bare
+  if yours and mineRead and next(mine) then
+    local minus = {}
+    for k, v in pairs(mine) do minus[k] = -v end
+    bare = Ev.Evaluate(ctx, changes, label, notes, minus)
+    if bare.status ~= "ok" then bare = nil end
+  elseif not yours then
+    bare = base
+  end
   if not own or own == yours then
-    base.enchant = yours and { same = true, yours = yours, own = own } or nil
+    base.enchant = { same = own ~= nil, yours = yours, bare = bare }
     return base
   end
   local ownStats = IT.EnchantStats(candidate.enchantText)
   if not ownStats then
-    base.enchant = { own = own, yours = yours, uncounted = own }
+    base.enchant = { own = own, yours = yours, uncounted = own, bare = bare }
     return base
   end
   local extra = {}
@@ -991,7 +1002,7 @@ function Ev.EnchantOptions(ctx, changes, label, notes, candidate)
   for k, v in pairs(mine) do extra[k] = (extra[k] or 0) - v end
   local asIs = Ev.Evaluate(ctx, changes, label, notes, extra)
   if asIs.status ~= "ok" then return base end
-  asIs.enchant = { own = own, yours = yours, alt = base, mineUnread = mineUnread }
+  asIs.enchant = { own = own, yours = yours, alt = yours and base or nil, bare = bare }
   return asIs
 end
 

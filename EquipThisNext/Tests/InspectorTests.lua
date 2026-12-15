@@ -615,13 +615,15 @@ T.Test("5.7.1: enchants: read from their line; an item's own enchant is weighed 
   local function helm(ench) return { itemID = 51, name = "New Helm", link = "new" .. tostring(ench), loaded = true, equipLoc = "INVTYPE_HEAD", stats = {}, enchantText = ench } end
   local same = Ev.Compare(ctx, helm("Stamina +10")).best
   T.Ok(same.enchant and same.enchant.same, "the same enchant")
+  T.Ok(same.enchant.bare and same.enchant.bare.delta.STA == -10, "the item bare: your Stamina out")
   local none = Ev.Compare(ctx, helm(nil)).best
-  T.Ok(none.enchant and none.enchant.same, "none on it: yours goes on it")
+  T.Ok(none.enchant and not none.enchant.same and none.enchant.yours == "Stamina +10", "none on it: yours goes on it")
   T.Eq(none.delta.STA, nil, "yours stays: no Stamina lost")
   local other = Ev.Compare(ctx, helm("Hit +2%")).best
   T.Eq(other.enchant.own, "Hit +2%"); T.Eq(other.enchant.yours, "Stamina +10")
   T.Eq(other.delta.HIT_PCT, 2, "its hit in"); T.Eq(other.delta.STA, -10, "your Stamina out")
   T.Ok(other.enchant.alt and other.enchant.alt.delta.HIT_PCT == nil, "the other choice: with yours")
+  T.Ok(other.enchant.bare and other.enchant.bare.delta.HIT_PCT == nil and other.enchant.bare.delta.STA == -10, "bare: neither")
   T.Near(other.hitCap.have - Ev.HitCap(ctx).have, 2, 1e-6, "the hit cap line sees its enchant")
   local proc = Ev.Compare(ctx, helm("Crusader")).best
   T.Eq(proc.enchant.uncounted, "Crusader", "a proc enchant: said, not weighed")

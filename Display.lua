@@ -97,34 +97,30 @@ function D.Lines(link)
   return L, c
 end
 
--- (5.7.1) the item's enchant, on a line of its own: what it is and what it's worth.
---   the same as yours (or none on it): "Enchanted: Stamina +10 (the same as yours)"
---   its own, none on yours:           "Enchanted: Stamina +5 and Armor +40 (worth +0.2% of this; you have none there)"
---   its own, a different one on yours: "Enchanted: Hit +2% (yours: Stamina +10)" and
---                                      "With your Stamina +10 instead: Upgrade +2.0%"
---   one that isn't plain stats (a proc, a rune): "Enchanted: Crusader (not counted: judged with your Stamina +10)"
-function D.VerdictWord(p)
-  p = p or 0
-  if math.abs(p) < B.SAME then return GREY .. format("Sidegrade %+.1f%%", p) .. "|r" end
-  return (p > 0 and GREEN .. "Upgrade" or RED .. "Downgrade") .. format(" %+.1f%%", p) .. "|r"
+-- (5.7.1) enchants, only when one is in the picture: what each adds for your build (the item with it
+-- vs the item with none).
+--   on it:           "Enchanted with [Stamina +5 and Armor +40]: +0.2% for your build"
+--   yours, not on it: "If enchanted with [Stamina +10] (yours) instead: +0.6% for your build"
+--   the same as yours: "Enchanted with [Stamina +10] (the same as yours): +0.6% for your build"
+--   can't be weighed: "Enchanted with [Crusader]: not counted"
+local function worth(v)
+  if not v then return GREY .. "not counted|r" end
+  return (v > 0.05 and GREEN or (v < -0.05 and RED or GREY)) .. format("%+.1f%%", v) .. "|r" .. GREY .. " for your build|r"
 end
 function D.EnchantLines(c)
   local L, e = {}, c.enchants
-  if not e then
-    if c.enchant then L[1] = GREY .. "Enchanted: " .. c.enchant .. " (yours, kept on it)|r" end
-    return L
-  end
-  local E = GOLD .. "Enchanted:|r " .. GREY
+  if not e then return L end
+  local function br(n) return "[" .. n .. "]" end
   if e.same then
-    L[1] = E .. (e.own or e.yours) .. (e.own and " (the same as yours)" or " (yours, kept on it)") .. "|r"
+    L[1] = GREY .. "Enchanted with " .. br(e.yours) .. " (the same as yours):|r " .. worth(e.yoursWorth)
   elseif e.uncounted then
-    L[1] = E .. e.uncounted .. " (not counted" .. (e.yours and (": judged with your " .. e.yours) or "") .. ")|r"
+    L[1] = GREY .. "Enchanted with " .. br(e.uncounted) .. ":|r " .. worth(nil)
+    if e.yours then L[2] = GREY .. "If enchanted with " .. br(e.yours) .. " (yours) instead:|r " .. worth(e.yoursWorth) end
+  elseif e.own then
+    L[1] = GREY .. "Enchanted with " .. br(e.own) .. ":|r " .. worth(e.ownWorth)
+    if e.yours then L[2] = GREY .. "If enchanted with " .. br(e.yours) .. " (yours) instead:|r " .. worth(e.yoursWorth) end
   elseif e.yours then
-    L[1] = E .. e.own .. " (yours: " .. e.yours .. ")|r"
-    if e.yoursPct then L[2] = GREY .. "With your " .. e.yours .. " instead:|r " .. D.VerdictWord(e.yoursPct) end
-  else
-    local worth = (e.ownPct or 0) - (e.yoursPct or 0)
-    L[1] = E .. e.own .. format(" (worth %+.1f%% of this; you have none there)", worth) .. "|r"
+    L[1] = GREY .. "If enchanted with " .. br(e.yours) .. " (yours):|r " .. worth(e.yoursWorth)
   end
   return L
 end
