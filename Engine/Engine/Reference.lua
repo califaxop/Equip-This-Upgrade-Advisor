@@ -75,15 +75,73 @@ function Ref.Benchmark(key, context)
   return b and b[context or "raid"]
 end
 
--- a spec's damage split in pulls of 2-3 ("small") or 4+ ("large") enemies, or nil
-function Ref.PackRotation(key, profile)
-  local r = ns.PACK_ROTATIONS and ns.PACK_ROTATIONS[key]
-  return r and r[profile]
+-- (Data/Benchmarks.lua keeps pack rotations and setups as compact strings; decoded here on first use,
+-- for the asking spec only, and kept)
+local decoded = {}
+local function split(str, sep)
+  local out = {}
+  if not str or str == "" then return out end
+  for part in (str .. sep):gmatch("(.-)" .. sep:gsub("%p", "%%%0")) do out[#out + 1] = part end
+  return out
+end
+local function perf(n, v)
+  n, v = tonumber(n), tonumber(v)
+  return n and v and { n = n, vsMedian = v } or nil
+end
+function Ref.DecodePack(str)
+  if type(str) ~= "string" then return str end
+  local players, fights, list = str:match("^(%d+)|(%d+)|(.*)$")
+  if not players then return nil end
+  local out = { players = tonumber(players), fights = tonumber(fights), damage = {} }
+  for _, a in ipairs(split(list, ";")) do
+    local f = split(a, ":")
+    out.damage[#out.damage + 1] = { name = f[1], share = tonumber(f[2]), cpm = tonumber(f[3]) }
+  end
+  return out
+end
+function Ref.DecodeSetup(raw)
+  if type(raw) ~= "table" or type(raw.weapons) ~= "string" then return raw end
+  local out = { players = raw.players, weapons = {}, items = {}, sets = {} }
+  for _, w in ipairs(split(raw.weapons, ";")) do
+    local f = split(w, ":")
+    out.weapons[#out.weapons + 1] = { setup = f[1], share = tonumber(f[2]), perf = perf(f[3], f[4]) }
+  end
+  for _, sl in ipairs(split(raw.items, ";")) do
+    local slot, list = sl:match("^(%a+)=(.*)$")
+    if slot then
+      out.items[slot] = {}
+      for _, it in ipairs(split(list, ",")) do
+        local f = split(it, ":")
+        out.items[slot][#out.items[slot] + 1] = { id = tonumber(f[1]), share = tonumber(f[2]), perf = perf(f[3], f[4]) }
+      end
+    end
+  end
+  for _, st in ipairs(split(raw.sets, ";")) do
+    local f = split(st, ":")
+    out.sets[#out.sets + 1] = { id = tonumber(f[1]), pieces = tonumber(f[2]), share = tonumber(f[3]), perf = perf(f[4], f[5]) }
+  end
+  return out
 end
 
--- a spec's weapon setups, common items per slot and set bonuses (Data/Benchmarks.lua's SETUPS), or nil
+-- a spec's damage split in pulls of 2-3 ("small") or 4+ ("large") enemies:
+-- { players, fights, damage = { { name, share, cpm } } }, or nil
+function Ref.PackRotation(key, profile)
+  local r = ns.PACK_ROTATIONS and ns.PACK_ROTATIONS[key]
+  if not r or not r[profile] then return nil end
+  local k = "pack:" .. key .. ":" .. profile
+  if decoded[k] == nil or decoded[k].raw ~= r[profile] then decoded[k] = { raw = r[profile], v = Ref.DecodePack(r[profile]) } end
+  return decoded[k].v
+end
+
+-- a spec's weapon setups, common items per slot and set bonuses: { players, weapons = { { setup,
+-- share, perf } }, items = { [slot] = { { id, share, perf } } }, sets = { { id, pieces, share, perf } } }
+-- (perf = { n, vsMedian } or nil), or nil
 function Ref.Setup(key)
-  return ns.SETUPS and ns.SETUPS[key]
+  local r = ns.SETUPS and ns.SETUPS[key]
+  if not r then return nil end
+  local k = "setup:" .. key
+  if decoded[k] == nil or decoded[k].raw ~= r then decoded[k] = { raw = r, v = Ref.DecodeSetup(r) } end
+  return decoded[k].v
 end
 
 -- (6.0 M5) keep only your class's reference data: the other classes' rows are never read (borrowing

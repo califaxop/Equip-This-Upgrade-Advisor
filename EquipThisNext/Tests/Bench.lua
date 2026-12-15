@@ -60,7 +60,7 @@ for _, part in ipairs({ "spells", "itemProcs", "physical", "threat", "imbues" })
 end
 -- after pruning to one class (at login)
 collectgarbage("collect"); local m0 = collectgarbage("count")
-ns.AbilityInterpreter.PruneToClass("SHAMAN")
+ns.AbilityInterpreter.PruneToClass("SHAMAN"); ns.Reference.Prune("SHAMAN")
 collectgarbage("collect")
 P("pruned to one class at login (shaman): %.0f KB freed", m0 - collectgarbage("count"))
 local f = io.open(ROOT .. "Tests/bench_report.txt", "w"); f:write(table.concat(out, "\n") .. "\n"); f:close()

@@ -276,10 +276,11 @@ def write(meta, bench, prot, setup):
          "--   (healers: effective healing a second); context raid (boss kills), single / small (2-3) /",
          "--   large (4+): pulls by their enemy count (level 55-60 dungeons and raid trash). Each player",
          "--   counts once (the median of their fights). P25-P75 need %d players, P90 %d." % (MIN_N, MIN_N90),
-         "-- PACK_ROTATIONS[key].small/large = { players, fights, damage = { { name, share, cpm } } }",
-         "-- SETUPS[key] = { players, weapons = { { setup, share, perf } }, items = { [slot] = { { itemID, share, perf } } },",
-         "--   sets = { { setID, pieces, share, perf } } }. share: of the spec's raiders (popularity); perf, kept",
-         "--   apart: the median damage of those players against the spec's median, and how many (n >= %d)." % MIN_N,
+         "-- PACK_ROTATIONS[key].small/large = \"players|fights|name:share:cpm;...\"",
+         "-- SETUPS[key] = { players, weapons = \"setup:share:n:vsMedian;...\", items = \"slot=itemID:share:n:vsMedian,...;...\",",
+         "--   sets = \"setID:pieces:share:n:vsMedian;...\" }. share: of the spec's raiders (popularity); n:vsMedian, kept",
+         "--   apart and only with n >= %d: the median damage of those players against the spec's median (performance)." % MIN_N,
+         "-- (strings: Reference.lua decodes your spec's on first use)",
          "local _, ns = ...", ""]
     L.append("ns.REFERENCE_META = { version = %d, built = \"%s\", source = \"%s\", game = \"WoW: Forever\"," % (
         meta["version"], meta["built"], meta["source"]))
@@ -301,26 +302,29 @@ def write(meta, bench, prot, setup):
         L.append('  ["%s"] = { %s },' % (sk, ", ".join(parts)))
     L.append("}")
     L.append("")
+    # (pack rotations and setups as compact strings, decoded by Reference.lua on first use for your
+    # spec only: as tables they took ~360 KB of Lua memory for all 27 specs)
+    def perf_s(p):
+        return "" if not p else "%d:%.2f" % p
     L.append("ns.PACK_ROTATIONS = {")
     for sk in sorted(prot):
-        L.append('  ["%s"] = {' % sk)
+        parts = []
         for b in ("small", "large"):
             r = prot[sk].get(b)
             if r:
-                L.append('    %s = { players = %d, fights = %d, damage = { %s } },' % (b, r["players"], r["fights"], ", ".join(
-                    '{ name = "%s", share = %.4f%s }' % (n.replace('"', '\\"'), s, ", cpm = %.2f" % c if c else "") for n, s, c in r["damage"])))
-        L.append("  },")
+                parts.append('%s = "%d|%d|%s"' % (b, r["players"], r["fights"], ";".join(
+                    "%s:%.4f:%s" % (n.replace(":", " ").replace(";", " ").replace('"', ""), sh, "%.2f" % c if c else "") for n, sh, c in r["damage"])))
+        L.append('  ["%s"] = { %s },' % (sk, ", ".join(parts)))
     L.append("}")
     L.append("")
     L.append("ns.SETUPS = {")
     for sk in sorted(setup):
         o = setup[sk]
-        L.append('  ["%s"] = { players = %d,' % (sk, o["players"]))
-        L.append("    weapons = { %s }," % ", ".join('{ setup = "%s", share = %.2f%s }' % (w, s, perf_lua(p)) for w, s, p in o["weapons"]))
-        L.append("    items = { %s }," % ", ".join("%s = { %s }" % (slot, ", ".join("{ id = %d, share = %.2f%s }" % (i, s, perf_lua(p)) for i, s, p in lst))
-                                                for slot, lst in sorted(o["items"].items()) if lst))
-        L.append("    sets = { %s }," % ", ".join("{ id = %d, pieces = %d, share = %.2f%s }" % (s, k, sh, perf_lua(p)) for s, k, sh, p in o["sets"]))
-        L.append("  },")
+        weapons = ";".join("%s:%.2f:%s" % (w, sh, perf_s(p)) for w, sh, p in o["weapons"])
+        items = ";".join("%s=%s" % (slot, ",".join("%d:%.2f:%s" % (i, sh, perf_s(p)) for i, sh, p in lst))
+                         for slot, lst in sorted(o["items"].items()) if lst)
+        sets = ";".join("%d:%d:%.2f:%s" % (sid, k, sh, perf_s(p)) for sid, k, sh, p in o["sets"])
+        L.append('  ["%s"] = { players = %d, weapons = "%s", items = "%s", sets = "%s" },' % (sk, o["players"], weapons, items, sets))
     L.append("}")
     path = os.path.join(ROOT, "EquipThisNext", "Data", "Benchmarks.lua")
     open(path, "w", newline="\n").write("\n".join(L) + "\n")
@@ -328,7 +332,7 @@ def write(meta, bench, prot, setup):
 
 
 def mtime(p):
-    return datetime.datetime.utcfromtimestamp(os.path.getmtime(p)).strftime("%Y-%m-%d")
+    return datetime.datetime.fromtimestamp(os.path.getmtime(p), datetime.timezone.utc).strftime("%Y-%m-%d")
 
 
 def main():
@@ -349,7 +353,7 @@ def main():
     days = int(os.environ.get("DAYS", "21"))
     rmeta.update(pulled=mtime(raids_path), days=days)
     pmeta.update(pulled=mtime(packs_path) if packs else "none", days=days)
-    meta = {"version": 1, "built": datetime.datetime.utcnow().strftime("%Y-%m-%d"), "source": "forever.warcraftlogs.com",
+    meta = {"version": 1, "built": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d"), "source": "forever.warcraftlogs.com",
             "raids": rmeta, "packs": pmeta}
     path = write(meta, bench, prot, setup)
     # quality report (stdout only)

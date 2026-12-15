@@ -44,7 +44,8 @@ T.Test("6.0 M5: distributions: ordered percentiles, P25-P75 only with 10+ player
 end)
 
 T.Test("6.0 M5: setups and pack rotations: shares 0-1, popularity and performance kept apart (performance only with 10+ players)", function()
-  for key, s in pairs(ns.SETUPS) do
+  for key in pairs(ns.SETUPS) do
+    local s = Ref.Setup(key)
     T.Ok(SPECS[key] and s.players >= 5, key)
     local sum = 0
     for _, w in ipairs(s.weapons) do
@@ -58,9 +59,9 @@ T.Test("6.0 M5: setups and pack rotations: shares 0-1, popularity and performanc
     end
     for _, st in ipairs(s.sets) do T.Ok(st.id > 0 and st.pieces >= 2 and st.share <= 1, key .. " set") end
   end
-  for key, r in pairs(ns.PACK_ROTATIONS) do
+  for key in pairs(ns.PACK_ROTATIONS) do
     for _, b in ipairs({ "small", "large" }) do
-      local x = r[b]
+      local x = Ref.PackRotation(key, b)
       if x then
         local sum = 0
         for _, a in ipairs(x.damage) do T.Ok(a.share > 0 and type(a.name) == "string", key); sum = sum + a.share end
@@ -98,7 +99,7 @@ T.Test("6.0 M5: pruned to your class at login: other classes' rows gone, yours (
   for _, t in ipairs({ ns.ROTATIONS, ns.BUILDS, ns.BENCHMARKS, ns.PACK_ROTATIONS, ns.SETUPS }) do
     for k in pairs(t) do T.Ok(k:find("^SHAMAN:"), "kept only the shaman's: " .. k) end
   end
-  T.Ok(ns.ROTATIONS["SHAMAN:Enhancement"] and ns.BENCHMARKS["SHAMAN:Enhancement"] and ns.SETUPS["SHAMAN:Enhancement"])
+  T.Ok(ns.ROTATIONS["SHAMAN:Enhancement"] and ns.BENCHMARKS["SHAMAN:Enhancement"] and Ref.Setup("SHAMAN:Enhancement").weapons[1])
   T.Eq(Ref.Prune("WARRIOR"), 0, "once")
   T.Ok(ns.ROTATIONS["SHAMAN:Enhancement"])
 end)
@@ -135,8 +136,9 @@ end)
 
 T.Test("6.0 M5: packs: you next to players in pulls of 2-3 enemies (dungeons and raid trash), not raid bosses", function()
   local orig = ns.PACK_ROTATIONS[key]
-  ns.PACK_ROTATIONS[key] = { small = { players = 40, fights = 30, damage = { { name = "auto attack", share = 0.5 }, { name = "Stormstrike", share = 0.2, cpm = 3 },
-    { name = "Fire Nova", share = 0.3, cpm = 6 } } } }
+  ns.PACK_ROTATIONS[key] = { small = "40|30|auto attack:0.5000:;Stormstrike:0.2000:3.00;Fire Nova:0.3000:6.00" }
+  local d = ns.Reference.PackRotation(key, "small")
+  T.Ok(d.players == 40 and d.fights == 30 and #d.damage == 3 and d.damage[3].cpm == 6 and not d.damage[1].cpm, "decoded")
   local v = I.VsReference(context(), "small")
   T.Ok(v.packs and not v.none and v.players == 40 and v.profile == "small")
   local names = {}
@@ -169,6 +171,18 @@ T.Test("6.0 M5: your build: weapon setup, common items in slots where you wear n
   -- the real data, through MI.Build
   local b = MI.Build(context())
   T.Ok(b.weapons and #b.weapons.list > 0, "Enhancement's weapon setups")
+end)
+
+T.Test("6.0 M5: the compact strings decode: setups (popularity and performance apart) and pack rotations", function()
+  local s = ns.Reference.DecodeSetup({ players = 50, weapons = "two-hand:0.90:45:1.02;one-hand:0.10:", items = "back=272411:0.46:44:1.10,272414:0.27:;finger=1:0.20:",
+    sets = "77:3:0.40:12:0.95" })
+  T.Eq(s.players, 50); T.Eq(#s.weapons, 2); T.Eq(s.weapons[1].setup, "two-hand"); T.Eq(s.weapons[1].perf.n, 45); T.Eq(s.weapons[1].perf.vsMedian, 1.02)
+  T.Ok(s.weapons[2].perf == nil, "no performance under 10 players")
+  T.Eq(#s.items.back, 2); T.Eq(s.items.back[1].id, 272411); T.Ok(s.items.back[2].perf == nil); T.Eq(s.items.finger[1].id, 1)
+  T.Eq(s.sets[1].id, 77); T.Eq(s.sets[1].pieces, 3); T.Eq(s.sets[1].perf.vsMedian, 0.95)
+  local e = ns.Reference.DecodeSetup({ players = 5, weapons = "", items = "", sets = "" })
+  T.Eq(#e.weapons, 0); T.Eq(next(e.items), nil)
+  T.Eq(ns.Reference.DecodePack("bad"), nil)
 end)
 
 T.Test("6.0 M5: model health says where the reference data is from and how old", function()
