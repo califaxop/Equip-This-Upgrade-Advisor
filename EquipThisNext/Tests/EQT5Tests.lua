@@ -61,7 +61,7 @@ T.Test("5.0: Equip This! loads with the engine inside; the tooltip line comes fr
   OUT("    tooltip: " .. all:gsub("\n", " / "))
   -- the order: what it's tried with, the numbers apart, the verdict for your build (labelled)
   T.Ok(tt.lines[1] and tt.lines[1]:find("Equip This!:") and tt.lines[1]:find("vs") and tt.lines[1]:find("Band of Sets"), "1: " .. tostring(tt.lines[1]))
-  T.Ok(tt.lines[2] and tt.lines[2]:find("DPS") and not tt.lines[2]:find("EHP"), "2: the numbers (EHP +0.2 %: under 1 %, left out): " .. tostring(tt.lines[2]))
+  T.Ok(tt.lines[2] and tt.lines[2]:find("DPS") and tt.lines[2]:find("EHP"), "2: the numbers (EHP +0.2 %: 0.2 % or more shows since 5.7.1): " .. tostring(tt.lines[2]))
   T.Ok(tt.lines[3] and (tt.lines[3]:find("Upgrade") or tt.lines[3]:find("Downgrade") or tt.lines[3]:find("Sidegrade")) and tt.lines[3]:find("for your build %(75%% damage / 25%% survival%)"), "3: " .. tostring(tt.lines[3]))
   IsShiftKeyDown = function() return true end
   local tt2 = MOCK.MakeTooltip("|cff0070dd|Hitem:1008::::::::42|h[Ring of Procs]|h|r"); function tt2:Show() end
@@ -401,18 +401,18 @@ T.Test("5.3.4: gear changed but not read yet (just before combat): the tooltip s
   MOCK.WORN[slot] = old
 end)
 
-T.Test("5.3.5 / 5.7.1: a metric the item moves less than 0.5 % isn't shown on the tooltip (5.3.4: only 0.0 %)", function()
+T.Test("5.3.5 / 5.7.1: a metric the item moves less than 0.2 % isn't shown on the tooltip (5.3.4: only 0.0 %)", function()
   local ns = loadEQT(nil)
   local D = ns.Display
-  local m = D.Metrics({ metrics = { dps = 1.234, hps = -0.4, ehp = 2.4 } })
-  T.Eq(m:find("HPS"), nil, "HPS -0.4 left out")
+  local m = D.Metrics({ metrics = { dps = 1.234, hps = -0.1, ehp = 2.4 } })
+  T.Eq(m:find("HPS"), nil, "HPS -0.1 left out")
   T.Ok(m:find("DPS") and m:find("EHP"), m)
-  T.Eq(D.Metrics({ metrics = { dps = 0.4, ehp = -0.3 } }), "", "nothing moves 0.5 %: no numbers line")
-  T.Ok(D.Metrics({ metrics = { dps = 0.6 } }):find("DPS"), "0.6 % shows")
+  T.Eq(D.Metrics({ metrics = { dps = 0.1, ehp = -0.15 } }), "", "nothing moves 0.2 %: no numbers line")
+  T.Ok(D.Metrics({ metrics = { dps = 0.3 } }):find("DPS"), "0.3 % shows")
   T.Ok(D.Metrics({ metrics = { tps = 11.5, dps = 2, ehp = -16.3, hps = 0.3 } }):find("Threat"), "a tank: threat")
 end)
 
-T.Test("5.3.4 / 5.7.1: a verdict under 0.5 % either way reads Sidegrade", function()
+T.Test("5.3.4 / 5.7.1: a verdict under 0.2 % either way reads Sidegrade", function()
   local ns = loadEQT(nil)
   local B = ns.Bridge
   local link = "|cff0070dd|Hitem:1008::::::::42|h[Ring of Procs]|h|r"
@@ -424,7 +424,7 @@ T.Test("5.3.4 / 5.7.1: a verdict under 0.5 % either way reads Sidegrade", functi
   local L = ns.Display.Lines(link)
   T.Ok(table.concat(L, " "):find("Sidegrade", 1, true), table.concat(L, " / "))
   B.SAME = saved
-  T.Eq(B.SAME, 0.5)
+  T.Eq(B.SAME, 0.2)
 end)
 
 T.Test("5.3.6: the Changelogs tab: its window lists each addon's latest 2 versions", function()
@@ -535,5 +535,5 @@ T.Test("5.7.1: the tooltip's enchant lines: what each enchant adds for your buil
   T.Eq(#D.EnchantLines({ pct = 1 }), 0, "no enchant in the picture: no line")
   -- from a comparison: the worths are the item with the enchant vs bare
   local B = ns.Bridge
-  T.Ok(B.SAME == 0.5)
+  T.Ok(B.SAME == 0.2)
 end)

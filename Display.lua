@@ -18,7 +18,7 @@ end
 local function pct(x) return x and format("%s%+.1f%%|r", x >= 0 and GREEN or RED, x) or nil end
 -- the separate numbers under the verdict: "DPS +5.1%  EHP -0.3%"
 -- (a metric the item moves less than 1 % either way is left out: "HPS -0.4%"; 5.3.4 left out
--- only 0.0 %. The same 0.5 % as a Sidegrade verdict: Bridge.SAME. Shift's "From:" keeps them.)
+-- only 0.0 %. The same 0.2 % as a Sidegrade verdict: Bridge.SAME. Shift's "From:" keeps them.)
 local function moves(v) return v and math.abs(v) >= B.SAME end
 function D.Metrics(c)
   local m, out = c.metrics or {}, {}
