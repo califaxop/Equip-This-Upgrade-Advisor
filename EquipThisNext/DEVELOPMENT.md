@@ -96,7 +96,8 @@ Sources:
 - **Equipment (ui):** `GetInventoryItemLink`, `GetInventoryItemID`. These aren't in the generated
   docs, but Blizzard's Forever paper doll (`Camelot/PaperDollFrame.lua`) calls them. The slot check
   uses `C_PaperDollInfo.GetInventorySlotInfo` (in the docs; the paper doll calls it): the global
-  `GetInventorySlotInfo` is missing on Forever (every slot "missing" in `/eqn diagnostics`, 2026-11-27).
+  `GetInventorySlotInfo` is missing on Forever (every slot "missing" in `/eqn status`, 2026-11-27).
+  Verified in Forever with `C_PaperDollInfo.GetInventorySlotInfo`: "all 17 match" (test26, 2026-12-15).
 - **Talents:** `C_ClassTalents.GetActiveConfigID`, `C_Traits.GetConfigInfo` (`treeIDs`),
   `GetTreeNodes(treeID)`, `GetNodeInfo` (`currentRank`, `ranksPurchased`, `maxRanks`,
   `activeEntry {entryID, rank}`, `entryIDs`, `groupIDs`), `GetEntryInfo` (`definitionID`,

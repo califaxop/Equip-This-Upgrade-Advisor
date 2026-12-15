@@ -598,7 +598,7 @@ Limitation: a buff's stack count (Lightning Shield charges) still counts as a ch
   `GetMouseFocus`), `InCombatLockdown` documented under RestrictedActions, `InterfaceOptions_AddCategory`
   guarded (absent: the Settings API is used). Found: the global `GetInventorySlotInfo` is missing on
   Forever (in-game `/eqn diagnostics`, 2026-11-27, every slot "missing"); the slot check now uses
-  `C_PaperDollInfo.GetInventorySlotInfo`. A test keeps every `Compat` call listed in `Compat.KNOWN`.
+  `C_PaperDollInfo.GetInventorySlotInfo` (verified in game, test26: "all 17 match", no errors). A test keeps every `Compat` call listed in `Compat.KNOWN`.
 - **Generated files:** rebuilt from their sources and compared byte for byte: `Data/Generated.lua` from
   Forever's 71346 client tables (wago.tools); `Data/Benchmarks.lua`, `Data/Builds.lua`,
   `Data/Rotations.lua` and `RaidData.lua` from the M5 pulls. All identical. `Engine/` is the bundled
