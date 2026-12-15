@@ -929,8 +929,14 @@ function MB.ProfileText(pr, name)
       x.enemies and string.format(", %.1f enemies on average", x.enemies) or "", conf,
       x.se and string.format(" (+/-%.1f points)", x.se) or "")
     if x.seenDps then
-      L[#L + 1] = string.format("In your fights: %s%s|r damage a second %s(as a damage meter shows it: the target's armor and time not attacking included).|r",
-        WHITE, Num(x.seenDps, 0), DIM)
+      -- (6.0.1) all the damage over all the time (a long fight weighs more than a short one), and the
+      -- middle fight's apart
+      L[#L + 1] = string.format("In your fights: %s%s|r damage a second %s(all their damage over all their time, as a damage meter shows it: the target's armor and time not attacking included%s).|r",
+        WHITE, Num(x.seenDps, 0), DIM,
+        x.medianDps and (x.medianOf or 0) >= 2 and string.format("; your middle fight of the last %d: %s", x.medianOf, Num(x.medianDps, 0)) or "")
+    end
+    if x.seenHps then
+      L[#L + 1] = string.format("Healing: %s%s|r a second %s(all your healing over the time it was read in).|r", WHITE, Num(x.seenHps, 0), DIM)
     end
     if x.modelDps then
       -- (test23) over the whole fight, next to yours: the model's number while attacking counted every

@@ -61,8 +61,12 @@ end
 ---------------------------------------------------------------------------
 -- Profiles
 ---------------------------------------------------------------------------
--- { list = { { name, label, fights, confidence, se, top, seconds, enemies, seenDps, modelDps,
---   ready, gear } }, gear = { profile, source, why } }
+-- { list = { { name, label, fights, confidence, se, top, seconds, enemies, seenDps, seenHps,
+--   medianDps, medianHps, medianOf, totalSeconds, modelDps, ready, gear } }, gear = { profile, source, why } }
+-- (6.0.1) seenDps / seenHps: all the profile's damage (healing) over all its time, each fight weighing
+-- its length (FightRecorder.Totals; healing only over the seconds it was read in, nil when none);
+-- medianDps / medianHps: the median recent fight's, apart (medianOf: how many fights). 6.0.0 averaged
+-- the fights' DPS, so a 10 s burst counted as much as a 5-minute fight.
 function I.Profiles(ctx)
   local FR = ns.FightRecorder or {}
   local sp, key = specOf(ctx)
@@ -74,12 +78,18 @@ function I.Profiles(ctx)
     if P then
       local pr = log and log.profiles and log.profiles[name] or {}
       x.fights, x.confidence, x.se, x.top = math.floor(P.fights + 0.5), pr.confidence, pr.se, pr.top
-      local w, secs, foes, dps = 0, 0, 0, 0
+      local w, secs, foes = 0, 0, 0
       for _, e in ipairs(P.recent or {}) do
         local ew = e.w or 1
-        w = w + ew; secs = secs + (e.seconds or 0) * ew; foes = foes + (e.enemies or 1) * ew; dps = dps + (e.dps or 0) * ew
+        w = w + ew; secs = secs + (e.seconds or 0) * ew; foes = foes + (e.enemies or 1) * ew
       end
-      if w > 0 then x.seconds, x.enemies, x.seenDps, x.recent = secs / w, foes / w, dps / w, #P.recent end
+      if w > 0 then x.seconds, x.enemies, x.recent = secs / w, foes / w, #P.recent end
+      local tot = FR.Totals(P)
+      x.totalSeconds = tot.seconds
+      if tot.dps and tot.damage > 0 then x.seenDps = tot.dps end
+      if tot.hps and tot.healing > 0 then x.seenHps = tot.hps end
+      x.medianDps, x.medianOf = FR.MedianOf(P, "dps")
+      x.medianHps = FR.MedianOf(P, "hps")
       x.ready = P.fights >= I.PROFILE_MIN and P.active > 0
       if x.ready then
         local perf = I.ProfilePerformance(ctx, P, name)
@@ -210,7 +220,8 @@ function I.VsReference(ctx, profile)
       if n == a.name or (a.name == "auto attack" and Ev.PartMatches("auto attack", n)) or (a.name == "auto shot" and Ev.PartMatches("auto shot", n))
         or (a.name:find(" Weapon$") and Ev.IsImbueDamage(n) and n:match("^%a+") == a.name:match("^%a+")) then
         mine = mine or { share = 0 }
-        mine.share = mine.share + (o.share or 0)
+        -- (6.0.1) a healer's next to raiders' healing split, everyone else's damage split: each over its own total
+        mine.share = mine.share + ((ctx.healer and o.healingShare or o.damageShare or o.share) or 0)
         mine.perMin = o.castsPerMin or mine.perMin
       end
     end

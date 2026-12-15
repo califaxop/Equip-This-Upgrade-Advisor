@@ -129,7 +129,7 @@ end)
 T.Test("6.0 M3: confidence from the spread of your top ability's share (insufficient, unrated, learning ... high)", function()
   local function P(list, fights)
     local recent = {}
-    for i, x in ipairs(list) do recent[i] = { w = 1, shares = { Attack = x, Other = 1 - x } } end
+    for i, x in ipairs(list) do recent[i] = { w = 1, ds = { Attack = x, Other = 1 - x } } end
     return { fights = fights or #list, recent = recent }
   end
   T.Eq(FR.Confidence(P({ 0.5, 0.5 })), "insufficient", "2 fights")

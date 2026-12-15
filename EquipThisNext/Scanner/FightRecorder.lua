@@ -79,9 +79,11 @@ FR.OUTLIER_FLOOR = 0.3    -- a damage split this close to your usual one (summed
 FR.CONFIDENCE = { { "learning", 10 }, { "developing", 5 }, { "established", 2.5 } }
 FR.CONFIDENCE_MIN = 3     -- fights before any confidence
 
+-- (6.0.1) healSeconds: the (weighted) fight seconds whose healing was read, next to duration (all
+-- of them): healing a second is the healing over those, never over seconds it wasn't read in
 local function newProfile()
   return { fights = 0, weight = 0, duration = 0, active = 0, learnedAt = 0, rates = {}, strikes = {}, physical = {},
-    abilities = {}, observedActive = 0, observedDuration = 0, totems = {}, recent = {} }
+    abilities = {}, observedActive = 0, observedDuration = 0, totems = {}, recent = {}, healSeconds = 0 }
 end
 FR.NewProfile = newProfile
 local function newSpec()
@@ -93,6 +95,7 @@ FR.NewSpec = newSpec
 local function decay(P, x)
   P.duration, P.active, P.weight, P.observedActive = P.duration * x, P.active * x, P.weight * x, P.observedActive * x
   P.observedDuration = (P.observedDuration or FR.ObservedDuration(P)) * x
+  P.healSeconds = (P.healSeconds or 0) * x
   for n, a in pairs(P.rates) do P.rates[n] = a * x end
   for n, a in pairs(P.strikes) do P.strikes[n] = a * x end
   for _, ph in pairs(P.physical) do ph.k = ph.k * x end
@@ -110,7 +113,7 @@ end
 -- (6.0 M7) the personal store's shape, checked at load (Database.CHECKS): a spec whose data isn't
 -- what the recorder writes is started over (and a rotation learned from it with it); a store that
 -- isn't one at all is dropped. Returns how many parts were started over.
-local NUMS = { "fights", "weight", "duration", "active", "learnedAt", "observedActive" }
+local NUMS = { "fights", "weight", "duration", "active", "learnedAt", "observedActive", "healSeconds" }
 local TABLES = { "rates", "strikes", "physical", "abilities", "recent" }
 local function goodProfile(P)
   if type(P) ~= "table" then return false end
@@ -166,22 +169,55 @@ function FR.ProfileOf(enemies)
   return enemies <= FR.SMALL_MAX and "small" or "large"
 end
 
--- each ability's share of a fight's damage and healing (1% and up, to 3 decimals)
-local function shares(dmg, heal)
+-- each ability's share of ONE table, a fight's damage or its healing (1% and up, to 3 decimals), and
+-- the table's total. (6.0.1: 6.0.0 divided by damage + healing together, so a damage dealer's
+-- off-healing shrank every damage share, and a healer's damage every healing share.)
+local function shares(t)
   local total = 0
-  for _, a in pairs(dmg or {}) do total = total + a end
-  for _, a in pairs(heal or {}) do total = total + a end
+  for _, a in pairs(t or {}) do total = total + a end
   local out = {}
-  if total <= 0 then return out end
-  for _, t in ipairs({ dmg or {}, heal or {} }) do
-    for n, a in pairs(t) do
-      local x = a / total
-      if x >= 0.01 then out[n] = math.floor((out[n] or 0) * 1000 + x * 1000 + 0.5) / 1000 end
-    end
+  if total <= 0 then return out, 0 end
+  for n, a in pairs(t) do
+    local x = a / total
+    if x >= 0.01 then out[n] = math.floor(x * 1000 + 0.5) / 1000 end
   end
-  return out
+  return out, total
 end
 FR.Shares = shares
+
+-- (6.0.1) A recent fight (P.recent) keeps its damage shares (ds) and healing shares (hs) apart, and
+-- each is checked for being unusual on its own (outD, outH). A fight from 6.0.0 kept one mixed list
+-- (shares): it can't be split again, so it takes part in neither check (it still counts as a fight,
+-- in the totals and the DPS seen; its abilities' damage and healing totals were always kept apart).
+FR.OUT_FLAG = { ds = "outD", hs = "outH" }
+-- which a profile is about: "hs" when it holds more healing than damage (a healer's), else "ds"
+function FR.Primary(P)
+  local d, h = 0, 0
+  for _, ab in pairs(P and P.abilities or {}) do d = d + (ab.damage or 0); h = h + (ab.healing or 0) end
+  return h > d and "hs" or "ds"
+end
+-- the profile's totals, damage and healing apart: { damage, healing, seconds, healSeconds, dps, hps }.
+-- Each fight in them weighs its own length (and its weight, faded like the rest): damage a second
+-- is all the damage over all the time, so a 10 s fight can't count as much as a 5-minute one.
+-- hps is nil when no healing was read (unavailable, not 0).
+function FR.Totals(P)
+  local d, h = 0, 0
+  for _, ab in pairs(P and P.abilities or {}) do d = d + (ab.damage or 0); h = h + (ab.healing or 0) end
+  local out = { damage = d, healing = h, seconds = P and P.duration or 0, healSeconds = P and P.healSeconds or 0 }
+  if out.seconds > 0 then out.dps = d / out.seconds end
+  if out.healSeconds > 0 then out.hps = h / out.healSeconds end
+  return out
+end
+-- the median fight's damage (field "dps") or healing ("hps") a second over the recent fights that
+-- have it, and how many; nil when none
+function FR.MedianOf(P, field)
+  local list = {}
+  for _, e in ipairs(P and P.recent or {}) do if type(e[field]) == "number" then list[#list + 1] = e[field] end end
+  if #list == 0 then return nil, 0 end
+  table.sort(list)
+  local m = (#list + 1) / 2
+  return (list[math.floor(m)] + list[math.ceil(m)]) / 2, #list
+end
 
 local function sortedNames(...)
   local seen, out = {}, {}
@@ -203,22 +239,25 @@ local function distance(a, b)
   return d
 end
 
--- a fight whose damage split is far from your recent usual one (more than 3 robust deviations
--- from the recent fights' median split, and at least OUTLIER_FLOOR): unusual, distance
-function FR.IsOutlier(recent, sh)
+-- a fight whose damage split (field "ds", the default) or healing split ("hs") is far from your
+-- recent usual one (more than 3 robust deviations from the recent fights' median split, and at
+-- least OUTLIER_FLOOR): unusual, distance, limit. Only fights with that split take part.
+function FR.IsOutlier(recent, sh, field)
+  field = field or "ds"
+  local flag = FR.OUT_FLAG[field]
   local base = {}
-  for _, e in ipairs(recent or {}) do if not e.outlier then base[#base + 1] = e end end
+  for _, e in ipairs(recent or {}) do if type(e[field]) == "table" and not e[flag] then base[#base + 1] = e end end
   if #base < FR.OUTLIER_MIN then return false end
   local seen, names, med = {}, {}, {}
-  for _, e in ipairs(base) do for n in pairs(e.shares) do if not seen[n] then seen[n] = true; names[#names + 1] = n end end end
+  for _, e in ipairs(base) do for n in pairs(e[field]) do if not seen[n] then seen[n] = true; names[#names + 1] = n end end end
   table.sort(names)
   for _, n in ipairs(names) do
     local col = {}
-    for i, e in ipairs(base) do col[i] = e.shares[n] or 0 end
+    for i, e in ipairs(base) do col[i] = e[field][n] or 0 end
     med[n] = median(col)
   end
   local ds = {}
-  for i, e in ipairs(base) do ds[i] = distance(e.shares, med) end
+  for i, e in ipairs(base) do ds[i] = distance(e[field], med) end
   local dmed = median(ds)
   local dev = {}
   for i, d in ipairs(ds) do dev[i] = math.abs(d - dmed) end
@@ -229,16 +268,19 @@ function FR.IsOutlier(recent, sh)
 end
 
 -- how sure a profile is: state, standard error (points of share), the ability it's measured on.
--- state: "insufficient" (under CONFIDENCE_MIN fights), "unrated" (fights from before 6.0 only: no
--- spread kept), "learning", "developing", "established", "high"
-function FR.Confidence(P)
+-- state: "insufficient" (under CONFIDENCE_MIN fights), "unrated" (too few recent fights with the
+-- split: fights from before 6.0, or 6.0.0's mixed splits), "learning", "developing", "established",
+-- "high". field: "ds" (damage split) or "hs" (healing); default: what the profile is about.
+function FR.Confidence(P, field)
   if not P or (P.fights or 0) < FR.CONFIDENCE_MIN then return "insufficient" end
-  local ring = P.recent or {}
+  field = field or FR.Primary(P)
+  local ring = {}
+  for _, e in ipairs(P.recent or {}) do if type(e[field]) == "table" then ring[#ring + 1] = e end end
   if #ring < FR.CONFIDENCE_MIN then return "unrated" end
   local sum, wsum = {}, 0
   for _, e in ipairs(ring) do
     wsum = wsum + (e.w or 1)
-    for n, x in pairs(e.shares or {}) do sum[n] = (sum[n] or 0) + x * (e.w or 1) end
+    for n, x in pairs(e[field]) do sum[n] = (sum[n] or 0) + x * (e.w or 1) end
   end
   local top, topMean
   for _, n in ipairs(sortedNames(sum)) do
@@ -249,7 +291,7 @@ function FR.Confidence(P)
   local var, w2 = 0, 0
   for _, e in ipairs(ring) do
     local w = e.w or 1
-    var = var + w * ((e.shares[top] or 0) - topMean) ^ 2
+    var = var + w * ((e[field][top] or 0) - topMean) ^ 2
     w2 = w2 + w * w
   end
   var = var / wsum
@@ -354,12 +396,25 @@ function FR.Add(ctx, key, dmg, heal, duration, enemies, casts, conf)
   local P = spec.profiles[pname]
   local one = Ev.LearnRotation(ctx, rec)
   local active = duration * (one.uptime or 1)
-  local sh = shares(dmg, heal)
-  local outlier, dist, limit = FR.IsOutlier(P.recent, sh)
+  -- (6.0.1) damage and healing each checked on its own split; the fight's weight follows the one
+  -- the profile is about (a healer's healing, everyone else's damage). heal: nil when it wasn't read.
+  local ds, dTotal = shares(dmg)
+  local hs, hTotal
+  if heal then
+    hs, hTotal = shares(heal)
+    if hTotal <= 0 then hs = nil end
+  end
+  local outD, dD, limD = FR.IsOutlier(P.recent, ds, "ds")
+  local outH, dH, limH
+  if hs then outH, dH, limH = FR.IsOutlier(P.recent, hs, "hs") end
+  local primary = FR.Primary(P)
+  local outlier, dist, limit = outD, dD, limD
+  if primary == "hs" then outlier, dist, limit = outH, dH, limH end
   local w = (FR.CONF_WEIGHT[conf or "high"] or 1) * (outlier and FR.OUTLIER_WEIGHT or 1)
   decay(P, FR.DECAY)
   P.fights, P.weight = P.fights + 1, P.weight + w
   P.duration, P.active = P.duration + duration * w, P.active + active * w
+  if heal then P.healSeconds = (P.healSeconds or 0) + duration * w end
   for n, r in pairs(one.rates) do P.rates[n] = (P.rates[n] or 0) + r * active * w end
   for n, r in pairs(one.strikes) do P.strikes[n] = (P.strikes[n] or 0) + r * active * w end
   P.totems = P.totems or {}
@@ -385,11 +440,12 @@ function FR.Add(ctx, key, dmg, heal, duration, enemies, casts, conf)
       end
     end
   end
-  local total = 0
-  for _, a in pairs(dmg or {}) do total = total + a end
-  table.insert(P.recent, 1, { n = P.fights, seconds = math.floor(duration * 10 + 0.5) / 10, dps = math.floor(total / duration + 0.5),
-    enemies = enemies, conf = conf or "high", outlier = outlier or nil, w = w, shares = sh, level = ctx.state and ctx.state.level,
-    d = dist and math.floor(dist * 100 + 0.5) / 100, limit = limit and math.floor(limit * 100 + 0.5) / 100 })
+  local function r2(x) return x and math.floor(x * 100 + 0.5) / 100 end
+  table.insert(P.recent, 1, { v = 2, n = P.fights, seconds = math.floor(duration * 10 + 0.5) / 10,
+    dps = math.floor(dTotal / duration + 0.5), hps = hTotal and math.floor(hTotal / duration + 0.5) or nil,
+    enemies = enemies, conf = conf or "high", outlier = outlier or nil, outD = outD or nil, outH = outH or nil, w = w,
+    ds = ds, hs = hs, level = ctx.state and ctx.state.level,
+    d = r2(dist), limit = r2(limit), dH = primary ~= "hs" and r2(dH) or nil })
   while #P.recent > FR.RING do table.remove(P.recent) end
   if pname ~= "single" then
     tell(pname)
@@ -462,6 +518,21 @@ ns.Database.MIGRATIONS[3] = FR.RemakeRotations
 -- migration 4 (test22): again, so the totem's uptime comes from its damage, not test17-20's capped uptimes
 ns.Database.MIGRATIONS[4] = FR.RemakeRotations
 
+-- migration 5 (6.0.1): healing a second needs the seconds healing was read in (healSeconds). 6.0.0
+-- read healing with every fight it kept (a missing healing list was no healing, as now), so a
+-- profile's seconds so far are those. Nothing else changes: 6.0.0's recent fights keep their mixed
+-- split (shares), which no check uses any more. Returns how many profiles.
+function FR.AddHealSeconds(db)
+  local n = 0
+  for _, spec in pairs(db.personal and db.personal.specs or {}) do
+    for _, P in pairs(spec.profiles or {}) do
+      if type(P) == "table" and P.healSeconds == nil then P.healSeconds = P.duration or 0; n = n + 1 end
+    end
+  end
+  return n
+end
+ns.Database.MIGRATIONS[5] = FR.AddHealSeconds
+
 -- Retrain (5.3.2): forget what was learned for this class and spec (the fight log, the rotation,
 -- and /eqn measure's measurements of it), to learn again from the next fights. Until then the
 -- rotation is the default one again (Warcraft Logs, assumed, or none). Returns true if anything went.
@@ -491,7 +562,7 @@ function FR.Share(ctx, dmg, heal, duration)
   local rec = { v = ns.version, c = class, t = ctx.profile.talents and ctx.profile.talents.primaryTree,
     l = ctx.state.level, d = math.floor(duration * 10 + 0.5) / 10, dmg = {}, heal = {}, mdl = {} }
   for n, a in pairs(dmg) do rec.dmg[n] = math.floor(a + 0.5) end
-  for n, a in pairs(heal) do rec.heal[n] = math.floor(a + 0.5) end
+  for n, a in pairs(heal or {}) do rec.heal[n] = math.floor(a + 0.5) end
   local tot = ctx.base.dps or 0
   for _, p in ipairs(ctx.base.dpsInfo and ctx.base.dpsInfo.parts or {}) do
     if tot > 0 then rec.mdl[p.name] = math.floor(p.dps / tot * 1000 + 0.5) / 10 end
@@ -522,10 +593,14 @@ function FR.OnCombatEnd()
   local guid = Compat.Value("UnitGUID", "player")
   local m = Meter.MySpells(sess.id, guid)
   if not m or m.total <= 0 then return end
-  local h = Meter.MySpells(sess.id, guid, Meter.HEALING_DONE)
+  -- (6.0.1) healing: read (a table, {} when you healed nothing: the meter then has no entry for
+  -- you), or nil when it couldn't be read (hidden): unavailable, never counted as 0
+  local h, hwhy = Meter.MySpells(sess.id, guid, Meter.HEALING_DONE)
   local ctx = ns.Context and ns.Context()
   if not ctx then return end
-  local dmg, heal = byName(m.spells), byName(h and h.spells)
+  local dmg = byName(m.spells)
+  local heal = h and byName(h.spells) or nil
+  if not h and not tostring(hwhy or ""):find("hidden") then heal = {} end
   local key = ns.Evaluator.RotationKey(ctx.profile)
   FR.fights = (FR.fights or 0) + 1
   -- (5.7.1) enemies: the meter's count, or the nameplates' when they saw more. Blizzard's meter can

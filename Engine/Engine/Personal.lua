@@ -53,22 +53,27 @@ function P.FightLog(db, key)
   return out
 end
 
--- what you were seen doing in a profile, per ability, copied: { [name] = { castsPerMin (a minute of fighting), damagePerCast,
--- damage share } } (casts only where counted), and the profile's fights. nil when there's none.
+-- what you were seen doing in a profile, per ability, copied: { [name] = { damageShare (of the
+-- profile's damage), healingShare (of its healing; nil when it holds no healing), share (= damageShare,
+-- for callers about damage), castsPerMin (a minute of fighting), damagePerCast, healingPerCast } }
+-- (casts only where counted), and the profile's fights. nil when there's none. (6.0.1: damage and
+-- healing shares each over their own total; 6.0.0 divided both by damage + healing.)
 function P.Observed(db, key, profile)
   local FR = ns.FightRecorder or {}
   local spec = FR.Spec and FR.Spec(db, key)
   local Pr = spec and spec.profiles[profile or "single"]
   if not Pr or (Pr.fights or 0) == 0 then return nil end
-  local total = 0
-  for _, ab in pairs(Pr.abilities) do total = total + ab.damage + ab.healing end
+  local dTot, hTot = 0, 0
+  for _, ab in pairs(Pr.abilities) do dTot = dTot + ab.damage; hTot = hTot + ab.healing end
   local out = {}
+  local seconds = FR.ObservedDuration and FR.ObservedDuration(Pr) or 0
   for name, ab in pairs(Pr.abilities) do
-    local o = { share = total > 0 and (ab.damage + ab.healing) / total or 0 }
-    local seconds = FR.ObservedDuration and FR.ObservedDuration(Pr) or 0
+    local o = { damageShare = dTot > 0 and ab.damage / dTot or 0, healingShare = hTot > 0 and ab.healing / hTot or nil }
+    o.share = o.damageShare
     if seconds > 0 and ab.casts > 0 then
       o.castsPerMin = ab.casts / seconds * 60      -- (a minute of fighting: test13 had a minute of auto-attacking)
       if ab.damage > 0 then o.damagePerCast = ab.damage / ab.casts end
+      if ab.healing > 0 then o.healingPerCast = ab.healing / ab.casts end
     end
     out[name] = o
   end
