@@ -50,6 +50,7 @@ Engine\Engine\Models\Survival.lua
 Engine\Engine\ModelInputs.lua
 Engine\Engine\Evaluator.lua
 Engine\Engine\ModelInspector.lua
+Engine\Engine\Insights.lua
 Engine\Engine\WhatIf.lua
 Engine\Scanner\StatScanner.lua
 Engine\Scanner\EquipmentScanner.lua

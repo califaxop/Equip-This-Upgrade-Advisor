@@ -422,3 +422,42 @@ M5 can move earlier or run in parallel, since it's outside the addon. M6's A7 fi
 - **Performance:** the slowest comparison 0.57 ms (M2 0.55-0.58). Recording a fight adds the ring
   and shares at combat end only; a cast is one table increment. Lua memory after load +29 KB
   (1682 -> 1711 KB in the bench).
+
+### M4: Model Breakdown and UX (done, 2026-12-15)
+
+- **Insights layer:** `Engine/Insights.lua`, read only: `Profiles` (each profile's fights, length,
+  enemies, the DPS seen in your fights, the model's DPS with that profile's rotation, worked out on a
+  proxy over the context so nothing in it changes), `Abilities` (the model next to your fights, per
+  ability: share, casts a minute, damage a cast vs Blizzard's data), `VsReference`, `Confidence`,
+  `ForComparison`, `Health`.
+- **DPS section:** "Your fights" (open): which profile gear is judged on and why, a switch between
+  single target, small and large packs, the profile's summary and a table (share in the model, share
+  seen, casts a minute, damage a cast seen, Blizzard's), each row opening on what it means. The
+  calculations table ("Abilities") is closed at first (technical level). "You and Warcraft Logs
+  raiders": casts a minute next to raiders'. Gear is still judged on single target only; packs are
+  never mixed into one DPS.
+- **You vs reference:** verdicts few / missing / context / similar / more / less. "Less" ("possible
+  opportunity") needs: level 60 and your own spec logged (otherwise "different setting"), a
+  developing-or-better profile, 25% or more fewer casts, more than twice your counts' own noise
+  (Poisson on the faded casts), 10+ casts and 5%+ of raiders' damage. Never "mistake" or "wrong"
+  (test).
+- **One confidence:** the lowest of Source (yours high; Warcraft Logs medium, borrowed low; spells not
+  counted low), Sample (your profile's confidence), Freshness (Warcraft Logs over 6 months old; your
+  fights 3+ levels below you), Completeness (items loading, stale stats, unconfirmed numbers; low with
+  Resurrection Sickness) and Agreement (while Warcraft Logs is used: your first 3+ fights' split vs
+  its, L1 over 0.6 medium). Kept on the context (`ctx.confidence`, ~0.01 ms). A comparison lowers it
+  for uncounted effects or set bonuses (low) and close calls (under 0.4 points: medium). Before, any
+  melee comparison read "medium" because a fixed note was always there.
+- **Tooltip:** Shift's line is "Confidence: medium (why)" with only what lowers it; the full notes stay
+  in Methodology. "rough" on the verdict line for low, as before.
+- **Overview:** "How sure Equip This! is" under your numbers; "Model health" (character, talents,
+  equipment, your fights, Warcraft Logs, what's judged with, confidence).
+- **Stat Weights:** "How sure" above the table; each stat's detail says which abilities it helps most.
+- **What-If:** already had before/after, absolute and %, and ability-by-ability reasons; unchanged.
+- **`/eqn model`:** a "confidence:" line with the factors that lower it.
+- **Performance:** confidence 0.01 ms a context, 0.002 ms a comparison (measured); the bench's
+  comparison 0.56-0.96 ms against M3's 0.56-0.77 in the same runs (noise on this machine). Model
+  Breakdown's DPS page works out up to 2 extra rotations (packs) when it refreshes, only while open.
+- **Left for later:** dungeon/trash reference data for the pack profiles (M5), build comparison
+  beyond talents and enchants (M5's gear and weapon data), equipment opportunities (missing enchants
+  are in "Your build next to other raiders'" already).

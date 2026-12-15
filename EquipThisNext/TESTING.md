@@ -42,6 +42,17 @@ check that `Engine/` is the bundled `EquipThisNext/`.
 - `Tests/Phase3Tests.lua` covers the recorder end to end (a real fight through the events, the
   `/eqn model` text).
 
+### Model Breakdown and confidence (6.0 M4)
+
+- `Tests/InsightsTests.lua`: profiles (nothing yet, single target judged on, packs apart, the context
+  unchanged working them out); the model next to your fights per ability (the meter's "Attack" is auto
+  attack, a totem isn't the imbue); you next to Warcraft Logs (too few fights, a different setting,
+  missing, similar, a possible opportunity only when clearly less and meaningful; never "mistake");
+  one confidence (source, sample, completeness; close calls and uncounted effects per item); health;
+  the `/eqn model` confidence line.
+- `Tests/MBTests.lua` (last test): the DPS page's fights view and profile switch, you and raiders, the
+  Overview's confidence and model health, what a stat helps, the tooltip's confidence line.
+
 Passing tests only mean the code does what the mock and the fixtures describe. Whether they match
 Forever is what the in-game checks are for (DEVELOPMENT.md, and below).
 

@@ -559,6 +559,8 @@ T.Test("5.5.0 M3: DPS: a row per ability with the inspector's numbers; a row ope
   end
   T.Ok(page.total.fs:GetText():find(MB.Num(snap.metrics.dps.value, 1), 1, true), "the total")
   -- a row opens on a click: its calculation under it; another click closes it; no frames made
+  -- (6.0 M4: Abilities, the calculations, is closed at first: "Your fights" comes before it)
+  page.parts[3].SetOpen(true)
   local r1 = page.table.rows[1]
   T.Ok(r1 and r1:IsShown(), "the first row shows")
   local n = made
@@ -1420,4 +1422,58 @@ T.Test("5.7.0: the Overview's build lines: talents and enchants next to other ra
   T.Ok(MB.BuildText(b):find("who tank", 1, true))
   T.Ok(MB.BuildText({ none = true }):find("nothing to compare", 1, true))
   T.Ok(not MB.BuildText(nil):gsub("|c%x%x%x%x%x%x%x%x", ""):find("%d"), "no data: no number")
+end)
+
+T.Test("6.0 M4: DPS: your fights by profile, the model next to them, you next to raiders; Overview: confidence and model health; weights: what a stat helps", function()
+  local ns, cf = loadEQT()
+  local MB, E = ns.ModelBreakdown, ns.Engine
+  OpenPanel(); ClickTab(MB.tab)
+  MB.Select("dps")
+  local page = MB.pages.dps
+  T.Ok(plain(page.gearLine.fs:GetText()):find("^Gear is judged on single target: "), page.gearLine.fs:GetText())
+  T.Ok(plain(page.profileText.fs:GetText()):find("No single target fights recorded yet", 1, true), page.profileText.fs:GetText())
+  T.Eq(page.profiles.selected, "single")
+  -- some fights: the table fills; a row opens on what was seen
+  local ctx = E.Context()
+  local key = E.Evaluator.RotationKey(E.profile)
+  local by = {}
+  for _, p in ipairs(ctx.base.dpsInfo.parts) do by[p.name] = p end
+  E.db.learn = true
+  for _ = 1, 4 do E.FightRecorder.Add(ctx, key, { Attack = by["auto attack"].dps * 24 }, {}, 30, 1, {}, "high") end
+  for _ = 1, 3 do E.FightRecorder.Add(ctx, key, { Attack = by["auto attack"].dps * 20 }, {}, 30, 4, {}, "medium") end
+  MB.Refresh()
+  T.Ok(plain(page.profileText.fs:GetText()):find("4 fight(s), about 30 s each", 1, true), page.profileText.fs:GetText())
+  T.Ok(#page.seenTable.data > 0, "rows")
+  local auto
+  for _, r in ipairs(page.seenTable.data) do if r.key == "auto attack" then auto = r end end
+  T.Ok(auto and plain(auto[3]) ~= "-", "auto attack seen in your fights")
+  T.Ok(plain(auto.detail):find("Your fights:", 1, true), auto.detail)
+  page.profiles.buttons[3]:Click()
+  T.Eq(MB.profileView, "large")
+  T.Ok(plain(page.profileText.fs:GetText()):find("3 fight(s)", 1, true) and plain(page.profileText.fs:GetText()):find("Gear isn't judged on this one", 1, true))
+  page.profiles.buttons[1]:Click()
+  -- you and raiders
+  T.Ok(plain(page.vsText.fs:GetText()):find("^Raiders: %d+"), page.vsText.fs:GetText())
+  T.Ok(#page.vsTable.data > 0)
+  for _, r in ipairs(page.vsTable.data) do T.Ok(not plain(r.detail):lower():find("mistake"), r.detail) end
+  -- Overview: how sure, and model health
+  MB.Select("overview")
+  local o = MB.pages.overview
+  T.Ok(plain(o.confidence.fs:GetText()):find("^How sure Equip This! is: %a+"), o.confidence.fs:GetText())
+  local whats = {}
+  for _, r in ipairs(o.healthTable.data) do whats[plain(r[1])] = plain(r[2]) end
+  T.Ok(whats["Character"] and whats["Your fights"] and whats["Warcraft Logs"] and whats["Confidence"], "health rows")
+  -- weights: what a stat helps
+  MB.Select("weights")
+  local w = MB.pages.weights
+  T.Ok(plain(w.conf.fs:GetText()):find("How sure", 1, true))
+  local helps
+  for _, r in ipairs(w.table.data) do if plain(r.detail or ""):find("Helps most:", 1, true) then helps = r end end
+  T.Ok(helps, "a stat that helps an ability says which")
+  -- the tooltip's confidence line: only what makes it less sure
+  local L = ns.Display.DetailLines({ confidence = "medium", confidenceWhy = { "a close call" }, parts = {}, metrics = {} })
+  local found
+  for _, l in ipairs(L) do if plain(l):find("Confidence: medium (a close call)", 1, true) then found = true end end
+  T.Ok(found, table.concat(L, " | "))
+  E.db.personal = nil; E.db.rotation = nil
 end)

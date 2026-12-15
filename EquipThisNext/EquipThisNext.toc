@@ -44,6 +44,7 @@ Engine\Models\Survival.lua
 Engine\ModelInputs.lua
 Engine\Evaluator.lua
 Engine\ModelInspector.lua
+Engine\Insights.lua
 Engine\WhatIf.lua
 
 # Scanners: game data -> the normalized CharacterProfile

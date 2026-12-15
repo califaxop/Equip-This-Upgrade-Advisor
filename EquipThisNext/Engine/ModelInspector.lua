@@ -539,6 +539,17 @@ function MI.Weights(ctx, step)
       if not (ctx.state.rating and ctx.state.rating[cr]) then row.unknown = "Blizzard's conversion of it to % wasn't read" end
     end
     row.converts = MI.Converts(ctx.state, s2)
+    -- (6.0 M4) the abilities it helps most, in the number that decides your verdicts
+    row.abilities = {}
+    local infoKey = out.main == "hps" and "hpsInfo" or "dpsInfo"
+    local valKey = out.main == "hps" and "hps" or "dps"
+    local before = {}
+    for _, bp in ipairs(base[infoKey] and base[infoKey].parts or {}) do before[bp.name] = bp[valKey] or 0 end
+    for _, ap in ipairs(p[infoKey] and p[infoKey].parts or {}) do
+      local d = (ap[valKey] or 0) - (before[ap.name] or 0)
+      if math.abs(d) >= 0.005 then row.abilities[#row.abilities + 1] = { name = ap.name, diff = d } end
+    end
+    table.sort(row.abilities, function(a, b2) if a.diff ~= b2.diff then return a.diff > b2.diff end return a.name < b2.name end)
     for _, m in ipairs(METRICS) do
       local b, a = base[m], p[m]
       local x = { before = b, after = a }
@@ -554,6 +565,7 @@ function MI.Weights(ctx, step)
     out.rows[#out.rows + 1] = row
   end
   out.connections = MI.Connections(ctx)
+  out.confidence = ctx.confidence
   -- largest effect on the number that decides your verdicts first; no effect last
   local main = out.main
   local function key(r) local x = r.metrics[main]; return x and x.state == "ok" and (x.pct or 0) or -math.huge end

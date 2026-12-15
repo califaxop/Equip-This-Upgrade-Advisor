@@ -293,6 +293,12 @@ function Diag.Model()
   elseif rot.source == "measured" and (ctx.melee or ctx.ranged) and next(rot.rates or {}) then
     P("  (spells' casts a minute read high by the target's armor, which the model leaves out; that keeps their share of your damage, which is what the verdicts use, as in your fights)")
   end
+  -- (6.0 M4) how sure, and why not more
+  if ctx.confidence then
+    local why = {}
+    for _, x in ipairs(ctx.confidence.factors) do if x.level ~= "high" then why[#why + 1] = x.what:lower() .. ": " .. x.why end end
+    f("confidence: %s%s", ctx.confidence.level, #why > 0 and (" (" .. table.concat(why, "; ") .. ")") or "")
+  end
   -- the fight recorder (6.0): fights by how many enemies, how sure each profile is, and what it left out
   local key = ns.Evaluator.RotationKey(ctx.profile)
   local log = ns.Personal.FightLog(ns.db, key)

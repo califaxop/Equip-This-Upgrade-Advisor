@@ -346,7 +346,7 @@ function FR.Add(ctx, key, dmg, heal, duration, enemies, casts, conf)
   local total = 0
   for _, a in pairs(dmg or {}) do total = total + a end
   table.insert(P.recent, 1, { n = P.fights, seconds = math.floor(duration * 10 + 0.5) / 10, dps = math.floor(total / duration + 0.5),
-    enemies = enemies, conf = conf or "high", outlier = outlier or nil, w = w, shares = sh,
+    enemies = enemies, conf = conf or "high", outlier = outlier or nil, w = w, shares = sh, level = ctx.state and ctx.state.level,
     d = dist and math.floor(dist * 100 + 0.5) / 100, limit = limit and math.floor(limit * 100 + 0.5) / 100 })
   while #P.recent > FR.RING do table.remove(P.recent) end
   if pname ~= "single" then

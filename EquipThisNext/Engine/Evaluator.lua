@@ -483,6 +483,7 @@ function Ev.Context(profile, settings)
   ctx.base = Ev.Performance(state, ctx)
   -- the rotation needs the model's per-cast numbers: worked out after a first baseline
   ctx.rotation, ctx.rotationTrail = Ev.Rotation(ctx, settings)
+  ctx.confidence = ns.Insights and ns.Insights.Confidence(ctx)
   if ctx.todayBase then ctx.todayBase = Ev.Performance(ctx.rawState, ctx) end
   ctx.tank = Ev.IsTank(profile, ctx.threat, settings)
   ctx.front = ctx.tank   -- (a tank faces the target: its attacks can be parried; 5.4.0)
@@ -1100,8 +1101,8 @@ function Ev.Compare(ctx, candidate)
   if ctx.profile.stats.stale then reasons[#reasons + 1] = "stats are from before combat" end
   local rot = ctx.rotation or {}
   if rot.source == "none" then reasons[#reasons + 1] = "your spells aren't counted until /eqn measure learns how you use them"
-  elseif rot.source == "assumed" and next(rot.rates or {}) then reasons[#reasons + 1] = "rotation assumed (/eqn measure learns yours)"
-  elseif rot.source == "logs" then reasons[#reasons + 1] = "rotation from Warcraft Logs (" .. Ev.LogsWhere(rot) .. "): /eqn measure learns yours" end
+  elseif rot.source == "assumed" and next(rot.rates or {}) then reasons[#reasons + 1] = "rotation assumed (learned from your fights later)"
+  elseif rot.source == "logs" then reasons[#reasons + 1] = "rotation from Warcraft Logs (" .. Ev.LogsWhere(rot) .. ") until it's learned from your fights" end
   if ctx.melee or next(rot.rates or {}) then
     -- (rage and energy only for the classes that use them: 5.3.0, a shaman was told about them)
     local class = ctx.profile.identity and ctx.profile.identity.class
@@ -1118,8 +1119,12 @@ function Ev.Compare(ctx, candidate)
   if tab and tab.assumedGlancing then reasons[#reasons + 1] = "glancing blows assumed (Classic: Blizzard's numbers weren't readable)" end
   res.reasons = reasons
   res.assumptions = Ev.Assumptions(ctx)
-  local serious = relevant(candidate.effects) > 0 or (b and relevant(b.lost) > 0) or (b and b.setUnknown and #b.setUnknown > 0)
-    or ctx.resSick
-  res.confidence = serious and "low" or (#reasons > 1 and "medium" or "high")
+  -- (6.0 M4) one confidence: the evaluation's (source, sample, freshness, completeness,
+  -- agreement: Insights.Confidence), lowered by what's particular to this item
+  local serious = {}
+  if relevant(candidate.effects) > 0 then serious[#serious + 1] = "the item has effects not counted yet" end
+  if b and relevant(b.lost) > 0 then serious[#serious + 1] = "a replaced item has effects not counted yet" end
+  if b and b.setUnknown and #b.setUnknown > 0 then serious[#serious + 1] = "a set bonus that changes isn't a plain stat" end
+  res.confidence, res.confidenceWhy = ns.Insights.ForComparison(ctx, serious, b and res.status == "ok" and Ev.Score(ctx, b) or nil)
   return res
 end

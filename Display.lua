@@ -194,8 +194,10 @@ function D.DetailLines(c)
   local parts = D.Parts(c, 5)
   if #parts > 0 then L[#L + 1] = GREY .. "From:|r " .. table.concat(parts, ", ") end
   if c.unread then L[#L + 1] = ORANGE .. "Not counted: " .. c.unread .. "|r" end
+  -- (6.0 M4) how sure, and only what makes it less sure (Model Breakdown's Methodology has every note)
   if c.confidence then
-    L[#L + 1] = GREY .. "Confidence " .. c.confidence .. ((c.reasons and #c.reasons > 0) and (": " .. table.concat(c.reasons, "; ")) or "") .. "|r"
+    local why = c.confidenceWhy or c.reasons
+    L[#L + 1] = GREY .. "Confidence: " .. c.confidence .. ((why and #why > 0) and (" (" .. table.concat(why, "; ") .. ")") or "") .. "|r"
   end
   -- what the model assumes for you (Classic mechanics not confirmed for Forever, what isn't counted)
   if c.assumptions and #c.assumptions > 0 then

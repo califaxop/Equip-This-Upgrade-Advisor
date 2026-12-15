@@ -40,10 +40,11 @@ local ART = {                          -- the panel's own art (CharacterFrame.xm
 MB.SECTIONS = {
   { key = "overview", label = "Overview",
     intro = "Your damage, healing, threat and toughness in one place, where each number comes from, and what Equip This! has learned from your fights.",
-    parts = { "Your numbers", "Your character", "Where the numbers come from", "Learning from your fights", "Biggest contributors" } },
+    parts = { "Your numbers", "Your character", "Where the numbers come from", "Learning from your fights", "Biggest contributors",
+      "Your build next to other raiders'", "Model health" } },
   { key = "dps", label = "DPS",
     intro = "How much damage you do each second, and which abilities it comes from.",
-    parts = { "Total", "Abilities", "How often you use them" } },
+    parts = { "Total", "Your fights", "Abilities", "How often you use them", "You and Warcraft Logs raiders" } },
   { key = "healing", label = "Healing",
     intro = "How much healing you do each second, spell by spell, and whether your mana lasts.",
     parts = { "Total", "Spells", "Mana" } },
@@ -404,6 +405,9 @@ MB.SOURCE_COLOR = SOURCE_COLOR
 
 local function Hex(c) return string.format("|cff%02x%02x%02x", c[1] * 255, c[2] * 255, c[3] * 255) end
 local GOLD, WHITE, DIM, WARN = "|cffffd100", "|cffffffff", "|cff9d9d9d", "|cffff9933"
+-- (6.0 M4) the engine's Insights and the current context
+local function Ins() return ns.Engine and ns.Engine.Insights end
+local function EngCtx() return ns.Engine and ns.Engine.Context and ns.Engine.Context() end
 
 -- 1234567.8 -> "1,234,567.8" (dec decimals)
 local function Num(v, dec)
@@ -629,6 +633,7 @@ function MB.BuildOverview(page)
   local nums = part(1, "Your numbers", true)
   page.metricText = {}
   for _, k in ipairs(GLANCE) do page.metricText[k] = B.Text(nums.body, "") end
+  page.confidence = B.Text(nums.body, "")
   MB.BuildMixRow(page, nums.body)
   page.charText = B.Text(part(2, "Your character").body, "")
   page.srcTable = B.Table(part(3, "Where the numbers come from").body, { { "Input", 0 }, { "Source", 72 } })
@@ -641,6 +646,9 @@ function MB.BuildOverview(page)
   page.topNone = B.Text(top, DIM .. "Nothing worked out yet.|r")
   B.Text(top, DIM .. "Each bar: that part's share of the total. For which stats help you most, see Stat Weights and Recommended Stats.|r")
   page.buildText = B.Text(part(6, "Your build next to other raiders'").body, "")
+  local health = part(7, "Model health").body
+  page.healthTable = B.Table(health, { { "", 92 }, { "", 0 } })
+  B.Text(health, DIM .. "Green: fine. Yellow: works, but less sure. Orange: missing. How sure Equip This! is goes by where your rotation comes from, how many fights it rests on, how recent they are, whether everything was read, and whether your first fights match Warcraft Logs.|r")
   function page.Refresh()
     local snap = MB.Snapshot()
     MB.UpdateGlance(snap)
@@ -662,6 +670,14 @@ function MB.BuildOverview(page)
     page.learnText.SetText(LearningText(snap))
     TopCharts(page, snap)
     page.buildText.SetText(MB.BuildText(snap.build))
+    local I, ctx = Ins(), EngCtx()
+    if I and ctx then
+      local ok, list, c = pcall(I.Health, ctx)
+      if ok then
+        page.healthTable.SetRows(MB.HealthRows(list))
+        page.confidence.SetText(MB.ConfidenceText(c))
+      end
+    end
   end
 end
 
@@ -821,10 +837,155 @@ local function NotRead(page, snap)
   page.status.SetText(WARN .. (snap.state == "incomplete" and "Incomplete: " or "Unknown: ") .. (snap.why or "") .. ".|r")
 end
 
+---------------------------------------------------------------------------
+-- (6.0 M4) your fights by profile, the model next to what was seen, you next to Warcraft Logs'
+-- raiders, the model's health and one confidence (Engine.Insights)
+---------------------------------------------------------------------------
+MB.PROFILE_CHOICES = { { label = "Single target", value = "single" }, { label = "Small packs", value = "small" },
+  { label = "Large packs", value = "large" } }
+MB.profileView = "single"
+local CONF_COLOR = { high = "|cff40d040", medium = "|cffffd100", low = WARN }
+
+function MB.ConfidenceWord(level) return (CONF_COLOR[level] or DIM) .. tostring(level or "?") .. "|r" end
+
+-- "Gear is judged on single target: yours (learned from your single-target fights)."
+function MB.GearLine(pr)
+  local g = pr and pr.gear
+  if not g then return "" end
+  return string.format("Gear is judged on single target: %s (%s).", g.source == "yours" and "how you play" or g.source, g.why)
+end
+
+-- the summary of one profile
+function MB.ProfileText(pr, name)
+  local x
+  for _, p in ipairs(pr.list) do if p.name == name then x = p end end
+  if not x then return "" end
+  local L = {}
+  local min = Ins() and Ins().PROFILE_MIN or 3
+  if x.fights == 0 then
+    L[#L + 1] = DIM .. "No " .. x.label:lower() .. " fights recorded yet.|r"
+  else
+    local conf = ns.Engine.ModelInspector.CONFIDENCE_WORDS[x.confidence or "insufficient"] or "not rated"
+    L[#L + 1] = string.format("%d fight(s)%s%s. Confidence: %s%s.", x.fights,
+      x.seconds and string.format(", about %d s each", x.seconds + 0.5) or "",
+      x.enemies and string.format(", %.1f enemies on average", x.enemies) or "", conf,
+      x.se and string.format(" (+/-%.1f points)", x.se) or "")
+    if x.seenDps then
+      L[#L + 1] = string.format("In your fights: %s%s|r damage a second %s(as a damage meter shows it: the target's armor and time not attacking included).|r",
+        WHITE, Num(x.seenDps, 0), DIM)
+    end
+    if x.modelDps then
+      L[#L + 1] = string.format("The model, playing as you did here: %s%s|r damage a second %s(while attacking, before the target's armor).|r",
+        WHITE, Num(x.modelDps, 1), DIM)
+    elseif x.fights < min then
+      L[#L + 1] = DIM .. string.format("The model's numbers show from %d fights.", min) .. "|r"
+    end
+  end
+  L[#L + 1] = DIM .. (x.gear and "Gear is judged on this one." or "Gear isn't judged on this one: it's here to compare.") .. "|r"
+  return table.concat(L, "\n")
+end
+
+local SEEN_NOTE = DIM .. "Share: of the model's damage. Seen: of the damage in your fights. A min: casts a minute of fighting, counted. A cast: damage a cast in your fights. Model: a cast from Blizzard's data before your fights correct it. Click a row for more.|r"
+
+function MB.SeenDetail(r)
+  local L = { GOLD .. MB.PartName(r.name) .. "|r" }
+  local m, s = r.model, r.seen
+  if r.notModelled then L[#L + 1] = WARN .. "Not in the model: it isn't counted in your numbers.|r" end
+  if m then L[#L + 1] = string.format("The model: %s of your damage%s.", Pct(m.share), m.perMin and string.format(", %.1f a minute while attacking", m.perMin) or "") end
+  if s then
+    L[#L + 1] = string.format("Your fights: %s of your damage%s%s.", Pct(s.share), s.perMin and string.format(", %.1f casts a minute", s.perMin) or "",
+      s.perCast and string.format(", %s a cast", Num(s.perCast, 0)) or "")
+  else
+    L[#L + 1] = DIM .. "Not seen in your fights.|r"
+  end
+  if s and s.perCast and m and m.basePerCast and m.basePerCast > 0 then
+    local k = s.perCast / m.basePerCast
+    L[#L + 1] = string.format("%sx%.2f%s Blizzard's data (%s a cast)%s", WHITE, k, "|r", Num(m.basePerCast, 0),
+      DIM .. (k > 1.05 and ": it hits harder on Forever, or crits more" or (k < 0.95 and ": the target's armor, misses and dodges cut it" or "")) .. ". The model uses what your fights show.|r")
+  end
+  if m and s and math.abs(m.share - s.share) >= 0.05 then
+    L[#L + 1] = DIM .. "The model's share and yours differ: for auto attacks and procs the model works out how often they happen, and the target's armor isn't in it.|r"
+  end
+  return table.concat(L, "\n")
+end
+
+function MB.SeenRows(ab)
+  local out = {}
+  for _, r in ipairs(ab.rows or {}) do
+    local m, s = r.model, r.seen
+    out[#out + 1] = { (r.notModelled and DIM or "") .. MB.PartName(r.name) .. (r.notModelled and "|r" or ""),
+      m and Pct(m.share) or (DIM .. "-|r"), s and Pct(s.share) or (DIM .. "-|r"),
+      s and s.perMin and string.format("%.1f", s.perMin) or (DIM .. "-|r"),
+      s and s.perCast and Num(s.perCast, 0) or (DIM .. "-|r"),
+      m and m.basePerCast and Num(m.basePerCast, 0) or (DIM .. "-|r"),
+      key = r.name, detail = MB.SeenDetail(r) }
+  end
+  return out
+end
+
+-- you next to Warcraft Logs' raiders
+local VS_SHORT = { few = "too few fights", missing = "you don't have it", context = "different setting", similar = "similar",
+  more = "you use it more", less = "possible opportunity" }
+function MB.VsText(vs)
+  if vs.none then return DIM .. "No logged raiders of your class yet: nothing to compare with.|r" end
+  local L = {}
+  L[#L + 1] = string.format("Raiders: %d %s on %s (Warcraft Logs, %s). You: your %d single-target fight(s).", vs.players or 0,
+    vs.borrowed and ("players of " .. vs.borrowed .. ", your class's closest logged spec") or "players of your spec",
+    vs.classic and "Classic Era raids" or "WoW: Forever's raid bosses", ns.Engine.Reference and ns.Engine.Reference.PULLED or "?", vs.yourFights or 0)
+  if vs.context and vs.level and vs.level < 60 then
+    L[#L + 1] = WARN .. string.format("You're level %d: raiders are 60 on raid bosses, so differences here are expected.", vs.level) .. "|r"
+  end
+  L[#L + 1] = DIM .. "Different isn't wrong: your talents, level, gear and fights decide what's right for you. Click a row for more.|r"
+  return table.concat(L, "\n")
+end
+
+function MB.VsRows(vs)
+  local out = {}
+  local I = Ins()
+  for _, r in ipairs(vs.rows or {}) do
+    local you, ref = r.you and r.you.perMin, r.ref.perMin
+    local detail = { GOLD .. MB.PartName(r.name) .. "|r" }
+    detail[#detail + 1] = string.format("Raiders: %s of their damage%s.", Pct(r.ref.share), ref and string.format(", %.1f casts a minute", ref) or "")
+    detail[#detail + 1] = r.you and string.format("You: %s of your damage%s.", Pct(r.you.share), you and string.format(", %.1f casts a minute", you) or "")
+      or DIM .. "You: not seen in your fights.|r"
+    detail[#detail + 1] = (r.verdict == "less" and WARN or DIM) .. ((I and I.VERDICT_TEXT[r.verdict]) or "") .. ".|r"
+    out[#out + 1] = { MB.PartName(r.name), you and string.format("%.1f", you) or (DIM .. "-|r"), ref and string.format("%.1f", ref) or (DIM .. "-|r"),
+      r.diff and string.format("%+d%%", r.diff * 100 + (r.diff >= 0 and 0.5 or -0.5)) or (DIM .. "-|r"),
+      (r.verdict == "less" and WARN or DIM) .. (VS_SHORT[r.verdict] or "") .. "|r", key = r.name, detail = table.concat(detail, "\n") }
+  end
+  return out
+end
+
+-- the model's health (Overview)
+local HEALTH_COLOR = { ok = "|cff40d040", warn = "|cffffd100", missing = WARN }
+function MB.HealthRows(list)
+  local out = {}
+  for _, h in ipairs(list or {}) do
+    out[#out + 1] = { GOLD .. h.what .. "|r", (HEALTH_COLOR[h.state] or "") .. h.text .. "|r" }
+  end
+  return out
+end
+
+-- "Confidence: medium (Warcraft Logs (181 raiders), until yours is learned)"
+function MB.ConfidenceText(c)
+  if not c then return "" end
+  local why = {}
+  for _, x in ipairs(c.factors or {}) do if x.level ~= "high" then why[#why + 1] = x.why end end
+  return "How sure Equip This! is: " .. MB.ConfidenceWord(c.level) .. (#why > 0 and (DIM .. " (" .. table.concat(why, "; ") .. ")|r") or "")
+end
+
 function MB.BuildDPS(page)
   page.status = B.Text(page.col, ""); page.status.visible = false
   page.total = B.Text(Part(page, 1, "Total", true).body, "")
-  local ab = Part(page, 2, "Abilities", true).body
+  -- (6.0 M4) your fights, by how many enemies: the model next to what was seen
+  local fights = Part(page, 4, "Your fights", true).body
+  page.gearLine = B.Text(fights, "")
+  page.profiles = B.Choices(fights, "Fights:", MB.PROFILE_CHOICES, function(v) MB.profileView = v; page.Refresh(); MB.Relayout() end)
+  page.profileText = B.Text(fights, "")
+  page.seenTable = B.Table(fights, { { "Ability", 0 }, { "Share", 38, "RIGHT" }, { "Seen", 38, "RIGHT" }, { "A min", 36, "RIGHT" },
+    { "A cast", 42, "RIGHT" }, { "Model", 42, "RIGHT" } }, "dps/seen")
+  B.Text(fights, SEEN_NOTE)
+  local ab = Part(page, 2, "Abilities").body
   page.table = B.Table(ab, ABILITY_COLUMNS, "dps/calc")
   page.none = B.Text(ab, DIM .. "No damage worked out yet.|r")
   B.Text(ab, DIM .. "A cast: average damage each time. A min: times a minute. Click a row to see how it's worked out.|r")
@@ -832,6 +993,29 @@ function MB.BuildDPS(page)
   page.learn = B.Text(often, "")
   page.rotTable = B.Table(often, { { "Ability", 0 }, { "Yours", 50, "RIGHT" }, { "Default", 50, "RIGHT" }, { "Source", 58 } })
   page.rotNote = B.Text(often, "")
+  local vs = Part(page, 5, "You and Warcraft Logs raiders").body
+  page.vsText = B.Text(vs, "")
+  page.vsTable = B.Table(vs, { { "Ability", 0 }, { "You", 36, "RIGHT" }, { "Raiders", 44, "RIGHT" }, { "Diff", 40, "RIGHT" }, { "", 96 } }, "dps/vs")
+  B.Text(vs, DIM .. "You, Raiders: casts a minute of fighting.|r")
+  function page.FightsRefresh()
+    local I, ctx = Ins(), EngCtx()
+    if not (I and ctx) then
+      page.gearLine.SetText(""); page.profileText.SetText(""); page.seenTable.SetRows({}); page.vsText.SetText(""); page.vsTable.SetRows({})
+      return
+    end
+    page.profiles.Select(MB.profileView)
+    local pr = I.Profiles(ctx)
+    page.gearLine.SetText(MB.GearLine(pr))
+    page.profileText.SetText(MB.ProfileText(pr, MB.profileView))
+    local rows = MB.SeenRows(I.Abilities(ctx, MB.profileView))
+    page.seenTable.SetRows(rows)
+    page.seenTable.visible = #rows > 0
+    local v = I.VsReference(ctx)
+    page.vsText.SetText(MB.VsText(v))
+    local vr = MB.VsRows(v)
+    page.vsTable.SetRows(vr)
+    page.vsTable.visible = #vr > 0
+  end
   function page.Refresh()
     local snap = MB.Snapshot()
     MB.UpdateGlance(snap)
@@ -843,6 +1027,8 @@ function MB.BuildDPS(page)
     end
     page.status.visible = false
     page.total.SetText(TotalText(snap, "dps"))
+    local ok, err = pcall(page.FightsRefresh)
+    if not ok then page.profileText.SetText(WARN .. "Couldn't read your fights: " .. tostring(err) .. "|r") end
     local rows = MB.AbilityRows(snap.abilities.dps, snap.default)
     page.table.SetRows(rows)
     page.table.visible, page.none.visible = #rows > 0, #rows == 0
@@ -1154,6 +1340,12 @@ function MB.WeightText(w, row)
   else
     lines[#lines + 1] = DIM .. "It does nothing for you.|r"
   end
+  -- (6.0 M4) which of your abilities it helps
+  local ab = {}
+  for i, a in ipairs(row.abilities or {}) do
+    if i <= 4 and a.diff > 0 then ab[#ab + 1] = string.format("%s %s", MB.PartName(a.name), Signed(a.diff, a.diff < 0.05 and 2 or 1)) end
+  end
+  if #ab > 0 then lines[#lines + 1] = GOLD .. "Helps most:|r " .. table.concat(ab, ", ") .. DIM .. string.format(" (%s a second)", w.main == "hps" and "healing" or "damage") .. "|r" end
   for _, m in ipairs(METRIC_KEYS) do
     local x = row.metrics[m]
     if x.state == "ok" and math.abs(x.diff) < 0.00005 then
@@ -1208,6 +1400,7 @@ function MB.BuildWeights(page)
   page.steps = B.Choices(p1, "Add:", MB.STEPS, function(v) MB.weightStep = v; page.Refresh(); MB.Relayout() end, true)
   page.head = B.Text(p1, "")
   page.hit = B.Text(p1, "")
+  page.conf = B.Text(p1, "")
   page.table = B.Table(p1, { { "Stat", 0 }, { "DPS", 58, "RIGHT" }, { "HPS", 58, "RIGHT" }, { "TPS", 58, "RIGHT" }, { "EHP", 58, "RIGHT" } }, "weights/why")
   B.Text(p1, WEIGHT_NOTE)
   local p2 = Part(page, 2, "How your stats connect", true).body
@@ -1224,7 +1417,7 @@ function MB.BuildWeights(page)
       page.status.visible = true
       page.status.SetText(WARN .. (snap.ok and ("Unknown: " .. tostring(why or "couldn't work them out")) or
         ((snap.state == "incomplete" and "Incomplete: " or "Unknown: ") .. (snap.why or ""))) .. ".|r")
-      page.table.SetRows({}); page.head.SetText(""); page.hit.SetText(""); page.connect.SetText("")
+      page.table.SetRows({}); page.head.SetText(""); page.hit.SetText(""); page.conf.SetText(""); page.connect.SetText("")
       return
     end
     page.status.visible = snap.incomplete ~= nil
@@ -1237,6 +1430,7 @@ function MB.BuildWeights(page)
     page.head.SetText(string.format("What +%d of each stat does. Sorted by %s, which matters most for you (in white).", w.step,
       (METRIC_NAMES[main] or main):lower()))
     page.hit.SetText(MB.HitText(snap) or "")
+    page.conf.SetText(MB.ConfidenceText(w.confidence))
     page.table.SetRows(MB.WeightRows(w))
     page.connect.SetText(MB.ConnectText(w))
   end
