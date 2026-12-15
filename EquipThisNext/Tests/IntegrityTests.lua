@@ -462,3 +462,15 @@ T.Test("6.0.1 G: /eqn probe heal shows the last fight's healing per spell: total
   T.Ok(not ns.MeterAPI.MyHealing(9, "Player-1-0001"), "hidden in combat")
   MOCK.inCombat, MOCK.meter = false, nil
 end)
+
+T.Test("6.0.1 F: rotation sureness firms up with more fights, even when fights vary a lot (short world fights)", function()
+  local function ring(n)
+    local recent = {}
+    for i = 1, n do recent[i] = { seconds = 20, c = { Stormstrike = i % 2 == 0 and 2 or 4 } } end   -- (+/-34% fight to fight)
+    return { recent = recent }
+  end
+  local I = ns.Insights
+  local few, many = I.RotationSureness(ring(4)), I.RotationSureness(ring(20))
+  T.Eq(few.level, "low", few.why); T.Eq(many.level, "high", many.why)
+  T.Ok(many.why:find("one fight to the next", 1, true), "the spread itself still said")
+end)

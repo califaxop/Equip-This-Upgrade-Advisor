@@ -324,12 +324,13 @@ I.BANDS = { { "p90", "above P90" }, { "p75", "P75 to P90" }, { "p50", "the media
 -- (6.0.1) How sure, apart
 ---------------------------------------------------------------------------
 -- each of these on its own: "insufficient", "low", "moderate", "high" { level, why }
---   rotation: how steady your casts a minute are, fight to fight (your fights' counted casts)
+--   rotation: how sure your casts a minute are (the standard error of their mean over your fights'
+--     counted casts; test: short fights vary a lot fight to fight, and more fights still make it surer)
 --   damage / healing: how steady your damage (healing) a second is (the standard error of its mean)
 --   placement: where you sit among the logged players: how alike your fights are to theirs, and how many
 --   reference: how many logged players are behind their numbers
 I.DIM_MIN = 3                       -- fights with the number before any level
-I.ROTATION_CV = { 0.15, 0.30 }      -- casts a minute: spread over mean at or under: high, moderate (else low)
+I.ROTATION_SE = { 0.08, 0.15 }      -- casts a minute: standard error over mean at or under: high, moderate (else low)
 I.OUTPUT_SE = { 0.05, 0.10 }        -- damage/healing a second: standard error over mean at or under: high, moderate
 I.PLACEMENT_FIGHTS = { 10, 3 }      -- your fights like theirs from: high, moderate (other places: low)
 I.REFERENCE_N = { 20, 10 }          -- logged players from: high, moderate (fewer: low)
@@ -374,7 +375,9 @@ function I.RotationSureness(P)
   end
   if wSum <= 0 then return { level = "insufficient", why = "no casts counted" } end
   local cv = cvSum / wSum
-  return { level = byLimits(cv, I.ROTATION_CV, true), why = string.format("your top spells' casts a minute vary +/-%d%% fight to fight (%d fights)", math.floor(cv * 100 + 0.5), #fights) }
+  local se = cv / math.sqrt(#fights)
+  return { level = byLimits(se, I.ROTATION_SE, true), why = string.format("your top spells' casts a minute: +/-%d%% over %d fights (one fight to the next: +/-%d%%)",
+    math.floor(se * 100 + 0.5), #fights, math.floor(cv * 100 + 0.5)) }
 end
 
 -- (6.0.1) a tank (ctx.tank: a Protection spec, Bear Form, Defensive Stance, Righteous Fury, or the
