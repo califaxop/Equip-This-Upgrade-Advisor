@@ -398,8 +398,9 @@ M5 can move earlier or run in parallel, since it's outside the addon. M6's A7 fi
 - **Casts a minute (test13 fix):** the counted line showed casts per minute of auto-attacking as
   measured (the target's armor shortens it), so Stormstrike read 26.7 a minute against an 8 s
   cooldown. Profiles now keep the fight seconds casts were counted over (`observedDuration`; test13
-  profiles estimate it from the auto-attacking seconds) and the line is a minute of fighting, with a
-  flag when a count is above what the ability's cooldown allows. The model's rates stay per
+  profiles estimate it from the auto-attacking seconds) and the line is a minute of fighting. (A flag
+  for counts above an ability's cooldown was dropped: Forever's Improved Stormstrike resets it on a
+  dodge or parry, 1223031, and set bonuses shorten it; test14 read 9.7 a minute against 7.5.) The model's rates stay per
   auto-attacking second (that is what keeps shares right against the armorless auto attack).
 - **Fade:** every profile's sums x0.97 a fight (about half after 23 fights), so a changed rotation
   shows within a few sessions. Replaces 5.3's halving after 60 fights.

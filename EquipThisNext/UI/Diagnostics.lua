@@ -322,7 +322,6 @@ function Diag.Model()
         local per = m and (m.modelPerCast or m.perCast or (m.rate and m.rate > 0 and m.dps / m.rate)) or nil
         rows[#rows + 1] = string.format("%s %.1f/min%s", n, o.castsPerMin,
           not m and " (not in the model)" or o.damagePerCast and string.format(", %d a cast%s", o.damagePerCast + 0.5, per and string.format(" (model %d)", per + 0.5) or "") or "")
-          .. ((m and (m.cooldown or 0) > 0 and o.castsPerMin > 60 / m.cooldown * 1.05) and string.format(" (more than its %ss cooldown allows: please report)", tostring(m.cooldown)) or "")
       end
       if #rows > 0 then f("counted in your single-target fights, a minute of fighting: %s", table.concat(rows, "; ")) end
       local odd = {}
