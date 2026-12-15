@@ -914,6 +914,9 @@ function MB.GearLine(pr)
 end
 
 -- the summary of one profile
+-- (6.0.1) healing: Warcraft Logs' leaves out overhealing; Blizzard's meter's totalAmount isn't confirmed to
+MB.HEAL_NOTE = "Their healing leaves out overhealing (Warcraft Logs). Whether Blizzard's meter leaves yours out isn't confirmed yet: /eqn probe heal shows both numbers."
+
 -- (6.0.1) how sure, each on its own: "How sure: rotation high, damage moderate, healing not enough yet."
 -- (hover-free: the reasons are in /eqn status)
 local DIM_WORDS = { insufficient = "not enough yet", low = "low", moderate = "moderate", high = "high" }
@@ -953,7 +956,8 @@ function MB.ProfileText(pr, name)
         x.medianDps and (x.medianOf or 0) >= 2 and string.format("; your middle fight of the last %d: %s", x.medianOf, Num(x.medianDps, 0)) or "")
     end
     if x.seenHps then
-      L[#L + 1] = string.format("Healing: %s%s|r a second %s(all your healing over the time it was read in).|r", WHITE, Num(x.seenHps, 0), DIM)
+      L[#L + 1] = string.format("Healing: %s%s|r a second %s(all your healing over the time it was read in, as Blizzard's meter counts it%s).|r", WHITE, Num(x.seenHps, 0), DIM,
+        x.medianHps and string.format("; your middle fight: %s", Num(x.medianHps, 0)) or "")
     end
     local dt = MB.DimsText(x.dims, { "rotation", "damage", "healing" })
     if dt then L[#L + 1] = dt end
@@ -1098,7 +1102,8 @@ function MB.BenchText(b)
     Num(r.p25, 0), Num(r.p50, 0), Num(r.p75, 0), r.p90 and (" / P90 " .. Num(r.p90, 0)) or "", DIM, r.n, r.fights or 0)
   s = s .. MB.YoursText(b)
   local dt = MB.DimsText(b.dims, { "placement", "reference" })
-  return "\n" .. s .. "\n" .. DIM .. "For context: they have raid buffs, other gear and other fights.|r" .. (dt and ("\n" .. dt) or "")
+  local hn = b.healNote and ("\n" .. DIM .. MB.HEAL_NOTE .. "|r") or ""
+  return "\n" .. s .. "\n" .. DIM .. "For context: they have raid buffs, other gear and other fights.|r" .. hn .. (dt and ("\n" .. dt) or "")
 end
 
 function MB.VsRows(vs)

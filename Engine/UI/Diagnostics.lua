@@ -343,6 +343,7 @@ function Diag.Model()
     local wparts = {}
     for _, k in ipairs(FR.CONTEXTS) do if seen[k] then wparts[#wparts + 1] = string.format("%s %d", WHERE[k], seen[k]) end end
     if #wparts > 0 then f("where: %s (now: %s)", table.concat(wparts, ", "), WHERE[FR.Where()] or "?") end
+    if FR.prepullAdded then f("last fight: %d cast(s) from the %.1f s before the pull counted with it", FR.prepullAdded, FR.PREPULL) end
     -- (6.0.1) how sure, each on its own (single target), with why
     local okP, pr = pcall(ns.Insights.Profiles, ctx)
     local okB2, bb = pcall(ns.Insights.Benchmark, ctx, "single")
@@ -684,6 +685,7 @@ local HELP = {
   "/eqn learn - learning how you fight after each fight (Blizzard's damage meter) on/off",
   "/eqn share - opt in: keep anonymous fight records to send the author (/eqn report) on/off",
   "/eqn bench - how long comparisons take, and the addon's memory",
+  "/eqn probe heal - your last fight's healing per spell from Blizzard's meter (totalAmount and overkillAmount)",
   "/eqn role auto, tank or notank - tank: threat on tooltips (auto: Protection, or a threat stance/form/aura)",
   "/eqn measure [last or reset] - the model's DPS parts vs Blizzard's damage meter (all fights since reset, or the last)",
   "/eqn tooltip - comparison on item tooltips on/off",
@@ -691,6 +693,27 @@ local HELP = {
   "/eqn dump - save everything to the SavedVariables file (for bug reports and tests); /eqn dump clear removes the saved snapshots",
   "/eqn debug - print caught errors as they happen",
 }
+
+-- /eqn probe heal (6.0.1): your last fight's healing as Blizzard's meter keeps it, per spell: its
+-- totalAmount and overkillAmount. Compare with the meter window's healing and overhealing: whether
+-- totalAmount leaves out overhealing isn't confirmed (Equip This! counts totalAmount as your healing).
+function Diag.ProbeHeal()
+  local Meter = ns.MeterAPI
+  local okA, why = Meter.Available()
+  if not okA then return P("Blizzard's damage meter isn't available: " .. tostring(why)) end
+  local sess = Meter.LastSession()
+  if not sess then return P("no finished fight in Blizzard's meter yet") end
+  local h, hwhy = Meter.MyHealing(sess.id, Compat.Value("UnitGUID", "player"))
+  if not h then return P("last fight: " .. tostring(hwhy)) end
+  P(string.format("last fight (%s, %.0f s): healing (totalAmount) %d, overkillAmount %d, the source's totalAmount %s",
+    tostring(sess.name or "?"), sess.duration or 0, h.total, h.overkill, tostring(h.source)))
+  table.sort(h.spells, function(a, b) return a.total > b.total end)
+  for i, sp in ipairs(h.spells) do
+    if i > 8 then break end
+    P(string.format("  %s: %d, overkill %s", ns.SpellAPI.Name(sp.id) or ("spell " .. sp.id), sp.total, sp.overkill and tostring(sp.overkill) or "not given"))
+  end
+  P("Check: does the meter window's healing for that fight match totalAmount (overhealing left out) or totalAmount + overkillAmount?")
+end
 
 -- /eqn defense (5.3.0): your defense and what it does against each attacker level, to check in
 -- game what the model can't read: that the sheet's dodge, parry and block include your defense
@@ -733,6 +756,10 @@ SlashCmdList.EQUIPTHISENGINE = function(msg)
       P(string.format("fight length for mana: %ds", ns.db.fightLength or 180))
     end,
     bench = function() Diag.Bench() end,
+    probe = function()
+      if rest == "heal" then return Diag.ProbeHeal() end
+      P("/eqn probe heal - your last fight's healing per spell from Blizzard's meter")
+    end,
     learn = function()
       ns.db.learn = not ns.db.learn
       P("learning how you fight after each fight: " .. (ns.db.learn and "on" or "off"))

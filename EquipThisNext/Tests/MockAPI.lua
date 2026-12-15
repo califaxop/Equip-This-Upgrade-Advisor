@@ -297,7 +297,9 @@ C_DamageMeter = {
     if MOCK.inCombat then return { combatSpells = { { spellID = 1, totalAmount = SECRET_VALUE } } } end
     local list = {}
     local src = kind == 2 and (MOCK.meter and MOCK.meter.heal) or (kind ~= 2 and MOCK.meter and MOCK.meter.spells) or {}
-    for sid, a in pairs(src) do list[#list + 1] = { spellID = sid, totalAmount = a } end
+    -- (6.0.1: MOCK.meter.overheal = { [id] = amount }: healing's overkillAmount)
+    local over = kind == 2 and MOCK.meter and MOCK.meter.overheal or {}
+    for sid, a in pairs(src) do list[#list + 1] = { spellID = sid, totalAmount = a, overkillAmount = over[sid] or 0 } end
     return { combatSpells = list, totalAmount = 0 }
   end,
 }

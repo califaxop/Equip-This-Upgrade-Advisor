@@ -778,6 +778,8 @@ function FR.OnCombatEnd()
   FR.counts = { meter = meterN, plates = platesN }
   local casts = FR.lastCasts
   FR.lastCasts = nil
+  casts, FR.prepullAdded = FR.MergePrepull(casts, FR.lastPrepull, dmg, heal)
+  FR.lastPrepull = nil
   local where = FR.lastWhere
   FR.lastWhere = nil
   if db.learn then FR.Add(ctx, key, dmg, heal, sess.duration, enemies, casts, conf, where) end
@@ -835,21 +837,59 @@ Events.On("UNIT_COMBAT", "fightPlates", function(_, unit, event) FR.PlateHit(uni
 -- (6.0) Your casts in this combat, counted: UNIT_SPELLCAST_SUCCEEDED (unit, castGUID, spellID) for
 -- you (Proc This! reads it on Forever). By the spell's name, as Blizzard's meter names damage. A
 -- hidden spell ID makes the whole fight's count incomplete: then it isn't used (nil), never a guess.
--- (Casts before combat started, an opener, aren't in it.)
+-- (6.0.1) Casts just before combat (an opener: a Lightning Bolt cast before the pull, whose damage
+-- lands in the fight; and the instant that starts combat, which can succeed before PLAYER_REGEN_DISABLED)
+-- are kept a moment and counted with the fight when: cast within FR.PREPULL seconds of combat
+-- starting, no fight ended in that time (else they're that fight's), and the fight has damage or
+-- healing from that spell (a buff cast before the pull isn't the fight's). Out of combat a hidden
+-- spell ID is left out, never guessed.
+FR.PREPULL = 2.5
+FR.PREPULL_KEEP = 8
 local counting
+local before = {}
 function FR.CastSeen(unit, spellID)
-  if not counting or unit ~= "player" then return end
+  if unit ~= "player" then return end
+  if not counting then
+    if Compat.IsSecret(spellID) or type(spellID) ~= "number" then return end
+    local name = ns.SpellAPI.Name(spellID)
+    if not name then return end
+    before[#before + 1] = { name = name, t = GetTime() }
+    while #before > FR.PREPULL_KEEP do table.remove(before, 1) end
+    return
+  end
   if Compat.IsSecret(spellID) or type(spellID) ~= "number" then counting.hidden = counting.hidden + 1; return end
   local name = ns.SpellAPI.Name(spellID)
   if not name then counting.hidden = counting.hidden + 1; return end
   counting.byName[name] = (counting.byName[name] or 0) + 1
 end
 Events.On("UNIT_SPELLCAST_SUCCEEDED", "fightCasts", function(_, unit, _, spellID) FR.CastSeen(unit, spellID) end)
+-- the casts kept from just before now: { [name] = casts } or nil (none, or a fight ended in that time)
+function FR.Prepull(now, lastEnd)
+  local list = before
+  before = {}
+  if lastEnd and now - lastEnd < FR.PREPULL then return nil end
+  local out
+  for _, c in ipairs(list) do
+    if c.t <= now and now - c.t <= FR.PREPULL then out = out or {}; out[c.name] = (out[c.name] or 0) + 1 end
+  end
+  return out
+end
+-- a fight's counted casts with the ones from just before it whose spell is in the fight's damage or
+-- healing: the merged copy, and how many were added
+function FR.MergePrepull(casts, pre, dmg, heal)
+  if not casts then return nil, 0 end
+  local out, added = {}, 0
+  for n, c in pairs(casts) do out[n] = c end
+  for n, c in pairs(pre or {}) do
+    if (dmg and (dmg[n] or 0) > 0) or (heal and (heal[n] or 0) > 0) then out[n] = (out[n] or 0) + c; added = added + c end
+  end
+  return out, added
+end
 
 -- your own combat timer: a meter session longer than the combat that just ended isn't that fight
 local combatStart
 -- (6.0.1) where this combat is, read as it starts; a boss when an encounter was on during it
-local fightWhere, encounterOn
+local fightWhere, encounterOn, lastCombatEnd
 Events.On("ENCOUNTER_START", "fights", function()
   encounterOn = true
   if fightWhere then fightWhere.boss = true end
@@ -857,7 +897,7 @@ end)
 Events.On("ENCOUNTER_END", "fights", function() encounterOn = nil end)
 Events.On("PLAYER_REGEN_DISABLED", "fights", function()
   combatStart = GetTime(); hit = {}; FR.plateEnemies = nil
-  counting = { byName = {}, hidden = 0 }; FR.lastCasts = nil
+  counting = { byName = {}, hidden = 0, prepull = FR.Prepull(GetTime(), lastCombatEnd) }; FR.lastCasts, FR.lastPrepull = nil, nil
   fightWhere = { cx = FR.Where(), boss = encounterOn or nil }
 end)
 Events.On("PLAYER_REGEN_ENABLED", "fights", function()
@@ -867,7 +907,9 @@ Events.On("PLAYER_REGEN_ENABLED", "fights", function()
   FR.plateEnemies = FR.PlateCount()
   hit = nil
   FR.lastCasts = counting and counting.hidden == 0 and counting.byName or nil
+  FR.lastPrepull = counting and counting.prepull or nil
   counting = nil
+  lastCombatEnd = GetTime()
   -- (the meter's session closes a moment after combat ends)
   Events.Debounce("fightRecord", 2, function() ns.Safe("fight recorder", FR.OnCombatEnd) end)
 end)

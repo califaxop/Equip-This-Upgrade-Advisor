@@ -72,6 +72,34 @@ function Meter.MySpells(sessionID, guid, kind)
   return { total = total, spells = spells }
 end
 
+-- (6.0.1) your healing per spell in a session, as Blizzard's meter keeps it: { total, overkill,
+-- source = the source's own totalAmount, spells = { { id, total, overkill } } } or nil, why.
+-- DamageMeterCombatSpell has totalAmount and overkillAmount (Forever's API docs); for healing,
+-- overkillAmount is taken to be overhealing, and whether totalAmount already leaves it out isn't
+-- confirmed in game: /eqn probe heal shows both, to check against the meter's own window.
+function Meter.MyHealing(sessionID, guid)
+  local ok, src = Compat.Call("C_DamageMeter.GetCombatSessionSourceFromID", sessionID, Meter.HEALING_DONE, guid)
+  if not ok or type(src) ~= "table" then return nil, "no healing for that fight" end
+  local list = Compat.Field(src, "combatSpells")
+  if type(list) ~= "table" then return nil, "no spells in that fight" end
+  local out = { total = 0, overkill = 0, source = Compat.Field(src, "totalAmount"), spells = {} }
+  for _, sp in ipairs(list) do
+    local id, amt, ok2 = Compat.Field(sp, "spellID"), Compat.Field(sp, "totalAmount"), Compat.Field(sp, "overkillAmount")
+    if amt == nil then
+      -- (Compat.Field reads a hidden value as nil: hidden is "not read", never 0)
+      local okR, raw = pcall(function() return sp.totalAmount end)
+      if not okR or Compat.IsSecret(raw) then return nil, "the values are hidden (in combat): try again after the fight" end
+    end
+    if type(id) == "number" and type(amt) == "number" then
+      local over = type(ok2) == "number" and ok2 or nil
+      out.spells[#out.spells + 1] = { id = id, total = amt, overkill = over }
+      out.total = out.total + amt
+      if over then out.overkill = out.overkill + over end
+    end
+  end
+  return out
+end
+
 -- How many enemies took damage in a session (5.3.0), or nil, why. Anyone's damage counts: in a
 -- group, enemies only others hit count too. Unreadable (a value hidden, none listed) is nil, never 1.
 function Meter.Enemies(sessionID)

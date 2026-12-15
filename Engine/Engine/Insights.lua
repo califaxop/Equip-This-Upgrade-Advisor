@@ -417,9 +417,16 @@ function I.Benchmark(ctx, profile)
   local level = ctx.state and ctx.state.level or 0
   local row
   for _, x in ipairs(I.Profiles(ctx).list) do if x.name == profile then row = x end end
-  if ctx.healer and not ctx.tank then out.why = "your healing a second isn't kept from your fights"
-  elseif level < I.MAX_LEVEL then out.why = string.format("you're level %d: these players are 60", level)
-  elseif not row or row.fights < I.PROFILE_MIN or not row.seenDps then out.why = string.format("fewer than %d of your fights", I.PROFILE_MIN)
+  -- (6.0.1) a healer: your healing a second (all of it over the seconds it was read in) next to
+  -- healers' on raid bosses; Warcraft Logs' leaves out overhealing (out.healNote: whether Blizzard's
+  -- meter does isn't confirmed)
+  local metric = out.metric
+  local seen
+  if row then if metric == "hps" then seen = row.seenHps else seen = row.seenDps end end
+  if metric == "hps" then out.healNote = true end
+  if level < I.MAX_LEVEL then out.why = string.format("you're level %d: these players are 60", level)
+  elseif not row or row.fights < I.PROFILE_MIN or not seen then
+    out.why = string.format(metric == "hps" and "fewer than %d of your fights with healing read" or "fewer than %d of your fights", I.PROFILE_MIN)
   elseif not out.enough then out.why = ctx.tank and "too few tanks logged" or "too few players logged"
   else
     -- (6.0.1) placed only on fights like theirs (direct): raid bosses for raid kills, dungeons for
@@ -429,8 +436,8 @@ function I.Benchmark(ctx, profile)
     local sp = specOf(ctx)
     local P = sp and sp.profiles[profile]
     local direct = FR.ContextTotals(P, I.DIRECT[context])
-    if direct.fights >= I.PROFILE_MIN and direct.dps then
-      out.match, out.you, out.youFights = "direct", direct.dps, direct.fights
+    if direct.fights >= I.PROFILE_MIN and direct[metric] and (metric ~= "hps" or direct.healing > 0) then
+      out.match, out.you, out.youFights = "direct", direct[metric], direct.fights
       out.band = "below P25"
       for _, bd in ipairs(I.BANDS) do
         if b[bd[1]] and out.you >= b[bd[1]] then out.band = bd[2]; break end
@@ -438,7 +445,7 @@ function I.Benchmark(ctx, profile)
     else
       local near = FR.ContextTotals(P, I.CONTEXTUAL[context])
       out.match = (row.totalSeconds or 0) > 0 and near.seconds >= 0.5 * row.totalSeconds and "contextual" or "approximate"
-      out.you, out.youFights = row.seenDps, row.fights
+      out.you, out.youFights = seen, row.fights
       out.why = string.format("fewer than %d of your fights were %s, as theirs are", I.PROFILE_MIN, I.WHERE[context])
     end
   end

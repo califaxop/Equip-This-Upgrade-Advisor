@@ -399,3 +399,66 @@ T.Test("6.0.1 F: placement and reference sureness: fights like theirs and how ma
   for _ = 1, 7 do FR.Add(ctx, key, play(30), {}, 30, 1, nil, "high", { cx = "raid", boss = true }) end
   T.Eq(I.Benchmark(c60, "single").dims.placement.level, "high", "10 raid bosses")
 end)
+
+-- Group G: healing and the casts before a pull -------------------------------------------------
+T.Test("6.0.1 G: casts just before the pull count with the fight: within 2.5 s, only spells in its damage or healing, never after a fight just ended", function()
+  local SS, LB = 17364, 403
+  MOCK.clock = 5000
+  FR.Prepull(MOCK.clock, nil)   -- (start clean)
+  FR.CastSeen("player", LB)                   -- 5000: 1 s before the pull
+  MOCK.clock = 5001
+  local pre = FR.Prepull(MOCK.clock, nil)
+  local lbName = ns.SpellAPI.Name(LB)
+  T.Ok(pre and pre[lbName] == 1, "an opener 1 s before")
+  FR.CastSeen("player", LB); MOCK.clock = MOCK.clock + 3
+  T.Eq(FR.Prepull(MOCK.clock, nil), nil, "3 s before: not the fight's")
+  FR.CastSeen("player", LB); MOCK.clock = MOCK.clock + 1
+  T.Eq(FR.Prepull(MOCK.clock, MOCK.clock - 1.5), nil, "a fight ended 1.5 s ago: that one's")
+  FR.CastSeen("player", MOCK.SECRET_VALUE); FR.CastSeen("target", LB)
+  T.Eq(FR.Prepull(MOCK.clock, nil), nil, "hidden IDs and others' casts: never")
+  -- merged only for spells the fight has damage or healing from
+  local m, added = FR.MergePrepull({ Stormstrike = 2 }, { [lbName] = 1, ["Lightning Shield"] = 1 }, { Stormstrike = 900, [lbName] = 400 }, {})
+  T.Ok(m[lbName] == 1 and m.Stormstrike == 2 and not m["Lightning Shield"] and added == 1, "a buff before the pull isn't the fight's")
+  T.Eq(FR.MergePrepull(nil, { [lbName] = 1 }, { [lbName] = 400 }), nil, "casts not counted in the fight: stay unknown")
+  -- through the events: an opener before combat ends up in the fight's casts
+  FR.CastSeen("player", LB); MOCK.clock = MOCK.clock + 0.5
+  MOCK.Fire("PLAYER_REGEN_DISABLED"); FR.CastSeen("player", SS); MOCK.clock = MOCK.clock + 20; MOCK.Fire("PLAYER_REGEN_ENABLED")
+  T.Ok(FR.lastPrepull and FR.lastPrepull[lbName] == 1 and FR.lastCasts and not FR.lastCasts[lbName], "kept apart until the fight's damage is read")
+  FR.lastPrepull, FR.lastCasts, FR.lastWhere = nil, nil, nil
+  MOCK.RunTimers()
+end)
+
+T.Test("6.0.1 G: a healer is placed by healing a second among healers on raid bosses; healing not read never counts as 0", function()
+  fresh()
+  local I = ns.Insights
+  local p60 = DB.Copy(ns.profile); p60.identity.level = 60
+  local c60 = Ev.Context(p60, { targetOffset = 0, maxLevel = 60 })
+  c60.healer = true
+  local orig = ns.BENCHMARKS[key]
+  ns.BENCHMARKS[key] = { raid = { n = 50, fights = 90, p25 = 300, p50 = 400, p75 = 500, p90 = 600 } }
+  local function heal(hps, secs) return { ["Healing Wave"] = hps * secs } end
+  for _ = 1, 3 do FR.Add(ctx, key, play(30), nil, 30, 1, nil, "high", { cx = "raid", boss = true }) end
+  local b = I.Benchmark(c60, "single")
+  T.Ok(b.metric == "hps" and not b.you and b.why:find("healing read", 1, true) and b.healNote, b.why)
+  fresh()
+  for _ = 1, 3 do FR.Add(ctx, key, play(30), heal(450, 30), 30, 1, nil, "high", { cx = "raid", boss = true }) end
+  b = I.Benchmark(c60, "single")
+  T.Ok(b.match == "direct" and b.band == "the median to P75", tostring(b.band) .. " " .. tostring(b.why))
+  T.Near(b.you, 450, 1, "healing a second over the seconds it was read in")
+  T.Ok(I.Benchmark(c60, "small").none, "healers: raid bosses only")
+  ns.BENCHMARKS[key] = orig
+end)
+
+T.Test("6.0.1 G: /eqn probe heal shows the last fight's healing per spell: totalAmount and overkillAmount", function()
+  MOCK.meter = { id = 9, duration = 40, spells = {}, heal = { [331] = 12000, [8004] = 3000 }, overheal = { [331] = 2500 } }
+  PRINTS = {}
+  ns.Diagnostics.ProbeHeal()
+  local all = table.concat(PRINTS, "\n")
+  T.Ok(all:find("healing (totalAmount) 15000, overkillAmount 2500", 1, true), all)
+  T.Ok(all:find("overkill 2500", 1, true) and all:find("Check:", 1, true), all)
+  local h = ns.MeterAPI.MyHealing(9, "Player-1-0001")
+  T.Ok(h.total == 15000 and h.overkill == 2500 and #h.spells == 2)
+  MOCK.inCombat = true
+  T.Ok(not ns.MeterAPI.MyHealing(9, "Player-1-0001"), "hidden in combat")
+  MOCK.inCombat, MOCK.meter = false, nil
+end)
