@@ -380,9 +380,10 @@ function I.Health(ctx)
     local age = ns.Reference.AgeDays("raids")
     local stale = age and age > ns.Reference.STALE_DAYS
     local m = ns.Reference.Meta()
-    local packs = m.packs and m.packs.fights and m.packs.fights > 0 and string.format("; %d dungeon pulls", m.packs.fights) or ""
+    local pspan, rspan = ns.Reference.Span("packs"), ns.Reference.Span("raids")
+    local packs = m.packs and m.packs.fights and m.packs.fights > 0 and string.format("; %d dungeon pulls%s", m.packs.fights, pspan and (", " .. pspan) or "") or ""
     add("Warcraft Logs", (borrowed or logs.classic or stale) and "warn" or "ok", string.format("%d raiders of %s, %s%s%s", logs.players or 0,
-      borrowed and (borrowed .. " (your spec isn't logged)") or "your spec", logs.classic and "Classic Era raids" or ("pulled " .. (ns.Reference.PULLED or "?")),
+      borrowed and (borrowed .. " (your spec isn't logged)") or "your spec", logs.classic and "Classic Era raids" or (rspan and ("kills " .. rspan) or ("pulled " .. (ns.Reference.PULLED or "?"))),
       stale and string.format(" (%d days old: Forever may have changed since)", age) or "", packs))
   else
     add("Warcraft Logs", "missing", "no logged spec for your class")

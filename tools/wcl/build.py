@@ -295,8 +295,8 @@ def write(meta, bench, prot, setup):
         meta["version"], meta["built"], meta["source"]))
     for c in ("raids", "packs"):
         m = meta[c]
-        L.append("  %s = { pulled = \"%s\", days = %d, reports = %d, fights = %d, players = %d%s }," % (
-            c, m["pulled"], m["days"], m["reports"], m["fights"], m["players"],
+        L.append("  %s = { pulled = \"%s\", days = %d, from = \"%s\", to = \"%s\", reports = %d, fights = %d, players = %d%s }," % (
+            c, m["pulled"], m["days"], m["from"], m["to"], m["reports"], m["fights"], m["players"],
             "".join(", %s = %d" % (k, m[k]) for k in ("dungeon", "raid") if k in m)))
     L.append("}")
     L.append("")
@@ -340,6 +340,13 @@ def write(meta, bench, prot, setup):
     return path
 
 
+def span(fights):
+    """the first and last report dates the data covers ("?" when unknown)"""
+    ts = sorted(f["start"] for f in fights.values() if f and f.get("start"))
+    day = lambda t: datetime.datetime.fromtimestamp(t / 1000, datetime.timezone.utc).strftime("%Y-%m-%d")
+    return {"from": day(ts[0]) if ts else "?", "to": day(ts[-1]) if ts else "?"}
+
+
 def mtime(p):
     return datetime.datetime.fromtimestamp(os.path.getmtime(p), datetime.timezone.utc).strftime("%Y-%m-%d")
 
@@ -352,6 +359,17 @@ def main():
         subprocess.run([sys.executable, os.path.join(HERE, "build_forever.py"), raids_path, W], check=True, env=env)
     raids = json.load(open(raids_path))
     packs = json.load(open(packs_path)) if os.path.exists(packs_path) else {}
+    raid_days = int(os.environ.get("RAID_DAYS") or os.environ.get("DAYS") or 21)
+    pack_days = int(os.environ.get("PACK_DAYS") or os.environ.get("DAYS") or 30)
+    # report dates: from the pull ("start"), else a side file of report start times (older pulls)
+    starts_path = os.path.join(D, "raid_report_starts.json")
+    starts = json.load(open(starts_path)) if os.path.exists(starts_path) else {}
+    for f in raids.values():
+        if f and not f.get("start"):
+            f["start"] = starts.get(f["code"])
+    # dungeons: only pulls within pack_days of the pull date
+    cut = os.path.getmtime(packs_path) * 1000 - pack_days * 86400000 if packs else 0
+    packs = {k: f for k, f in packs.items() if f and (f.get("start") or 0) >= cut}
     abil = class_abilities(W)
     inv = inv_types(W)
     rper, gear, rmeta = raid_numbers(raids)
@@ -359,10 +377,8 @@ def main():
     bench = benchmarks(rper, pper)
     prot = pack_rotations(shares, cpm, nf)
     setup = setups(gear, rper, inv)
-    days = int(os.environ.get("DAYS", "21"))
-    rmeta.update(pulled=mtime(raids_path), days=int(os.environ.get("RAID_DAYS", days)))
-    pmeta.update(pulled=mtime(packs_path) if packs else "none",
-                 days=int(os.environ.get("PACK_DAYS", days)))
+    rmeta.update(pulled=mtime(raids_path), days=raid_days, **span(raids))
+    pmeta.update(pulled=mtime(packs_path) if packs else "none", days=pack_days, **span(packs))
     meta = {"version": 1, "built": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d"), "source": "forever.warcraftlogs.com",
             "raids": rmeta, "packs": pmeta}
     path = write(meta, bench, prot, setup)

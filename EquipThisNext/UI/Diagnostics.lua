@@ -300,9 +300,9 @@ function Diag.Model()
     -- (6.0 M5) the Warcraft Logs reference: when it was pulled, and where you sit among your spec
     local m, Ref = ns.Reference.Meta(), ns.Reference
     local age = Ref.AgeDays("raids")
-    f("reference: %s, raid kills pulled %s%s (%d fights), pulls %s (%d fights)", m.source or "?", m.pulled or "?",
-      age and string.format(", %d days ago", age) or "", m.raids and m.raids.fights or 0,
-      m.packs and m.packs.pulled or "none", m.packs and m.packs.fights or 0)
+    f("reference: %s, raid kills %s pulled %s%s (%d fights), dungeon pulls %s pulled %s (%d fights)", m.source or "?",
+      Ref.Span("raids") or "", m.pulled or "?", age and string.format(", %d days ago", age) or "", m.raids and m.raids.fights or 0,
+      Ref.Span("packs") or "", m.packs and m.packs.pulled or "none", m.packs and m.packs.fights or 0)
     local okB, b = pcall(ns.Insights.Benchmark, ctx, "single")
     if okB and b and not b.none and b.enough then
       f("raiders' %s: P25 %.0f / median %.0f / P75 %.0f (%d players)%s", b.metric, b.ref.p25, b.ref.p50, b.ref.p75, b.ref.n,

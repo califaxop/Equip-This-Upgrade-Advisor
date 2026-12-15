@@ -54,6 +54,12 @@ function Ref.Meta()
     specs = specs, players = players, raids = m.raids, packs = m.packs }
 end
 Ref.PULLED = (ns.REFERENCE_META and ns.REFERENCE_META.raids and ns.REFERENCE_META.raids.pulled) or "2026-12-14"
+-- the dates the data covers ("2026-12-09 to 2026-12-14"); nil when unknown
+function Ref.Span(which)
+  local m = ns.REFERENCE_META and ns.REFERENCE_META[which]
+  if not (m and m.from and m.to) or m.from == "?" then return nil end
+  return m.from == m.to and m.from or (m.from .. " to " .. m.to)
+end
 
 -- how many days old the data of a context is ("raids" or "packs"), or nil if there's none or no date
 function Ref.AgeDays(which, now)

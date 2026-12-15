@@ -510,6 +510,11 @@ M5 can move earlier or run in parallel, since it's outside the addon. M6's A7 fi
 - **Dungeons only for packs (user's call):** raid trash mixes many more players' abilities and
   shorter, less controlled pulls; AoE builds are about clearing dungeons. `RAID_TRASH=1` keeps the
   option in pull.py.
+- **Windows (user's call):** raids are new, so the reference is their first clears (RAID_DAYS=21
+  reaches back past release); dungeons the last 30 days (PACK_DAYS=30), and build.py drops pulls
+  older than that. The meta records the window and the dates the data covers (`from`/`to`), which
+  model health and `/eqn model` show. Dec 15 data: kills Dec 9-14, dungeon pulls Dec 12-15 (the
+  newest-first search filled its quota inside four days).
 - **Quality rules:** a player counts once per spec and context (median of their fights); fights
   under 30 s (raids) / 20 s (pulls) out; players active under 70% out; tanks out of benchmarks; role
   mismatches out; over 5x the spec's median out; dungeon players under item level 50 out (no level in

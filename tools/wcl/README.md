@@ -15,11 +15,11 @@ never touches the network.
 
 ```bash
 export WCL_TOKEN_FILE=/path/to/token.json WCL_OUT=/path/outside/the/repo
-python3 tools/wcl/pull.py find-raids     # recent boss kills (DAYS=21, PER_BOSS=6)
+python3 tools/wcl/pull.py find-raids     # recent boss kills (RAID_DAYS=21: the first clears of the new raids; PER_BOSS=6)
 python3 tools/wcl/pull.py pull-raids     # tables + player details per kill  -> raids.json
-python3 tools/wcl/pull.py find-packs     # dungeon pulls (level 55-60 dungeons) with enemy counts (RAID_TRASH=1 adds raid trash)
+python3 tools/wcl/pull.py find-packs     # level 55-60 dungeon pulls of the last 30 days (PACK_DAYS=30) with enemy counts (RAID_TRASH=1 adds raid trash)
 python3 tools/wcl/pull.py pull-packs     # damage and casts per pull (PER_KIND=60 per context and enemy count) -> packs.json
-python3 tools/wcl/build.py "$WCL_OUT" <client csv folder>   # RAID_DAYS / PACK_DAYS: search windows, for the meta
+python3 tools/wcl/build.py "$WCL_OUT" <client csv folder>   # the meta records the windows and the dates the data covers
 python3 tools/next/bundle.py . && python3 tools/run_next_tests.py
 ```
 

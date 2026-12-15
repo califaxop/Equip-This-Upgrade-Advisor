@@ -15,7 +15,8 @@ T.Test("6.0 M5: the reference data says what it is: source, game, dates, reports
   T.Ok(tostring(m.built):match("^%d%d%d%d%-%d%d%-%d%d$"), "built: a date")
   for _, c in ipairs({ "raids", "packs" }) do
     local x = m[c]
-    T.Ok(x and x.reports and x.fights and x.players and x.days, c)
+    T.Ok(x and x.reports and x.fights and x.players and x.days and x.from and x.to, c)
+    T.Ok(x.from == "?" or (x.from <= x.to and x.to <= x.pulled), c .. ": the data's dates end by the pull")
     T.Ok(x.pulled == "none" or tostring(x.pulled):match("^%d%d%d%d%-%d%d%-%d%d$"), c .. ": pulled")
   end
   T.Ok(m.raids.fights > 0 and m.raids.players > 0, "raid kills behind it")
@@ -52,7 +53,7 @@ T.Test("6.0 M5: setups and pack rotations: shares 0-1, popularity and performanc
       T.Ok(w.share > 0 and w.share <= 1, key .. " weapon share"); sum = sum + w.share
       if w.perf then T.Ok(w.perf.n >= 10 and w.perf.vsMedian > 0, key .. " weapon perf") end
     end
-    T.Ok(sum <= 1.0001, key .. ": weapon setups add up to at most everyone")
+    T.Ok(sum <= 1.02, key .. ": weapon setups add up to at most everyone (shares rounded to 0.01)")
     for slot, list in pairs(s.items) do
       T.Ok(ns.ModelInspector.SETUP_SLOTS[slot], key .. ": slot " .. slot)
       for _, it in ipairs(list) do T.Ok(it.id > 0 and it.share > 0 and it.share <= 1 and (not it.perf or it.perf.n >= 10), key .. " " .. slot) end
@@ -65,7 +66,7 @@ T.Test("6.0 M5: setups and pack rotations: shares 0-1, popularity and performanc
       if x then
         local sum = 0
         for _, a in ipairs(x.damage) do T.Ok(a.share > 0 and type(a.name) == "string", key); sum = sum + a.share end
-        T.Ok(sum <= 1.0001 and x.players >= 5, key .. " " .. b)
+        T.Ok(sum <= 1.001 and x.players >= 5, key .. " " .. b) -- shares rounded to 0.0001
       end
     end
   end
@@ -189,5 +190,7 @@ T.Test("6.0 M5: model health says where the reference data is from and how old",
   local rows = I.Health(context())
   local wl
   for _, r in ipairs(rows.list or rows) do if r.what == "Warcraft Logs" then wl = r end end
-  T.Ok(wl and wl.text:find("pulled " .. ns.Reference.PULLED, 1, true), wl and wl.text)
+  local span = ns.Reference.Span("raids")
+  T.Ok(wl and wl.text:find(span and ("kills " .. span) or ("pulled " .. ns.Reference.PULLED), 1, true), wl and wl.text)
+  T.Ok(not ns.REFERENCE_META.packs.fights or ns.REFERENCE_META.packs.fights == 0 or wl.text:find("dungeon pulls", 1, true), wl.text)
 end)

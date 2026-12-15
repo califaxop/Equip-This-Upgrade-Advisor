@@ -19,7 +19,9 @@ import wcl
 
 OUT = os.environ.get("WCL_OUT") or sys.exit("WCL_OUT isn't set: a folder outside the repository for the raw pulls")
 os.makedirs(OUT, exist_ok=True)
-DAYS = int(os.environ.get("DAYS", "21"))
+# search windows: raids are new, so the first clears (21 days covers them); dungeons the last 30 days
+RAID_DAYS = int(os.environ.get("RAID_DAYS") or os.environ.get("DAYS") or 21)
+PACK_DAYS = int(os.environ.get("PACK_DAYS") or os.environ.get("DAYS") or 30)
 PER_BOSS = int(os.environ.get("PER_BOSS", "6"))
 RAID_ZONES = [int(x) for x in os.environ.get("RAID_ZONES", "3003,3002,3001").split(",")]
 DUNGEON_ZONE = 3000
@@ -71,7 +73,7 @@ def find_raids():
             names[en["id"]] = en["name"]
             raid_of[en["id"]] = Z[zid]["name"]
     picked = collections.defaultdict(list, {int(k): v for k, v in load("raids_kills.json", {}).items()})
-    since = int((time.time() - DAYS * 86400) * 1000)
+    since = int((time.time() - RAID_DAYS * 86400) * 1000)
     for zid in RAID_ZONES:
         ids = [e["id"] for e in Z[zid]["encounters"]]
         page, idle = 1, 0
@@ -80,7 +82,7 @@ def find_raids():
                 break
             if page % 4 == 1:
                 wcl.budget()
-            r = wcl.query("query($z:Int!,$p:Int!,$s:Float!){ reportData { reports(zoneID:$z, startTime:$s, limit:25, page:$p) { has_more_pages data { code fights(killType:Kills) { id encounterID size difficulty startTime endTime } } } } }",
+            r = wcl.query("query($z:Int!,$p:Int!,$s:Float!){ reportData { reports(zoneID:$z, startTime:$s, limit:25, page:$p) { has_more_pages data { code startTime fights(killType:Kills) { id encounterID size difficulty startTime endTime } } } } }",
                           {"z": zid, "p": page, "s": since})
             rs = ((r or {}).get("reportData") or {}).get("reports") or {}
             before = sum(len(picked[i]) for i in ids)
@@ -89,7 +91,8 @@ def find_raids():
                     e = f.get("encounterID")
                     if e in ids and len(picked[e]) < PER_BOSS and all(x["code"] != rep["code"] for x in picked[e]):
                         picked[e].append({"code": rep["code"], "fight": f["id"], "size": f.get("size"), "difficulty": f.get("difficulty"),
-                                          "ms": f["endTime"] - f["startTime"], "boss": names[e], "raid": raid_of[e]})
+                                          "ms": f["endTime"] - f["startTime"], "boss": names[e], "raid": raid_of[e],
+                                          "start": rep.get("startTime")})
             idle = idle + 1 if sum(len(picked[i]) for i in ids) == before else 0
             save("raids_kills.json", picked)
             print(Z[zid]["name"], "page", page, {names[i]: len(picked[i]) for i in ids}, flush=True)
@@ -166,7 +169,7 @@ def bucket(n):
 def find_packs():
     idx = load("packs_index.json", {"seen": [], "pulls": []})
     seen = set(idx["seen"])
-    since = int((time.time() - DAYS * 86400) * 1000)
+    since = int((time.time() - PACK_DAYS * 86400) * 1000)
     pages = int(os.environ.get("PAGES", "12"))
     first = int(os.environ.get("PAGE0", "1"))   # (to go further back without listing the first pages again)
     for page in range(first, first + pages):
