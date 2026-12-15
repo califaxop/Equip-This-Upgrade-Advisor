@@ -1023,7 +1023,40 @@ end
 
 -- (6.0 M5) "\nDamage a second, players of your spec: P25 459 / median 603 / P75 721 / P90 847 (96 players). Yours: 512 (P25 to the median)."
 local BENCH_WHERE = { raid = "on raid bosses", single = "in pulls of 1 enemy", small = "in pulls of 2-3 enemies", large = "in pulls of 4+ enemies" }
+local function Pct(v) return v and string.format("%.0f%%", v * 100) or "?" end
+-- (6.0.1) a tank: next to tanks of the spec only; the swings they avoided and blocked, and yours from the sheet
+function MB.TankText(b)
+  if b.none then
+    return "\n" .. DIM .. (b.profile == "single" and "No tanks of your spec logged on raid bosses yet: nothing to compare your tanking with."
+      or "Tanks were left out of the logged dungeon pulls: nothing to compare your tanking with here.")
+      .. " Damage dealers' numbers are never used for a tank.|r"
+  end
+  local r, L = b.ref, {}
+  if b.enough then
+    local s = string.format("Damage a second of tanks of your spec on raid bosses: P25 %s / median %s / P75 %s%s %s(%d tanks, %d fights)|r.",
+      Num(r.p25, 0), Num(r.p50, 0), Num(r.p75, 0), r.p90 and (" / P90 " .. Num(r.p90, 0)) or "", DIM, r.n or 0, r.fights or 0)
+    if b.you then s = s .. string.format(" Yours: %s (%s).", Num(b.you, 0), b.band)
+    elseif b.why then s = s .. DIM .. " Yours isn't placed: " .. b.why .. ".|r" end
+    L[#L + 1] = s
+  else
+    L[#L + 1] = DIM .. string.format("Damage a second of tanks of your spec on raid bosses: only %d tank(s) logged, too few for a spread.|r", r.n or 0)
+  end
+  local function swings(label, d, mine)
+    if not (d and d.p50) or (d.p75 or 0) == 0 then return end
+    L[#L + 1] = string.format("%s: median %s%s %s(%d tanks)|r.%s", label, Pct(d.p50),
+      d.p25 and d.p75 and string.format(" (P25 %s to P75 %s)", Pct(d.p25), Pct(d.p75)) or "", DIM, d.n or 0,
+      mine and string.format(" Your sheet: %s (estimated).", Pct(mine)) or "")
+  end
+  local sh = b.sheet or {}
+  swings("Boss swings avoided (miss, dodge, parry)", b.avoid, sh.avoid)
+  swings("Boss swings blocked", b.block, sh.block)
+  L[#L + 1] = DIM .. "Warcraft Logs keeps no threat, so damage is the closest number. Their swings include every attacker in the fight"
+    .. (sh.attacker and string.format("; yours are against a level %d attacker", sh.attacker) or "") .. ". For context: they have raid buffs and other gear.|r"
+  return "\n" .. table.concat(L, "\n")
+end
+
 function MB.BenchText(b)
+  if b and b.tank then return MB.TankText(b) end
   if not b or b.none then return "" end
   local r = b.ref
   local what = b.metric == "hps" and "Healing a second" or "Damage a second"

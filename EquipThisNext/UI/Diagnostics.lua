@@ -304,8 +304,10 @@ function Diag.Model()
       Ref.Span("raids") or "", m.pulled or "?", age and string.format(", %d days ago", age) or "", m.raids and m.raids.fights or 0,
       Ref.Span("packs") or "", m.packs and m.packs.pulled or "none", m.packs and m.packs.fights or 0)
     local okB, b = pcall(ns.Insights.Benchmark, ctx, "single")
-    if okB and b and not b.none and b.enough then
-      f("raiders' %s: P25 %.0f / median %.0f / P75 %.0f%s (%d players)%s", b.metric, b.ref.p25, b.ref.p50, b.ref.p75,
+    if okB and b and b.tank and b.none then
+      f("tanks' numbers: none logged for your spec (damage dealers' never used for a tank)")
+    elseif okB and b and not b.none and b.enough then
+      f((b.tank and "tanks'" or "raiders'") .. " %s: P25 %.0f / median %.0f / P75 %.0f%s (%d players)%s", b.metric, b.ref.p25, b.ref.p50, b.ref.p75,
         b.ref.p90 and string.format(" / P90 %.0f", b.ref.p90) or "", b.ref.n,
         b.you and string.format("; yours %.0f (%s)", b.you, b.band) or (b.why and ("; yours not placed: " .. b.why) or ""))
     end

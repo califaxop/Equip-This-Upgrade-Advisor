@@ -80,6 +80,13 @@ function Ref.Benchmark(key, context)
   return b and b[context or "raid"]
 end
 
+-- (6.0.1) what tanks of a spec do on raid bosses, apart from the damage dealers (whose numbers are
+-- never used for a tank): { n (tanks), fights, dps, avoid, block }, each of those { n, p25..p90 }
+-- (avoid / block: shares of the melee swings at them). key: "CLASS:Tree", as for Ref.Benchmark. Or nil.
+function Ref.TankBenchmark(key)
+  return ns.TANK_BENCHMARKS and ns.TANK_BENCHMARKS[tostring(key) .. ":tank"]
+end
+
 -- (Data/Benchmarks.lua keeps pack rotations and setups as compact strings; decoded here on first use,
 -- for the asking spec only, and kept)
 local decoded = {}
@@ -155,7 +162,7 @@ Ref.PRUNED = nil
 function Ref.Prune(class)
   if not class or Ref.PRUNED then return 0 end
   local prefix, n = tostring(class) .. ":", 0
-  for _, t in ipairs({ ns.ROTATIONS, ns.BUILDS, ns.BENCHMARKS, ns.PACK_ROTATIONS, ns.SETUPS }) do
+  for _, t in ipairs({ ns.ROTATIONS, ns.BUILDS, ns.BENCHMARKS, ns.PACK_ROTATIONS, ns.SETUPS, ns.TANK_BENCHMARKS }) do
     local drop = {}
     for k in pairs(t or {}) do if k:sub(1, #prefix) ~= prefix then drop[#drop + 1] = k end end
     for _, k in ipairs(drop) do t[k] = nil end

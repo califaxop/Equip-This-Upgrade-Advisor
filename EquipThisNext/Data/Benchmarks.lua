@@ -45,6 +45,15 @@ ns.BENCHMARKS = {
   ["WARRIOR:Fury"] = { raid = { n = 102, fights = 215, p25 = 470.7, p50 = 552.8, p75 = 684.7, p90 = 793.3 }, single = { n = 4, fights = 4 }, small = { n = 20, fights = 33, p25 = 408.8, p50 = 464.7, p75 = 530.0, p90 = 585.1 }, large = { n = 35, fights = 51, p25 = 344.2, p50 = 461.4, p75 = 543.5, p90 = 588.9 } },
 }
 
+-- TANK_BENCHMARKS["CLASS:Tree:tank"] = { n (tanks), fights, dps, avoid, block }: what tanks logged as tanks
+--   do on boss kills. dps: damage a second (Warcraft Logs keeps no threat); avoid / block: the share of the
+--   melee swings at them missed, dodged or parried / blocked (kills with 30+ swings). Each is { n, p25..p90 }.
+ns.TANK_BENCHMARKS = {
+  ["DRUID:Feral Combat:tank"] = { n = 36, fights = 68, dps = { n = 36, p25 = 240.6, p50 = 317.3, p75 = 367.6, p90 = 412.8 }, avoid = { n = 31, p25 = 0.2957, p50 = 0.3333, p75 = 0.4532, p90 = 0.5583 }, block = { n = 31, p25 = 0.0000, p50 = 0.0000, p75 = 0.0000, p90 = 0.0000 } },
+  ["PALADIN:Protection:tank"] = { n = 79, fights = 158, dps = { n = 77, p25 = 177.8, p50 = 226.1, p75 = 290.8, p90 = 374.4 }, avoid = { n = 68, p25 = 0.3013, p50 = 0.3372, p75 = 0.3610, p90 = 0.4044 }, block = { n = 68, p25 = 0.3150, p50 = 0.3586, p75 = 0.4069, p90 = 0.4440 } },
+  ["WARRIOR:Protection:tank"] = { n = 79, fights = 162, dps = { n = 79, p25 = 204.1, p50 = 248.8, p75 = 306.5, p90 = 383.1 }, avoid = { n = 75, p25 = 0.2747, p50 = 0.3292, p75 = 0.4098, p90 = 0.4436 }, block = { n = 75, p25 = 0.3597, p50 = 0.4714, p75 = 0.5772, p90 = 0.6109 } },
+}
+
 ns.PACK_ROTATIONS = {
   ["DRUID:Balance"] = { small = "7|9|Starfire:0.4216:7.79;Moonfire:0.2236:4.23;Wrath:0.1508:6.58;Insect Swarm:0.1400:4.56;Hurricane:0.0640:1.52", large = "9|14|Hurricane:0.2931:1.49;Starfire:0.2375:4.03;Moonfire:0.2105:5.17;Insect Swarm:0.1481:4.57;Wrath:0.1102:5.03" },
   ["DRUID:Feral Combat"] = { small = "12|19|Maul:0.2264:14.06;auto attack:0.1838:;Swipe:0.1391:21.83;Primal Bite:0.0902:7.04;Lacerate:0.0896:17.41;Rip:0.0727:3.34;Rake:0.0686:5.84;Shred:0.0431:9.18;Hurricane:0.0308:2.60;Claw:0.0259:8.93", large = "34|40|Swipe:0.3176:20.37;auto attack:0.2670:;Maul:0.1552:9.54;Primal Bite:0.0751:4.81;Rake:0.0606:6.69;Rip:0.0355:5.72;Claw:0.0264:7.24;Shred:0.0220:6.52;Lacerate:0.0147:7.55;Thorns:0.0145:" },

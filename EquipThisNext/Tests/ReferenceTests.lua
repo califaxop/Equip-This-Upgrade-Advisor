@@ -208,3 +208,50 @@ T.Test("6.0: temporary buffs stay in the numbers, and model health says so (user
   for _, r in ipairs(rows.list or rows) do if r.what == "Buffs" then b = r end end
   T.Ok(b and b.text:find("counted while they're on", 1, true) or (b and b.text:find("include them", 1, true)), b and b.text)
 end)
+
+-- (6.0.1) tanks: their own numbers, never the damage dealers'
+T.Test("6.0.1 H: a tank is placed among tanks only: none without tank numbers, never the spec's damage dealers", function()
+  local c = context()
+  c.tank = true
+  local b = I.Benchmark(c, "single")
+  T.Ok(b.none and b.tank and not b.ref, "a shaman tank: no tank numbers, and not Enhancement's damage numbers")
+  T.Ok(I.Benchmark(c, "small").none, "packs: tanks were left out of the dungeon pulls")
+  -- with tank numbers for the spec: placed by damage among tanks, swings kept for the sheet
+  ns.TANK_BENCHMARKS = ns.TANK_BENCHMARKS or {}
+  local tk = key .. ":tank"
+  ns.TANK_BENCHMARKS[tk] = { n = 30, fights = 60, dps = { n = 30, p25 = 100, p50 = 200, p75 = 300, p90 = 400 },
+    avoid = { n = 25, p25 = 0.3, p50 = 0.33, p75 = 0.36 }, block = { n = 25, p25 = 0.3, p50 = 0.35, p75 = 0.4 } }
+  b = I.Benchmark(c, "single")
+  T.Ok(b.tank and not b.none and b.ref.p50 == 200 and b.ref.p50 ~= ns.BENCHMARKS[key].raid.p50, "tanks' damage, not the spec's")
+  T.Ok(b.you and b.band, b.why)   -- (3 fights recorded in the test above)
+  T.Ok(b.avoid.p50 == 0.33 and b.block.p50 == 0.35)
+  T.Ok(b.sheet and b.sheet.avoid > 0 and b.sheet.avoid < 1 and b.sheet.attacker, "yours from the sheet")
+  c.tank = false
+  T.Ok(I.Benchmark(c, "single").ref == ns.BENCHMARKS[key].raid, "not a tank: the spec's damage dealers as before")
+  ns.TANK_BENCHMARKS[tk] = nil
+end)
+
+T.Test("6.0.1 H: tank numbers are Warcraft Logs' tanks apart from damage dealers: known tank specs, ordered, shares 0-1", function()
+  MOCK.Reset()
+  local n2 = LoadAddon()   -- (unpruned)
+  local TB = n2.TANK_BENCHMARKS
+  T.Ok(TB and TB["WARRIOR:Protection:tank"] and TB["PALADIN:Protection:tank"], "both Protection specs")
+  T.Ok(TB["DRUID:Feral Combat:tank"], "bears, apart from cats")
+  for k, t in pairs(TB) do
+    local spec = k:match("^(.-):tank$")
+    T.Ok(spec and SPECS[spec], "a Forever spec: " .. k)
+    T.Ok(t.n >= 1 and t.fights >= t.n, k .. ": sample")
+    for _, m in ipairs({ "dps", "avoid", "block" }) do
+      local d = t[m]
+      if d and d.p50 then
+        T.Ok(d.n >= 10 and d.p25 <= d.p50 and d.p50 <= d.p75, k .. " " .. m .. ": ordered, 10+ tanks")
+        if m ~= "dps" then T.Ok(d.p25 >= 0 and (d.p90 or d.p75) <= 1, k .. " " .. m .. ": a share") end
+      end
+    end
+  end
+  T.Ok(TB["DRUID:Feral Combat:tank"].block.p75 == 0, "bears don't block")
+  T.Ok(n2.Reference.TankBenchmark("WARRIOR:Protection") == TB["WARRIOR:Protection:tank"])
+  T.Ok(n2.Reference.TankBenchmark("SHAMAN:Enhancement") == nil, "no shaman tanks logged")
+  n2.Reference.Prune("WARRIOR")
+  for k in pairs(TB) do T.Ok(k:find("^WARRIOR:"), "pruned with the rest: " .. k) end
+end)

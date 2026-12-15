@@ -315,21 +315,50 @@ end
 -- a second seen in your fights, damage dealers at level 60 with 3+ fights only), band, why (why no
 -- band) } or { none = true }. Context only: raiders have raid buffs, other gear and other fights.
 I.BANDS = { { "p90", "above P90" }, { "p75", "P75 to P90" }, { "p50", "the median to P75" }, { "p25", "P25 to the median" } }
+-- (6.0.1) a tank (ctx.tank: a Protection spec, Bear Form, Defensive Stance, Righteous Fury, or the
+-- setting) is only ever placed among tanks: Warcraft Logs' tanks of the spec on raid bosses
+-- (Reference.TankBenchmark), never the spec's damage dealers (a bear among cats). Adds tank = true,
+-- avoid / block (the tanks' shares of melee swings avoided / blocked) and sheet = { avoid, block, attacker }
+-- (yours, estimated from your character sheet against that attacker). No tank numbers for the spec (or for
+-- packs: tanks were left out of the dungeon pulls) gives { none = true, tank = true }.
+function I.TankBenchmark(ctx, profile, key)
+  local out = { context = profile == "single" and "raid" or profile, profile = profile, metric = "dps", tank = true, key = key }
+  local t = profile == "single" and ns.Reference.TankBenchmark(key) or nil
+  if not t or not t.dps then out.none = true; return out end
+  local d = t.dps
+  out.ref = { n = d.n, fights = t.fights, p25 = d.p25, p50 = d.p50, p75 = d.p75, p90 = d.p90 }
+  out.avoid, out.block = t.avoid, t.block
+  local info = ctx.base and ctx.base.ehpInfo
+  local tb = info and info.table
+  if tb then
+    -- (Survival's attack table is in percent)
+    out.sheet = { avoid = ((tb.miss or 0) + (tb.dodge or 0) + (tb.parry or 0)) / 100, block = (tb.block or 0) / 100, attacker = info.attacker }
+  end
+  return out
+end
+
 function I.Benchmark(ctx, profile)
   profile = profile or "single"
   local context = profile == "single" and "raid" or profile
   local key = ns.Evaluator.RotationKey(ctx.profile)
-  local b = ns.Reference.Benchmark(key, context)
-  local out = { context = context, profile = profile, metric = ctx.healer and "hps" or "dps", ref = b, key = key }
-  if not b then out.none = true; return out end
+  local out
+  if ctx.tank then
+    out = I.TankBenchmark(ctx, profile, key)
+    if out.none then return out end
+  else
+    local b = ns.Reference.Benchmark(key, context)
+    out = { context = context, profile = profile, metric = ctx.healer and "hps" or "dps", ref = b, key = key }
+    if not b then out.none = true; return out end
+  end
+  local b = out.ref
   out.enough = b.p50 ~= nil
   local level = ctx.state and ctx.state.level or 0
   local row
   for _, x in ipairs(I.Profiles(ctx).list) do if x.name == profile then row = x end end
-  if ctx.healer then out.why = "your healing a second isn't kept from your fights"
+  if ctx.healer and not ctx.tank then out.why = "your healing a second isn't kept from your fights"
   elseif level < I.MAX_LEVEL then out.why = string.format("you're level %d: these players are 60", level)
   elseif not row or row.fights < I.PROFILE_MIN or not row.seenDps then out.why = string.format("fewer than %d of your fights", I.PROFILE_MIN)
-  elseif not out.enough then out.why = "too few players logged"
+  elseif not out.enough then out.why = ctx.tank and "too few tanks logged" or "too few players logged"
   else
     out.you = row.seenDps
     out.band = "below P25"

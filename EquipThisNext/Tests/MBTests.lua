@@ -1534,3 +1534,24 @@ T.Test("6.0 M5: Model Breakdown: where your damage sits among players of your sp
   pt = plain(MB.ProfileText(pr, "large"))
   T.Ok(pt:find("~1,249 damage a second", 1, true) and not pt:find("auto-attacking ~", 1, true), pt)
 end)
+
+T.Test("6.0.1 H: Model Breakdown: a tank next to tanks of the spec (damage, swings avoided and blocked), or none, never damage dealers", function()
+  local ns = loadEQT()
+  local MB = ns.ModelBreakdown
+  local t = plain(MB.BenchText({ tank = true, none = true, profile = "single", context = "raid" }))
+  T.Ok(t:find("No tanks of your spec logged", 1, true) and t:find("never used for a tank", 1, true), t)
+  t = plain(MB.BenchText({ tank = true, none = true, profile = "large", context = "large" }))
+  T.Ok(t:find("left out of the logged dungeon pulls", 1, true), t)
+  local b = { tank = true, profile = "single", context = "raid", metric = "dps", enough = true, you = 250, band = "the median to P75",
+    ref = { n = 79, fights = 162, p25 = 204, p50 = 249, p75 = 306, p90 = 383 },
+    avoid = { n = 75, p25 = 0.27, p50 = 0.33, p75 = 0.41 }, block = { n = 75, p25 = 0.36, p50 = 0.47, p75 = 0.58 },
+    sheet = { avoid = 0.31, block = 0.05, attacker = 63 } }
+  t = plain(MB.BenchText(b))
+  T.Ok(t:find("tanks of your spec on raid bosses: P25 204 / median 249 / P75 306 / P90 383", 1, true), t)
+  T.Ok(t:find("Yours: 250 (the median to P75)", 1, true), t)
+  T.Ok(t:find("avoided (miss, dodge, parry): median 33% (P25 27% to P75 41%)", 1, true) and t:find("Your sheet: 31% (estimated)", 1, true), t)
+  T.Ok(t:find("blocked: median 47%", 1, true) and t:find("level 63 attacker", 1, true) and t:find("no threat", 1, true), t)
+  -- bears don't block: no blocked line
+  b.block = { n = 31, p25 = 0, p50 = 0, p75 = 0 }
+  T.Ok(not plain(MB.BenchText(b)):find("blocked", 1, true))
+end)
