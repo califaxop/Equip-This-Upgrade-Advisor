@@ -59,7 +59,9 @@ T.Test("6.0 M4: abilities: the model next to your fights (share, casts a minute,
   T.Near(lb.model.perCast, lbPer * 2, 1e-6, "the model uses what your fights show")
   T.Near(lb.seen.perMin, 0.05 * 60 * 0.8, 1e-9, "casts a minute of fighting")
   T.Ok(row["auto attack"] and row["auto attack"].seen, "the meter's Attack is auto attack")
-  T.Ok(row["Windfury Totem"] and row["Windfury Totem"].notModelled and not row["Windfury Totem"].model, "a totem isn't Windfury Weapon")
+  local wt = row["Windfury Totem"]
+  T.Ok(wt and wt.model and wt.seen and not wt.notModelled, "Windfury Totem: its own part (6.0), not Windfury Weapon")
+  T.Near(wt.model.share, wt.seen.share, 0.02, "its share as in your fights")
   T.Eq(row["Attack"], nil)
   local small = I.Abilities(c, "small")
   T.Ok(#small.rows > 0 and not small.notReady)

@@ -461,3 +461,21 @@ M5 can move earlier or run in parallel, since it's outside the addon. M6's A7 fi
 - **Left for later:** dungeon/trash reference data for the pack profiles (M5), build comparison
   beyond talents and enchants (M5's gear and weapon data), equipment opportunities (missing enchants
   are in "Your build next to other raiders'" already).
+
+### Windfury Totem (2026-12-15)
+
+- Forever's client data: Windfury Totem 8512/10613/10614 applies 8515/10609/10612, a proc trigger
+  (20%, 100 ms ProcCategoryRecovery) for 8516/10608/10610: one extra attack with +95/179/246 attack
+  power. An aura, not a weapon enchant, so it stacks with the imbue (Forever's Windfury Weapon: 20%,
+  1.5 s, 2 attacks).
+- `Melee.lua`: a proc part on landed main-hand hits (swings and Stormstrike), times
+  `rotation.totems["Windfury Totem"]`, the time it's up (0-1). Rank: the highest known, else rank 1
+  (marked assumed).
+- Learned: `LearnRotation` divides its damage by the model's with it up all of the time, on the
+  rotation just learned; capped at 1. `FightRecorder` keeps it per profile like the other sums
+  (fading, weights). Never a physical part (Warcraft Logs tags it Physical: counted twice before) and
+  never matched to the imbue (`PartMatches`).
+- Golden: Enhancement's base DPS 181.96 -> 186.30 (the logs' Windfury Totem, ~3.5% of auto attack
+  damage, wasn't counted at all before in this fixture). Raiders' learned
+  up time is ~20%: unverified why that low (totem not in every group, or the model's extra attack
+  worth more than Forever's).

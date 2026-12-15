@@ -51,7 +51,12 @@ T.Test("10 attack power adds exactly 10 / 14 x speed to the swing and the same s
   local s2 = SE.Apply(ctx.state, { AP = 10 }, ctx.talents)
   T.Near(s2.swing - ctx.state.swing, 10 / 14 * 3.6, 1e-6, "swing (the game's speed is 3.6000001)")
   local p2 = Ev.Performance(s2, ctx)
-  T.Near(p2.dps / ctx.base.dps, s2.swing / ctx.state.swing, 1e-9, "DPS scales with the swing (no crit change)")
+  -- (each part that's a plain swing scales with it; Windfury Totem's extra attack adds its own attack
+  -- power on top, 6.0, so it grows a little less)
+  local function part(perf, n) for _, p in ipairs(perf.dpsInfo.parts) do if p.name == n then return p.dps end end end
+  T.Near(part(p2, "auto attack") / part(ctx.base, "auto attack"), s2.swing / ctx.state.swing, 1e-9, "auto attacks scale with the swing (no crit change)")
+  local wt0, wt2 = part(ctx.base, "Windfury Totem"), part(p2, "Windfury Totem")
+  if wt0 then T.Ok(wt2 / wt0 > 1 and wt2 / wt0 < s2.swing / ctx.state.swing, string.format("Windfury Totem: a little less (%.6f vs %.6f)", wt2 / wt0, s2.swing / ctx.state.swing)) end
   -- Intellect: through Mental Dexterity, 10 Int = 10 AP for damage
   local s3 = SE.Apply(ctx.state, { INT = 10 }, ctx.talents)
   T.Near(s3.AP - ctx.state.AP, 10, 1e-9, "10 Int -> 10 AP")

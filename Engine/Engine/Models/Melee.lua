@@ -81,6 +81,24 @@ function M.ProcRate(rate, hitsPerSec, speed)
   return lambda
 end
 
+-- Windfury Totem's aura, by rank (client data 1.60.1.71346: spells 8515, 10609, 10612: proc chance
+-- 20, proc cooldown 100 ms; effect 1 the attack power)
+M.WINDFURY_TOTEM = { chance = 20, icd = 0.1, ap = { 95, 179, 246 } }
+-- its attack power: your own highest rank; without one (another shaman's totem) rank 1, guessed
+function M.WindfuryTotemAP(ctx)
+  local best
+  for _, n in pairs(ctx.profile and ctx.profile.spells and ctx.profile.spells.known or {}) do
+    local s = tostring(n)
+    if s:find("^Windfury Totem") then
+      local r = tonumber(s:match("Rank (%d+)")) or 1
+      if not best or r > best then best = r end
+    end
+  end
+  local ranks = M.WINDFURY_TOTEM.ap
+  if best then best = math.min(best, #ranks); return ranks[best], best, false end
+  return ranks[1], 1, true
+end
+
 -- landed hits a second for an effect on an item in `slot` (a weapon's own procs: its hand only)
 function M.HitsFor(slot, landed)
   if slot == 16 then return landed.mh elseif slot == 17 then return landed.oh end
@@ -178,7 +196,7 @@ function M.DPS(state, ctx)
   -- (5.7.1: never an imbue's own damage, which the imbue model counts from the one you have on;
   -- rotations saved before 5.7.1 can hold one)
   for name, ph in pairs(ctx.rotation and ctx.rotation.physical or {}) do
-    if not ph.ranged and not ns.Evaluator.IsImbueDamage(name) then
+    if not ph.ranged and not ns.Evaluator.IsImbueDamage(name) and name ~= "Windfury Totem" then
       local scale = ns.Evaluator.PhysicalScale(state, ctx, false, name)
       local d = ph.k * scale
       parts[#parts + 1] = { name = name, dps = d, school = "Physical", calc = { kind = "physical", k = ph.k, scale = scale } }
@@ -194,6 +212,21 @@ function M.DPS(state, ctx)
     parts[#parts + 1] = { name = imb.name or "Windfury", dps = d, procsPerMin = lambda * 60, school = "Physical",
       calc = { kind = "windfury", chance = imb.chance, icd = imb.icd or 0, attacks = imb.attacks or 1, ap = imb.ap or 0,
         hitsPerMin = landed.mh * 60, perHit = per, perProc = per * (imb.attacks or 1) } }
+    dps = dps + d
+  end
+  -- Windfury Totem (yours or another shaman's): on Forever an aura (client data 1.60.1: 8515, 10609,
+  -- 10612), not a weapon enchant, so it adds to your imbue instead of replacing it: 20% of your
+  -- main-hand hits (at most one each 0.1 s) give 1 extra attack with its attack power. How much of
+  -- the time it was up is learned from its damage in your fights (rotation.totems, 0-1)
+  local wft = ctx.rotation and ctx.rotation.totems and ctx.rotation.totems["Windfury Totem"]
+  if wft and wft > 0 then
+    local ap, rank, guessed = M.WindfuryTotemAP(ctx)
+    local lambda = M.ProcRate({ chance = M.WINDFURY_TOTEM.chance, icd = M.WINDFURY_TOTEM.icd }, landed.mh, state.speed) * wft
+    local per = (state.swing + ap / SE_AP_PER_DPS() * state.speed) * perSwing
+    local d = lambda * per
+    parts[#parts + 1] = { name = "Windfury Totem", dps = d, procsPerMin = lambda * 60, school = "Physical",
+      calc = { kind = "windfuryTotem", chance = M.WINDFURY_TOTEM.chance, icd = M.WINDFURY_TOTEM.icd, attacks = 1, ap = ap, rank = rank,
+        rankGuessed = guessed, uptime = wft, hitsPerMin = landed.mh * 60, perHit = per, perProc = per } }
     dps = dps + d
   end
   -- item procs: damage and extra attacks

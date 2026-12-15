@@ -223,6 +223,8 @@ Ev.PART_NAMES = { ["auto attack"] = { "^attack$", "auto attack", "^melee$" }, ["
   ["auto shot"] = { "^auto shot$" } }
 function Ev.PartMatches(partName, spellName)
   local s, key = tostring(spellName):lower(), partName:lower()
+  -- (a totem is never your imbue: "Windfury Totem" isn't "Windfury 3")
+  if s:find("totem") and not key:find("totem") then return false end
   for _, w in ipairs(Ev.PART_NAMES[key] or { (key:gsub(" %d+$", "")) }) do if s:find(w) then return true end end
   return false
 end
@@ -331,10 +333,25 @@ function Ev.LearnRotation(ctx, rec)
     local phys = (g and (not class or g.classes[class])) or (rec.schools and rec.schools[name] == 1)
     if book and not book[name] then phys = false end
     if Ev.IsImbueDamage(name) then phys = false end
+    if name == "Windfury Totem" then phys = false end   -- (6.0: its own proc model, above)
     if phys and amt > 0 and not known[name] and not (ctx.spells and ctx.spells[name]) and name ~= anchor then
       local ranged = g and g.ranged or false
       local scale = Ev.PhysicalScale(ctx.state, ctx, ranged, name)
       if scale > 0 then out.physical[name] = { k = amt / active / scale, ranged = ranged } end
+    end
+  end
+  -- Windfury Totem: how much of the time it was up = its damage / the model's with it up all of the
+  -- time, with the hits of the rotation just learned (Stormstrike's hits can proc it too)
+  local wt = measured["Windfury Totem"]
+  if wt and wt > 0 and ctx.melee then
+    local probeRot = setmetatable({ totems = { ["Windfury Totem"] = 1 } }, { __index = function(_, k)
+      local v = out[k]
+      if v == nil and ctx.rotation then v = ctx.rotation[k] end
+      return v
+    end })
+    local perf = Ev.Performance(ctx.state, setmetatable({ rotation = probeRot }, { __index = ctx }))
+    for _, p in ipairs(perf and perf.dpsInfo and perf.dpsInfo.parts or {}) do
+      if p.name == "Windfury Totem" and p.dps > 0 then out.totems = { ["Windfury Totem"] = math.min(1, wt / active / p.dps) } end
     end
   end
   return out

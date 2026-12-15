@@ -252,3 +252,35 @@ T.Test("6.0 M3: casts a minute are a minute of fighting; test13's profiles (no f
   local obs = ns.Personal.Observed(ns.db, key, "single")
   T.Near(obs.Stormstrike.castsPerMin, 7.5, 1e-9, "not 25 (a minute of auto-attacking)")
 end)
+
+T.Test("6.0: Windfury Totem: how much of the time it was up is learned from its damage; its own part, never Windfury Weapon's or a physical ability's", function()
+  T.Ok(not Ev.PartMatches("Windfury 3", "Windfury Totem"), "a totem isn't your imbue")
+  T.Ok(Ev.PartMatches("Windfury 3", "Windfury Weapon"))
+  T.Ok(Ev.PartMatches("Windfury Totem", "Windfury Totem"))
+  -- the model's Windfury Totem damage with it up all of the time
+  local probe = setmetatable({ totems = { ["Windfury Totem"] = 1 } }, { __index = ctx.rotation or {} })
+  local perf = Ev.Performance(ctx.state, setmetatable({ rotation = probe }, { __index = ctx }))
+  local full
+  for _, p in ipairs(perf.dpsInfo.parts) do if p.name == "Windfury Totem" then full = p end end
+  T.Ok(full and full.dps > 0 and full.calc.kind == "windfuryTotem", "a proc part at 100%")
+  T.Near(full.calc.chance, 20, 1e-9, "20% (client data, 8515)")
+  for _, up in ipairs({ 0.4, 1.6 }) do
+    fresh()
+    local rot
+    for _ = 1, 10 do
+      local d = play(0.1, 0.05)
+      d["Windfury Totem"] = full.dps * up * 24
+      rot = FR.Add(ctx, key, d, {}, 30, 1, casts(0.1, 0.05), "high") or rot
+    end
+    T.Ok(rot and rot.totems, "learned")
+    local u = rot.totems["Windfury Totem"]
+    if up < 1 then T.Ok(math.abs(u - up) < 0.1, "up ~" .. up .. ": " .. u) else T.Eq(u, 1, "never above all of the time") end
+    T.Ok(not (rot.physical and rot.physical["Windfury Totem"]), "not also a physical ability (counted twice in test16)")
+    local c = Ev.Context(DB.Copy(ns.profile), { targetOffset = 0, maxLevel = 60, rotation = { [key] = rot } })
+    local n, dps = 0, 0
+    for _, p in ipairs(c.base.dpsInfo.parts) do if p.name == "Windfury Totem" then n, dps = n + 1, p.dps end end
+    T.Eq(n, 1, "one part")
+    if up < 1 then T.Near(dps, full.dps * up, 1e-6, "its damage as seen")
+    else T.Ok(dps < full.dps * up, "capped: less than seen") end
+  end
+end)

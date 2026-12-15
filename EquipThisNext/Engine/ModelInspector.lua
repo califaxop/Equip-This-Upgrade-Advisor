@@ -304,6 +304,18 @@ local function AbilityRow(ctx, base, p, key, sum)
     add("Its share of your damage, per point of that scale", c.k, "x", rotSrc, rotNote)
     add("How often you use it", nil, "", SRC.unavailable, "the damage meter counts damage, not casts")
     r.formula = "DPS = its share x the damage scale, so it grows with your weapon and attack power"
+  elseif c and c.kind == "windfuryTotem" then
+    r.kind, r.perCast, r.perMin = "proc", c.perProc, p.procsPerMin
+    r.source, r.note = rotSrc, "how much of the time it was up: from its damage in " .. (rotSrc == SRC.logs and "raiders' fights" or "your fights")
+    add("Chance on a main-hand hit", c.chance, "%", SRC.game, "Forever's client data")
+    add("Internal cooldown", c.icd, "s", SRC.game)
+    add("Attack power bonus on it", c.ap, "", c.rankGuessed and SRC.assumed or SRC.game,
+      c.rankGuessed and "rank 1: you don't have the totem, so its rank isn't known" or ("your rank " .. tostring(c.rank)))
+    add("Up", c.uptime * 100, "%", r.source, r.note)
+    add("Main-hand hits a minute (landed)", c.hitsPerMin, "/min", SRC.inferred, "swings and strikes that land")
+    add("Damage an extra attack", c.perHit, "", SRC.inferred, "an average swing with the bonus, after misses and crits")
+    add("Procs a minute", p.procsPerMin, "/min", SRC.inferred)
+    r.formula = "procs a minute = landed main-hand hits x 20% x the time it's up; DPS = procs a minute x damage an extra attack / 60"
   elseif c and (c.kind == "windfury" or c.kind == "procDamage" or c.kind == "procExtra") then
     r.kind, r.perCast, r.perMin = "proc", c.perProc, p.procsPerMin
     local rate = c.rate or {}

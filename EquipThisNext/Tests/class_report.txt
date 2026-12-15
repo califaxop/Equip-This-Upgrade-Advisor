@@ -17,7 +17,7 @@ ROGUE     Assassination  melee   rotation logs     auto attack 33%, Eviscerate 3
 ROGUE     Combat         melee   rotation logs     auto attack 49%, Eviscerate 17%, Sinister Strike 34%
 ROGUE     Subtlety       melee   rotation logs     auto attack 54%, Hemorrhage 46%
 SHAMAN    Elemental      caster  rotation logs     Lightning Bolt 65%, Chain Lightning 19%, Flame Shock 8%, Magma Totem 4%, Fire Nova 3%, Frost Shock 1%
-SHAMAN    Enhancement    melee   rotation logs     auto attack 67%, Earth Shock 15%, Flame Shock 9%, Fire Nova 7%, Lightning Bolt 3%, Magma Totem 0%
+SHAMAN    Enhancement    melee   rotation logs     auto attack 65%, Windfury Totem 2%, Earth Shock 14%, Flame Shock 8%, Fire Nova 6%, Lightning Bolt 3%, Magma Totem 0%
 SHAMAN    Restoration    healer  rotation logs     Chain Heal 52%, Healing Wave 23%, Lesser Healing Wave 15%, Riptide 9%
 WARLOCK   Affliction     caster  rotation logs     Bane of Agony 33%, Wrack 31%, Corruption 29%, Shadow Bolt 5%, Hellfire Effect 3%
 WARLOCK   Demonology     caster  rotation logs     Searing Pain 35%, Immolate 17%, Shadow Bolt 13%, Corruption 9%, Hellfire Effect 8%, Bane of Doom 8%, Bane of Agony 6%, Soul Fire 4%

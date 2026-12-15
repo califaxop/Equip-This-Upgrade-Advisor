@@ -81,7 +81,7 @@ FR.CONFIDENCE_MIN = 3     -- fights before any confidence
 
 local function newProfile()
   return { fights = 0, weight = 0, duration = 0, active = 0, learnedAt = 0, rates = {}, strikes = {}, physical = {},
-    abilities = {}, observedActive = 0, observedDuration = 0, recent = {} }
+    abilities = {}, observedActive = 0, observedDuration = 0, totems = {}, recent = {} }
 end
 FR.NewProfile = newProfile
 local function newSpec()
@@ -96,6 +96,7 @@ local function decay(P, x)
   for n, a in pairs(P.rates) do P.rates[n] = a * x end
   for n, a in pairs(P.strikes) do P.strikes[n] = a * x end
   for _, ph in pairs(P.physical) do ph.k = ph.k * x end
+  for n, u in pairs(P.totems or {}) do P.totems[n] = u * x end
   for _, ab in pairs(P.abilities) do ab.damage, ab.healing, ab.casts = ab.damage * x, ab.healing * x, ab.casts * x end
 end
 
@@ -240,6 +241,7 @@ function FR.RotationFrom(P, name)
   for n, a in pairs(P.rates) do rot.rates[n] = a / P.active end
   for n, a in pairs(P.strikes) do rot.strikes[n] = a / P.active end
   for n, ph in pairs(P.physical) do rot.physical[n] = { k = ph.k / P.active, ranged = ph.ranged } end
+  for n, u in pairs(P.totems or {}) do rot.totems = rot.totems or {}; rot.totems[n] = math.min(1, u / P.active) end
   if P.observedActive > 0 then
     for n, ab in pairs(P.abilities) do
       if ab.casts > 0 then
@@ -321,6 +323,8 @@ function FR.Add(ctx, key, dmg, heal, duration, enemies, casts, conf)
   P.duration, P.active = P.duration + duration * w, P.active + active * w
   for n, r in pairs(one.rates) do P.rates[n] = (P.rates[n] or 0) + r * active * w end
   for n, r in pairs(one.strikes) do P.strikes[n] = (P.strikes[n] or 0) + r * active * w end
+  P.totems = P.totems or {}
+  for n, u in pairs(one.totems or {}) do P.totems[n] = (P.totems[n] or 0) + u * active * w end
   for n, ph in pairs(one.physical or {}) do
     local t = P.physical[n] or { k = 0, ranged = ph.ranged }
     t.k = t.k + ph.k * active * w
