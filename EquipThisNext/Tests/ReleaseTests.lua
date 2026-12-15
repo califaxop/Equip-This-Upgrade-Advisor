@@ -144,3 +144,35 @@ T.Test("6.0 M7: every game function called through Compat is listed with where i
   T.Eq(GetInventorySlotInfo, nil, "the mock is Forever: no global GetInventorySlotInfo")
   T.Eq(#ns.EquipmentAPI.VerifySlots(), 0, "slots checked through C_PaperDollInfo")
 end)
+
+T.Test("6.0 M7: upgrading from 5.7.0's own saved data (written by running 5.7.0's code): settings and records kept, learning starts over once", function()
+  assert(loadfile(ROOT .. "Tests/Fixture570DB.lua"))()
+  MOCK.Reset()
+  EquipThisNextDB = FIXTURE_570_DB
+  local ns = LoadAddon()
+  for id in pairs(MOCK.ITEMS) do MOCK.cached[id] = true end
+  local ok, err = pcall(function()
+    MOCK.Fire("ADDON_LOADED", "EquipThisNext"); MOCK.Fire("PLAYER_LOGIN"); MOCK.Fire("PLAYER_ENTERING_WORLD"); MOCK.RunTimers()
+  end)
+  T.Ok(ok, "loads: " .. tostring(err))
+  local db = ns.db
+  T.Eq(db.migrated, #ns.Database.MIGRATIONS, "every migration ran")
+  T.Eq(db.tooltip, false); T.Eq(db.role, "tank"); T.Eq(db.targetOffset, 2); T.Eq(db.pvp, true); T.Eq(db.share, true)
+  T.Eq(#db.shared, 12, "the opt-in records kept")
+  T.Eq(db.lastSession, 7012, "the last fight isn't recorded again")
+  local key = ns.Evaluator.RotationKey(ns.Context().profile)
+  -- 5.7.0's log could hold pack fights learned as single target (5.7.1's fix): learned again, said once
+  T.Eq(db.fightLog[key], nil, "the version 2 log forgotten")
+  T.Ok(not (db.rotation[key] and db.rotation[key].auto), "and the rotation learned from it")
+  T.Ok(table.concat(PRINTS, " "):find("learned again", 1, true), table.concat(PRINTS, " / "))
+  T.Eq(ns.Context().rotation.source, "logs", "Warcraft Logs' until then")
+  for i = 1, 10 do
+    MOCK.meter = { id = 8000 + i, duration = 30, enemies = { 5000 }, spells = { [6603] = 3000, [17364] = 1200, [403] = 500 } }
+    MOCK.Fight(30); MOCK.RunTimers()
+  end
+  T.Eq(ns.FightRecorder.Spec(db, key).profiles.single.fights, 10, "learning from new fights")
+  T.Eq(#db.shared, 22)
+  PRINTS = {}; MOCK.Fire("PLAYER_LOGIN"); MOCK.RunTimers()
+  T.Ok(not table.concat(PRINTS, " "):find("learned again", 1, true), "said once: " .. table.concat(PRINTS, " / "))
+  EquipThisNextDB = nil
+end)
