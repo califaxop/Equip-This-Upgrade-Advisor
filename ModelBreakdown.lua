@@ -2328,6 +2328,10 @@ function MB.BuildRecommend(page)
     if v ~= nil then MB.SetBuildMix(v, true) end
     page.Refresh(); MB.Relayout()
   end)
+  -- (test26) one width for both labels, so the slider beside it never changes size while you drag it
+  page.mine.SetLabel("Save to build"); local w1 = page.mine:GetWidth()
+  page.mine.SetLabel("Your build"); page.mineWidth = math.max(w1, page.mine:GetWidth())
+  page.mine:SetWidth(page.mineWidth)
   page.line = B.Text(p1, "")
   page.bars = B.Bars(p1, 104, 52)
   page.rest = B.Text(p1, "")
@@ -2359,6 +2363,7 @@ function MB.BuildRecommend(page)
     page.weighLabel:SetText("Weighing: " .. WHITE .. MB.WeighText(main, ranked.mix) .. "|r")
     if not tried then MB.recommendMix = nil end   -- (moved back onto your build's weighing: nothing to save)
     page.mine.SetLabel(tried and "Save to build" or "Your build")
+    page.mine:SetWidth(page.mineWidth)
     if tried then page.mine:Enable(); page.mine:SetAlpha(1) else page.mine:Disable(); page.mine:SetAlpha(0.45) end
     local line = MB.RecommendLine(ranked, 5)
     page.line.SetText(line and (GOLD .. "Best now:|r " .. line) or (DIM .. "No stat helps you right now.|r"))

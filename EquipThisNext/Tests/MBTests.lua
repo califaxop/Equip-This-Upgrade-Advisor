@@ -932,9 +932,11 @@ T.Test("5.5.0: Recommended Stats: your build's best stats, by its weighing; a we
   -- (test24) no "tried here" line; the one button says what it'll do
   T.Ok(not plain(page.head.fs:GetText()):find("tried here", 1, true), "no 'tried here' line")
   T.Eq(page.mine.text:GetText(), "Save to build")
+  local wTried = page.mine:GetWidth()
   T.Eq(ctx.mix, mix0); T.Eq(ns.Bridge.Mix(), mix0, "your build's weighing unchanged until saved")
   MB.recommendMix = mix0; page.Refresh()
   T.Eq(page.mine.text:GetText(), "Your build", "back on your build's weighing: nothing to save")
+  T.Eq(page.mine:GetWidth(), wTried, "(test26) the button keeps its width: the slider doesn't move")
   T.Eq(MB.recommendMix, nil)
   MB.recommendMix = 1; page.Refresh(); page.mine:Click()
   T.Near(ns.Bridge.Mix(), 1, 1e-9, "Save to build: your build's weighing now")
