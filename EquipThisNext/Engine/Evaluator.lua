@@ -350,7 +350,7 @@ function Ev.LearnRotation(ctx, rec)
     end })
     local perf = Ev.Performance(ctx.state, setmetatable({ rotation = probeRot }, { __index = ctx }))
     for _, p in ipairs(perf and perf.dpsInfo and perf.dpsInfo.parts or {}) do
-      if p.name == "Windfury Totem" and p.dps > 0 then out.totems = { ["Windfury Totem"] = math.min(1, wt / active / p.dps) } end
+      if p.name == "Windfury Totem" and p.dps > 0 then out.totems = { ["Windfury Totem"] = math.min(ns.MeleeModel and ns.MeleeModel.TOTEM_MAX or 10, wt / active / p.dps) } end
     end
   end
   return out

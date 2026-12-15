@@ -194,13 +194,15 @@ def builds(fights, names):
         if not f:
             continue
         code = key.split(":")[0]
+        # (test21) one per player across reports: by name (kept in memory only), else per report
+        who = {str(e["id"]): e.get("name") for t in ("dmg", "heal") for e in (f.get(t) or [])}
         for pid, p in (f.get("players") or {}).items():
             sk = spec_key(p)
             if not sk or not p.get("talents"):
                 continue
             if p.get("role") == "tanks":
                 sk += ":tank"
-            players[sk][(code, pid)] = p
+            players[sk][who.get(str(pid)) or (code, pid)] = p
     out = {}
     for sk, ps in players.items():
         if len(ps) < MIN_PLAYERS:

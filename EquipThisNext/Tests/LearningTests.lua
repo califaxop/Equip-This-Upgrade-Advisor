@@ -274,14 +274,18 @@ T.Test("6.0: Windfury Totem: how much of the time it was up is learned from its 
     end
     T.Ok(rot and rot.totems, "learned")
     local u = rot.totems["Windfury Totem"]
-    if up < 1 then T.Ok(math.abs(u - up) < 0.1, "up ~" .. up .. ": " .. u) else T.Eq(u, 1, "never above all of the time") end
+    T.Ok(math.abs(u - up) < 0.15, "learned ~" .. up .. ": " .. u .. " (test21: above 1 kept, test20 in game: ~4x)")
     T.Ok(not (rot.physical and rot.physical["Windfury Totem"]), "not also a physical ability (counted twice in test16)")
     local c = Ev.Context(DB.Copy(ns.profile), { targetOffset = 0, maxLevel = 60, rotation = { [key] = rot } })
-    local n, dps = 0, 0
-    for _, p in ipairs(c.base.dpsInfo.parts) do if p.name == "Windfury Totem" then n, dps = n + 1, p.dps end end
+    local n, dps, part = 0, 0, nil
+    for _, p in ipairs(c.base.dpsInfo.parts) do if p.name == "Windfury Totem" then n, dps, part = n + 1, p.dps, p end end
     T.Eq(n, 1, "one part")
     if up < 1 then T.Near(dps, full.dps * up, 1e-6, "its damage as seen")
-    else T.Ok(dps < full.dps * up, "capped: less than seen") end
+    else T.Ok(math.abs(dps / (full.dps * up) - 1) < 0.1, "its damage as seen, not capped: " .. dps .. " vs " .. full.dps * up) end
+    T.Ok(part.calc.uptime <= 1, "never up more than all of the time")
+    if up > 1 then T.Near(part.calc.boost, u, 1e-9, "the rest: each proc counts for more")
+      T.Eq(part.calc.uptime, 1, "procs as with it always up")
+    else T.Eq(part.calc.boost, nil) end
   end
   -- (test20) fights recorded before its uptime was learned: the totem's damage alone gives the same part,
   -- and migration 3 remakes saved rotations so it shows (test19: "Windfury Totem: not in the model")

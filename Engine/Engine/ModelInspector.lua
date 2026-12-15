@@ -313,10 +313,13 @@ local function AbilityRow(ctx, base, p, key, sum)
     add("Attack power bonus on it", c.ap, "", c.rankGuessed and SRC.assumed or SRC.game,
       c.rankGuessed and "rank 1: you don't have the totem, so its rank isn't known" or ("your rank " .. tostring(c.rank)))
     add("Up", c.uptime * 100, "%", r.source, r.note)
+    if c.boost then
+      add("Damage against Blizzard's data", c.boost, "x", r.source, "your fights show more than Blizzard's data gives with it always up: each proc counts for that much more (why isn't known)")
+    end
     add("Main-hand hits a minute (landed)", c.hitsPerMin, "/min", SRC.inferred, "swings and strikes that land")
     add("Damage an extra attack", c.perHit, "", SRC.inferred, "an average swing with the bonus, after misses and crits")
     add("Procs a minute", p.procsPerMin, "/min", SRC.inferred)
-    r.formula = "procs a minute = landed main-hand hits x 20% x the time it's up; DPS = procs a minute x damage an extra attack / 60"
+    r.formula = "procs a minute = landed main-hand hits x 20% x the time it's up; DPS = procs a minute x damage an extra attack" .. (c.boost and " x its damage against Blizzard's data" or "") .. " / 60"
   elseif c and (c.kind == "windfury" or c.kind == "procDamage" or c.kind == "procExtra") then
     r.kind, r.perCast, r.perMin = "proc", c.perProc, p.procsPerMin
     local rate = c.rate or {}
@@ -742,6 +745,9 @@ end
 MI.SETUP_SLOTS = { head = { 1 }, neck = { 2 }, shoulder = { 3 }, chest = { 5 }, waist = { 6 }, legs = { 7 }, feet = { 8 },
   wrist = { 9 }, hands = { 10 }, finger = { 11, 12 }, trinket = { 13, 14 }, back = { 15 }, mainhand = { 16 }, offhand = { 17 },
   ranged = { 18 } }
+MI.SETUP_SLOT_NAMES = { head = "Head", neck = "Neck", shoulder = "Shoulder", chest = "Chest", waist = "Waist", legs = "Legs",
+  feet = "Feet", wrist = "Wrist", hands = "Hands", finger = "Finger", trinket = "Trinket", back = "Back", mainhand = "Main Hand",
+  offhand = "Off Hand", ranged = "Ranged" }
 MI.SETUP_ORDER = { "head", "neck", "shoulder", "back", "chest", "wrist", "hands", "waist", "legs", "feet", "finger", "trinket",
   "mainhand", "offhand", "ranged" }
 function MI.WeaponSetup(slots)
@@ -776,7 +782,7 @@ function MI.AddSetups(out, su, p)
       local any = false
       for _, x in ipairs(list) do if worn[x.id] then any = true end end
       if not any then
-        out.items[#out.items + 1] = { slot = slot, slotName = slot:gsub("^%l", string.upper), id = list[1].id, share = list[1].share, perf = list[1].perf }
+        out.items[#out.items + 1] = { slot = slot, slotName = MI.SETUP_SLOT_NAMES[slot] or slot, id = list[1].id, share = list[1].share, perf = list[1].perf }
       end
     end
   end

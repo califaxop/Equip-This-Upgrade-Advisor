@@ -83,6 +83,8 @@ end
 -- Windfury Totem's aura, by rank (client data 1.60.1.71346: spells 8515, 10609, 10612: proc chance
 -- 20, proc cooldown 100 ms; effect 1 the attack power)
 M.WINDFURY_TOTEM = { chance = 20, icd = 0.1, ap = { 95, 179, 246 } }
+-- (test21) its damage against the model's with it always up is kept up to this (a sanity limit)
+M.TOTEM_MAX = 10
 -- its attack power: your own highest rank; without one (another shaman's totem) rank 1, guessed
 function M.WindfuryTotemAP(ctx)
   local best
@@ -223,13 +225,17 @@ function M.DPS(state, ctx)
     local ap, rank, guessed = M.WindfuryTotemAP(ctx)
     local full = M.ProcRate({ chance = M.WINDFURY_TOTEM.chance, icd = M.WINDFURY_TOTEM.icd }, landed.mh, state.speed)
     local per = (state.swing + ap / SE_AP_PER_DPS() * state.speed) * perSwing
-    -- (its damage a second of attacking, seen: the time it was up = that / the model's with it always up)
-    if not (wft and wft > 0) then wft = (full * per > 0) and math.min(1, wtSeen / (full * per)) or 0 end
-    local lambda = full * wft
-    local d = lambda * per
+    -- (its damage a second of attacking, seen, against the model's with it always up: up to 1 the time
+    -- it was up; above 1 (test20: ~4x in an Enhancement shaman's fights) it did more than Blizzard's data
+    -- gives even when always up: each proc counts for that much more, as spells keep the damage a cast
+    -- your fights show. Why it's more on Forever isn't known.)
+    if not (wft and wft > 0) then wft = (full * per > 0) and math.min(M.TOTEM_MAX, wtSeen / (full * per)) or 0 end
+    local up, boost = math.min(1, wft), math.max(1, wft)
+    local lambda = full * up
+    local d = lambda * per * boost
     parts[#parts + 1] = { name = "Windfury Totem", dps = d, procsPerMin = lambda * 60, school = "Physical",
       calc = { kind = "windfuryTotem", chance = M.WINDFURY_TOTEM.chance, icd = M.WINDFURY_TOTEM.icd, attacks = 1, ap = ap, rank = rank,
-        rankGuessed = guessed, uptime = wft, hitsPerMin = landed.mh * 60, perHit = per, perProc = per } }
+        rankGuessed = guessed, uptime = up, boost = boost > 1 and boost or nil, hitsPerMin = landed.mh * 60, perHit = per, perProc = per * boost } }
     dps = dps + d
   end
   -- item procs: damage and extra attacks

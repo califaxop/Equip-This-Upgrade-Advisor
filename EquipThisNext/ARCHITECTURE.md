@@ -483,6 +483,14 @@ M5 can move earlier or run in parallel, since it's outside the addon. M6's A7 fi
   the benchmarks count them. Pack profiles' "the model, playing as you did" is per second of
   attacking; MB adds the share of the fight you were attacking and the number over the whole fight
   (large packs, test19: 1,249 attacking ~20% of the time, ~250 over the fight vs 254 seen).
+- test21 (from test20 in game: Windfury Totem 2% modelled vs 7% seen in single-target fights):
+  its seen damage was ~4x the model's with it always up, and the uptime was capped at 1. Now the
+  ratio is kept (to 10): up to 1 it's the uptime; above it, procs as if always up and each proc
+  counts for that much more (`calc.boost`), as spells keep the damage a cast fights show. Why
+  Forever's totem does that much more isn't known (unverified). Builds.lua counts a player once
+  across reports (Enhancement 114 -> 101: talents read; the benchmarks' 96 also need 70% active).
+  Fights tables: "A min"/"A cast"/"Model" -> "Casts/min"/"Dmg/cast"/"Expected" (user's call).
+  Item names not cached are requested and the page refreshes when they arrive.
 - Golden: Enhancement's base DPS 181.96 -> 186.30 (the logs' Windfury Totem, ~3.5% of auto attack
   damage, wasn't counted at all before in this fixture). Raiders' learned
   up time is ~20%: unverified why that low (totem not in every group, or the model's extra attack

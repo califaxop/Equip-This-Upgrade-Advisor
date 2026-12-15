@@ -241,7 +241,7 @@ function FR.RotationFrom(P, name)
   for n, a in pairs(P.rates) do rot.rates[n] = a / P.active end
   for n, a in pairs(P.strikes) do rot.strikes[n] = a / P.active end
   for n, ph in pairs(P.physical) do rot.physical[n] = { k = ph.k / P.active, ranged = ph.ranged } end
-  for n, u in pairs(P.totems or {}) do rot.totems = rot.totems or {}; rot.totems[n] = math.min(1, u / P.active) end
+  for n, u in pairs(P.totems or {}) do rot.totems = rot.totems or {}; rot.totems[n] = math.min(10, u / P.active) end   -- (above 1: more than Blizzard's data gives, Melee.lua)
   -- (test20) Windfury Totem's damage a second of attacking, for fights recorded before 6.0 learned its
   -- uptime: the melee model works the uptime out from it (Models/Melee.lua)
   local wt = P.abilities and P.abilities["Windfury Totem"]

@@ -712,9 +712,22 @@ function MB.PerfText(perf)
   return DIM .. string.format(" - their damage %.2fx the spec's median (%d players)", perf.vsMedian, perf.n) .. "|r"
 end
 
+-- (test21) an item the client hasn't cached yet is asked for; the page refreshes when it arrives
+MB.waitingItems = {}
+local itemEvents
 function MB.ItemName(id)
   local name = GetItemInfo and GetItemInfo(id)
-  return name and ("[" .. name .. "]") or ("item " .. tostring(id))
+  if name then return "[" .. name .. "]" end
+  if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+  MB.waitingItems[id] = true
+  if not itemEvents and CreateFrame then
+    itemEvents = CreateFrame("Frame")
+    itemEvents:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+    itemEvents:SetScript("OnEvent", function(_, _, itemID)
+      if itemID and MB.waitingItems[itemID] then MB.waitingItems[itemID] = nil; MB.RefreshSoon() end
+    end)
+  end
+  return "item " .. tostring(id)
 end
 
 -- weapons, common items and set bonuses next to raiders' (popularity first, how they did apart)
@@ -868,9 +881,9 @@ local function Part(page, i, title, open)
   return e
 end
 
-local ABILITY_COLUMNS = { { "Ability", 0 }, { "A cast", 46, "RIGHT" }, { "A min", 38, "RIGHT" }, { "DPS", 44, "RIGHT" },
+local ABILITY_COLUMNS = { { "Ability", 0 }, { "Dmg/cast", 54, "RIGHT" }, { "Casts/min", 56, "RIGHT" }, { "DPS", 40, "RIGHT" },
   { "Share", 34, "RIGHT" }, { "Source", 58 } }
-local HEAL_COLUMNS = { { "Spell", 0 }, { "A cast", 46, "RIGHT" }, { "A min", 38, "RIGHT" }, { "HPS", 44, "RIGHT" },
+local HEAL_COLUMNS = { { "Spell", 0 }, { "Heal/cast", 54, "RIGHT" }, { "Casts/min", 56, "RIGHT" }, { "HPS", 40, "RIGHT" },
   { "Share", 34, "RIGHT" }, { "Source", 58 } }
 
 -- shared: the page's "not read yet" state
@@ -931,7 +944,7 @@ function MB.ProfileText(pr, name)
   return table.concat(L, "\n")
 end
 
-local SEEN_NOTE = DIM .. "Share: of the model's damage. Seen: of the damage in your fights. A min: casts a minute of fighting, counted. A cast: damage a cast in your fights. Model: a cast from Blizzard's data before your fights correct it. Click a row for more.|r"
+local SEEN_NOTE = DIM .. "Share: of the model's damage. Seen: of the damage in your fights. Casts/min: casts a minute of fighting, counted. Dmg/cast: damage a cast in your fights. Expected: damage a cast Blizzard's spell data gives at your stats (crits included), before your fights correct it. Click a row for more.|r"
 
 function MB.SeenDetail(r, profile)
   local L = { GOLD .. MB.PartName(r.name) .. "|r" }
@@ -1060,13 +1073,13 @@ function MB.BuildDPS(page)
   page.gearLine = B.Text(fights, "")
   page.profiles = B.Choices(fights, "Fights:", MB.PROFILE_CHOICES, function(v) MB.profileView = v; page.Refresh(); MB.Relayout() end)
   page.profileText = B.Text(fights, "")
-  page.seenTable = B.Table(fights, { { "Ability", 0 }, { "Share", 38, "RIGHT" }, { "Seen", 38, "RIGHT" }, { "A min", 36, "RIGHT" },
-    { "A cast", 42, "RIGHT" }, { "Model", 42, "RIGHT" } }, "dps/seen")
+  page.seenTable = B.Table(fights, { { "Ability", 0 }, { "Share", 38, "RIGHT" }, { "Seen", 36, "RIGHT" }, { "Casts/min", 54, "RIGHT" },
+    { "Dmg/cast", 52, "RIGHT" }, { "Expected", 52, "RIGHT" } }, "dps/seen")
   B.Text(fights, SEEN_NOTE)
   local ab = Part(page, 2, "Abilities").body
   page.table = B.Table(ab, ABILITY_COLUMNS, "dps/calc")
   page.none = B.Text(ab, DIM .. "No damage worked out yet.|r")
-  B.Text(ab, DIM .. "The model gear is judged with (single target). A cast: average damage each time. A min: times a minute. Click a row to see how it's worked out.|r")
+  B.Text(ab, DIM .. "The model gear is judged with (single target). Dmg/cast: average damage each time. Casts/min: times a minute. Click a row to see how it's worked out.|r")
   local often = Part(page, 3, "How often you use them").body
   page.learn = B.Text(often, "")
   page.rotTable = B.Table(often, { { "Ability", 0 }, { "Yours", 50, "RIGHT" }, { "Default", 50, "RIGHT" }, { "Source", 58 } })
@@ -1184,7 +1197,7 @@ function MB.BuildHealing(page)
   local sp = Part(page, 2, "Spells", true).body
   page.table = B.Table(sp, HEAL_COLUMNS, "hps/calc")
   page.none = B.Text(sp, "")
-  page.hint = B.Text(sp, DIM .. "A cast: average healing each time. A min: times a minute. Click a row to see how it's worked out.|r")
+  page.hint = B.Text(sp, DIM .. "Heal/cast: average healing each time. Casts/min: times a minute. Click a row to see how it's worked out.|r")
   page.manaPart = Part(page, 3, "Mana", true)
   page.mana = B.Text(page.manaPart.body, "")
   page.manaTable = B.Table(page.manaPart.body, { { "Input", 0 }, { "Value", 84, "RIGHT" }, { "Source", 58 } })

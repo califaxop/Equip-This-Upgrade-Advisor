@@ -122,7 +122,7 @@ client UI source (Blizzard_UIPanels_Game/Camelot). It records what the later mil
 - **Mana for learned rotations:** `Performance` doesn't cut a measured rotation for mana, because you cast that much in your fights. The Mana part still rates it, and says why it isn't cut.
 - **UI:**
   - `B.Table(col, columns, id)` rows with a `detail` open and close on a click. Their open state is kept for the session, and no frames are made when they open.
-  - **DPS:** Total (sources, how often, the default comparison, any mana cut); Abilities (Ability, A cast, A min, DPS, Share, Source); How often you use them (learning status, then Yours vs Default).
+  - **DPS:** Total (sources, how often, the default comparison, any mana cut); Abilities (Ability, Dmg/cast, Casts/min, DPS, Share, Source); How often you use them (learning status, then Yours vs Default).
   - **Healing:** Total plus the overhealing line; Spells; Mana (status, explanation, and an Input, Value, Source table). The Mana part is hidden for classes without mana.
 - **Tests:**
   - `InspectorTests`: for all 27 specs (98 rows), per cast × a minute ÷ 60 = the row's value (spells: times the mana cut), rows add up to the total, and the context is unchanged. The auto attack's steps are the model's own table.
