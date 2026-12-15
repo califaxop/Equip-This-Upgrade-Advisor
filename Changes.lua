@@ -2,7 +2,8 @@
 -- first, in players' words ("We've fixed...", "We've added..."). Updated with each release.
 local _, ns = ...
 ns.Suite.Changes("Equip This!", {
-  { "5.7.1", {
+  { "6.0.0", {
+    "We've made Equip This! start over any part of its saved data it can't read (a damaged or hand-edited SavedVariables file), with a line in chat at login, instead of stopping with an error; your settings and other fights are kept. Also fixed: /eqn diagnostics listed every equipment slot as missing on Forever.",
     "We've made tooltips stay ready while nothing about your character changed: a buff renewing or Blizzard sending your stats again no longer makes every item compare again (20 buff renewals with tooltips open went from ~45 ms to ~14 ms in our tests). Model Breakdown's pack tables and Model health also reuse your packs' numbers until your next fight.",
     "We've made the tooltip answer first: one line with the verdict and what it's against (\"Downgrade -1.0% vs [Royal Decorated Armor]\"), then one line for each number your build counts with the 2 stats that move it most (\"EHP -7.9% (-26 Stamina, -56 Armor)\"). Hold Shift for the rest: numbers your build doesn't count (HPS for a damage dealer), your damage/survival mix and the enchant lines.",
     "We've added your hit cap: on items that change your hit, the tooltip says how much more hit you need so your melee, ranged or spell attacks stop missing and what the item changes (for example \"You need 3% more hit for the melee hit cap (9%); 1.5% with this item\"), or that its hit would be wasted. Model Breakdown's Overview and Stat Weights say it too. Against a raid boss the cap is 9% for melee and ranged, dual wielders included, and 16% for spells. Healers don't get the line: heals can't miss.",

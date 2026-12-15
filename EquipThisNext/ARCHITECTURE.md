@@ -583,3 +583,38 @@ Not changed (measured fine): tooltip cold path, fight recorder (bounded ring; th
 new Context), Model Breakdown frames (already built once and reused), memory (~1.7 MB Lua total in the bench).
 Limitation: a buff's stack count (Lightning Shield charges) still counts as a change, because the models may read it.
 
+### M7: integration and release validation (2026-12-15)
+
+- **All tests:** 355 passed, 0 failed (5.7.0 had 270 test cases; every one still runs, edited only
+  where a requested behaviour changed: the tooltip layout, Sidegrade at 0.2%, pack fights kept as
+  pack profiles, the 5.7.1 nameplate count).
+- **Regression against 5.7.0:** `GoldenTests.lua` run on 5.7.0's own code (`main`, 8fc7b3b) gives the
+  same base DPS/HPS/TPS/EHP and comparisons for 26 of 27 specs, to a millionth. Enhancement shaman
+  differs by Windfury Totem only (base DPS 181.96 -> 186.30, +2.4%; the user asked for it and test22
+  showed 7% vs 7% in game). `class_report.txt` differs on that line only.
+- **Forever APIs:** every game function the shipped code calls (83 names) was checked against Forever's
+  generated API docs and UI code for client 1.60.1.71346: 72 documented, 7 called by Forever's own UI
+  (`CreateFrame`, `GetInventoryItemLink/ID`, `GetNumQuestChoices`, `GetQuestItemLink`, `PlaySound`,
+  `GetMouseFocus`), `InCombatLockdown` documented under RestrictedActions, `InterfaceOptions_AddCategory`
+  guarded (absent: the Settings API is used). Found: the global `GetInventorySlotInfo` is missing on
+  Forever (in-game `/eqn diagnostics`, 2026-11-27, every slot "missing"); the slot check now uses
+  `C_PaperDollInfo.GetInventorySlotInfo`. A test keeps every `Compat` call listed in `Compat.KNOWN`.
+- **Generated files:** rebuilt from their sources and compared byte for byte: `Data/Generated.lua` from
+  Forever's 71346 client tables (wago.tools); `Data/Benchmarks.lua`, `Data/Builds.lua`,
+  `Data/Rotations.lua` and `RaidData.lua` from the M5 pulls. All identical. `Engine/` is the bundled
+  `EquipThisNext/` (CI checks it too).
+- **Migrations:** run twice change nothing; an upgrade from saved data written by 5.7.0's own code
+  (`Tests/Fixture570DB.lua`) keeps settings and records and learns the version 2 log again, once.
+  Found: damaged saved data (`personal` not a table) broke the recorder; `Database.Load` now resets a
+  table setting that isn't one and runs shape checks (`Database.CHECKS`) before the migrations, and
+  says so at login.
+- **Layers:** a source test keeps Reference away from saved data, Personal away from Warcraft Logs
+  data, and everything below the UI away from it.
+- **Performance against 5.7.0** (same bench, same machine): tooltip comparisons 0.36-0.55 ms (5.7.0:
+  0.38-0.55 ms), cached 0.021 ms; memory after login and pruning ~1,120 KB (5.7.0: ~906 KB; +214 KB is
+  the reference data kept for your class: distributions, builds, pack rotations). M6's numbers stand
+  (20 buff renewals with tooltips: 45 -> 13 ms).
+- **Not verifiable offline:** anything only the game shows (rendering, taint in a real UI, other
+  addons). In-game checks are listed in DEVELOPMENT.md and in each test build's notes.
+- **Version:** 6.0.0 (5.7.1 was never released; its changes are in 6.0.0).
+

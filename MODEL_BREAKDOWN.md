@@ -285,3 +285,12 @@ client UI source (Blizzard_UIPanels_Game/Camelot). It records what the later mil
 - Methodology's calculation detail headings: "How it's worked out", "What it uses", "Result", "Keep in mind".
 - The tooltip assumptions list (`Evaluator.Assumptions`, also under Shift) uses the same plainer wording.
 - No number, rule or result changed; tests matching the old wording were updated (267 pass).
+
+## 6.0.0: Your fights, packs, Warcraft Logs and Model health
+
+The DPS section's fights view (single target, small packs 2-3, large packs 4+), the model next to
+your fights per ability, your damage among Forever players of your spec (raid first clears, dungeon
+pulls), common builds, Model health and the confidence line are documented with the 6.0 milestones
+in `EquipThisNext/ARCHITECTURE.md` (Progress: M3-M7). The page reads `Insights`; nothing on it
+changes the evaluation (`Tests/InsightsTests.lua`, `Tests/MBTests.lua`).
+

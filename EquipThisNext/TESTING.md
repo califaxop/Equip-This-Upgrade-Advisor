@@ -53,6 +53,30 @@ check that `Engine/` is the bundled `EquipThisNext/`.
 - `Tests/MBTests.lua` (last test): the DPS page's fights view and profile switch, you and raiders, the
   Overview's confidence and model health, what a stat helps, the tooltip's confidence line.
 
+### Performance (6.0 M6)
+
+- `Tests/PerfTests.lua`: a rescan that changed nothing the evaluation reads keeps the comparisons
+  (a buff's timer refreshing); a new buff, a stat change or a forced rescan throw them away; the kept
+  result equals one made from scratch. Pack profiles' models are made once per refresh and again
+  after the next fight, equal to the direct calculation.
+- `Tests/Bench6.lua` (`run_next_tests.py bench`, report in `Tests/bench6_report.txt`): hover cost, buff
+  churn, rescans, the recorder over 500 fights, Model Breakdown reads, saved data size, memory.
+
+### Release validation (6.0 M7)
+
+- `Tests/ReleaseTests.lua`: fights under 6 s or with nothing from the meter aren't learned; a gear
+  change keeps what was learned; each profile keeps its own fights; migrations run twice change
+  nothing; damaged saved data (`personal` a number, a string, damaged specs and profiles) loads,
+  evaluates, starts the damaged part over and says so; the layers' boundaries in the source (Reference
+  never reads saved data, Personal never reads Warcraft Logs data, nothing below the UI reaches into
+  it); every `Compat` call is listed in `Compat.KNOWN`; the slot check works without the global
+  `GetInventorySlotInfo` (missing on Forever).
+- Upgrading from 5.7.0: `Tests/Fixture570DB.lua` is the saved data 5.7.0's own engine leaves after 12
+  fights on the mock (made by running 5.7.0's code, `main` at 8fc7b3b). Loading it runs every
+  migration, keeps settings and records, learns the version 2 log again (said once) and learns new fights.
+- Regression against 5.7.0: `GoldenTests.lua` run on 5.7.0's code gives the same numbers for 26 of 27
+  specs; Enhancement shaman differs by Windfury Totem only (ARCHITECTURE.md, M7).
+
 Passing tests only mean the code does what the mock and the fixtures describe. Whether they match
 Forever is what the in-game checks are for (DEVELOPMENT.md, and below).
 

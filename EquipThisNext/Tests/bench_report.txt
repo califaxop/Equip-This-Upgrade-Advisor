@@ -1,14 +1,14 @@
-addon loaded: 1418 KB of Lua memory (Generated.lua's tables included)
+addon loaded: 1844 KB of Lua memory (Generated.lua's tables included)
 spec                       context      ring    weapon    calls     pvp+
-SHAMAN Enhancement          0.12ms    0.38ms    0.12ms       12   0.06ms
-WARRIOR Fury                0.09ms    0.51ms    0.13ms       12   0.14ms
-ROGUE Assassination         0.10ms    0.55ms    0.16ms       12   0.07ms
-HUNTER Marksmanship         0.12ms    0.45ms    0.13ms       12   0.11ms
-MAGE Frost                  0.10ms    0.43ms    0.13ms       12   0.09ms
-WARLOCK Destruction         0.11ms    0.54ms    0.14ms       12   0.07ms
-PRIEST Holy                 0.09ms    0.47ms    0.14ms       12   0.11ms
-DRUID Restoration           0.09ms    0.42ms    0.13ms       12   0.08ms
-PALADIN Holy                0.07ms    0.39ms    0.12ms       12   0.04ms
+SHAMAN Enhancement          0.15ms    0.55ms    0.15ms       12   0.06ms
+WARRIOR Fury                0.15ms    0.46ms    0.13ms       12   0.13ms
+ROGUE Assassination         0.10ms    0.42ms    0.13ms       12   0.10ms
+HUNTER Marksmanship         0.08ms    0.37ms    0.11ms       12   0.07ms
+MAGE Frost                  0.09ms    0.39ms    0.12ms       12   0.08ms
+WARLOCK Destruction         0.10ms    0.46ms    0.14ms       12   0.08ms
+PRIEST Holy                 0.09ms    0.38ms    0.12ms       12   0.06ms
+DRUID Restoration           0.09ms    0.42ms    0.09ms       12   0.02ms
+PALADIN Holy                0.07ms    0.36ms    0.12ms       12   0.02ms
 slowest tooltip comparison: 0.55 ms
 Data/Generated.lua: 729 KB
   .spells: 615 KB
@@ -16,4 +16,4 @@ Data/Generated.lua: 729 KB
   .physical: 22 KB
   .threat: 21 KB
   .imbues: 19 KB
-pruned to one class at login (shaman): 512 KB freed
+pruned to one class at login (shaman): 724 KB freed

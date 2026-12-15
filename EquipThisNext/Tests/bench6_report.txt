@@ -1,18 +1,18 @@
 == 6.0 M6 baseline (7 items to hover)
-hover each item once (cold): 1.56 ms total, 0.223 ms an item; Context 1, Compare 7, Performance 23
-hover them 5 more times: 0.020 ms an item; Context 0, Compare 0, Performance 0; evaluation cache 35 hits / 0 misses
-20 x (a buff changes, then hover all): 14.04 ms; Context 0, Compare 0, Performance 0; rescans 20; evaluation cache 140 hits / 0 misses
-one rescan (buffs + stats): 0.655 ms
-fight recorder: 0.143 ms a fight on average, 1.997 ms the slowest (100 fights; learning included); Context 17, Performance 34
-  after 500 fights: 0.197 ms a fight
-Model Breakdown, Your fights (single): 0.25 ms; Performance 3
+hover each item once (cold): 1.43 ms total, 0.205 ms an item; Context 1, Compare 7, Performance 23
+hover them 5 more times: 0.021 ms an item; Context 0, Compare 0, Performance 0; evaluation cache 35 hits / 0 misses
+20 x (a buff changes, then hover all): 13.17 ms; Context 0, Compare 0, Performance 0; rescans 20; evaluation cache 140 hits / 0 misses
+one rescan (buffs + stats): 0.519 ms
+fight recorder: 0.128 ms a fight on average, 1.348 ms the slowest (100 fights; learning included); Context 17, Performance 34
+  after 500 fights: 0.191 ms a fight
+Model Breakdown, Your fights (single): 0.30 ms; Performance 3
 Model Breakdown, Your fights (small): 0.06 ms; Performance 0
-Model Breakdown, Your fights (large): 0.11 ms; Performance 0
-Model Breakdown, Model health: 0.16 ms; Performance 0
+Model Breakdown, Your fights (large): 0.12 ms; Performance 0
+Model Breakdown, Model health: 0.13 ms; Performance 0
 Model Breakdown, the model snapshot (MI.Get, first): 0.61 ms; Performance 2
   again (cached): 0.037 ms; Performance 0
 saved data (ns.db) as text: ~15.4 KB; the fight store: ~14.7 KB; rotations: ~0.3 KB
   single: 20 recent fights kept (fights counted: 460), 4 abilities
   small: 20 recent fights kept (fights counted: 20), 4 abilities
   large: 20 recent fights kept (fights counted: 20), 4 abilities
-Lua memory now: 1733 KB
+Lua memory now: 1737 KB
