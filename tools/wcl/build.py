@@ -360,8 +360,9 @@ def main():
     prot = pack_rotations(shares, cpm, nf)
     setup = setups(gear, rper, inv)
     days = int(os.environ.get("DAYS", "21"))
-    rmeta.update(pulled=mtime(raids_path), days=days)
-    pmeta.update(pulled=mtime(packs_path) if packs else "none", days=days)
+    rmeta.update(pulled=mtime(raids_path), days=int(os.environ.get("RAID_DAYS", days)))
+    pmeta.update(pulled=mtime(packs_path) if packs else "none",
+                 days=int(os.environ.get("PACK_DAYS", days)))
     meta = {"version": 1, "built": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d"), "source": "forever.warcraftlogs.com",
             "raids": rmeta, "packs": pmeta}
     path = write(meta, bench, prot, setup)

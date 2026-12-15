@@ -19,7 +19,7 @@ python3 tools/wcl/pull.py find-raids     # recent boss kills (DAYS=21, PER_BOSS=
 python3 tools/wcl/pull.py pull-raids     # tables + player details per kill  -> raids.json
 python3 tools/wcl/pull.py find-packs     # dungeon pulls (level 55-60 dungeons) with enemy counts (RAID_TRASH=1 adds raid trash)
 python3 tools/wcl/pull.py pull-packs     # damage and casts per pull (PER_KIND=60 per context and enemy count) -> packs.json
-python3 tools/wcl/build.py "$WCL_OUT" <client csv folder>
+python3 tools/wcl/build.py "$WCL_OUT" <client csv folder>   # RAID_DAYS / PACK_DAYS: search windows, for the meta
 python3 tools/next/bundle.py . && python3 tools/run_next_tests.py
 ```
 
