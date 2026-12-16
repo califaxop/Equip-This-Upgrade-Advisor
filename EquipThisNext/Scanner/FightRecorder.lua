@@ -642,6 +642,21 @@ function FR.RepairStrikes(db, ctx)
   end
   local changed = false
   for _, P in pairs(spec.profiles or {}) do
+    -- (6.0.1) a summon saved under its rank's name (m6k: "Searing Totem V") goes under its base name
+    for n in pairs(type(P) == "table" and P.summons or {}) do
+      local b = ns.MeterAPI.BaseName(n)
+      if b ~= n then
+        local from, to = P.abilities and P.abilities[n], nil
+        if from then
+          to = P.abilities[b] or { damage = 0, healing = 0, casts = 0, castsSeen = 0 }
+          P.abilities[b] = to
+          for _, f in ipairs({ "damage", "healing", "casts", "castsSeen" }) do to[f] = (to[f] or 0) + (from[f] or 0) end
+          P.abilities[n] = nil
+        end
+        P.summons[n], P.summons[b] = nil, true
+        changed = true
+      end
+    end
     if type(P) == "table" and not P.strikesRaw then
       -- (strikes the current model doesn't have aren't used by it: left as they were)
       local any = next(raw) ~= nil or next(P.strikes or {}) == nil

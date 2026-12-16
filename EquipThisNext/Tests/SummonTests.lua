@@ -95,3 +95,27 @@ T.Test("6.0.1: the anonymous shared records never hold a pet's own name", functi
   T.Ok(not text:find("Fluffington", 1, true), "no pet name")
   T.Ok(text:find("summon=300", 1, true), text)
 end)
+
+T.Test("6.0.1: a totem's rank isn't part of its name (the meter says \"Searing Totem V\"); a pet's name is kept", function()
+  local ns = boot()
+  local Meter = ns.MeterAPI
+  T.Eq(Meter.BaseName("Searing Totem V"), "Searing Totem", "seen in game")
+  T.Eq(Meter.BaseName("Magma Totem III"), "Magma Totem")
+  T.Eq(Meter.BaseName("Lightning Bolt IV"), "Lightning Bolt", "one of your spells")
+  T.Eq(Meter.BaseName("Wolf"), "Wolf")
+  T.Eq(Meter.BaseName("Sir Fluffington II"), "Sir Fluffington II", "a pet's own name, as it is")
+  MOCK.meter = { id = 51, duration = 20, spells = { [6603] = 100 }, summons = { { 10435, 164, "Searing Totem V" }, { 10436, 30, "Searing Totem VI" } } }
+  T.Eq(Meter.MySpells(51, "Player-1").summons["Searing Totem"], 194, "two ranks, one row")
+  -- saved by m6k under the rank's name: put under its base name once
+  ns.db.learn = true
+  local ctx = ns.Context()
+  local key = ns.Evaluator.RotationKey(ns.profile)
+  local spec = ns.FightRecorder.Spec(ns.db, key, true)
+  local P = spec.profiles.single
+  P.summons = { ["Searing Totem V"] = true }
+  P.abilities["Searing Totem V"] = { damage = 300, healing = 0, casts = 2, castsSeen = 2 }
+  P.abilities["Searing Totem"] = { damage = 100, healing = 0, casts = 1, castsSeen = 1 }
+  T.Ok(ns.FightRecorder.RepairStrikes(ns.db, ctx))
+  T.Eq(P.abilities["Searing Totem V"], nil); T.Eq(P.abilities["Searing Totem"].damage, 400); T.Eq(P.abilities["Searing Totem"].casts, 3)
+  T.Ok(P.summons["Searing Totem"] and not P.summons["Searing Totem V"])
+end)

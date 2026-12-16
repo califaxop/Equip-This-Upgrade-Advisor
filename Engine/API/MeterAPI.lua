@@ -53,9 +53,24 @@ function Meter.Reset() return Compat.Call("C_DamageMeter.ResetAllCombatSessions"
 -- (DamageMeterCombatSpell, Forever's API docs 1.60.1.71346); empty (or your own name) is you. A
 -- spell only a summon casts (Data/Generated.lua summons: Searing Totem's, named "Attack" as your auto
 -- attack is) counts as its summon's when the meter gives no name.
+-- (6.0.1) a creature's name without its rank, when it's a totem or one of your spells: the meter
+-- names Searing Totem's "Searing Totem V" (seen in game), and the next rank mustn't start over as
+-- another. A pet's own name is kept as it is.
+function Meter.BaseName(c)
+  local base = type(c) == "string" and c:match("^(.-) [IVXL]+$")
+  if not base or base == "" then return c end
+  if base:find(" Totem$") then return base end
+  for _, n in pairs(ns.GENERATED and ns.GENERATED.summons or {}) do if n == base then return base end end
+  local known = ns.profile and ns.profile.spells and ns.profile.spells.known
+  for _, n in pairs(known or {}) do
+    if (tostring(n):gsub(" %(.*%)$", "")) == base then return base end
+  end
+  return c
+end
+
 function Meter.Creature(sp, id)
   local c = Compat.Field(sp, "creatureName")
-  if type(c) == "string" and c ~= "" and c ~= Compat.Value("UnitName", "player") then return c end
+  if type(c) == "string" and c ~= "" and c ~= Compat.Value("UnitName", "player") then return Meter.BaseName(c) end
   local G = ns.GENERATED and ns.GENERATED.summons
   return G and G[id] or nil
 end

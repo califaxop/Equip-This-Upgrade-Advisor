@@ -429,8 +429,11 @@ low before learning; learning doesn't add those spells either.
 - Now an entry with a creatureName (not empty, not your own name) is that creature's, kept under its
   name (MeterAPI.Creature). When the meter gives no name, a spell named "Attack" that a class spell's
   tooltip points to is its summoner's (Data/Generated.lua summons: Searing Totem's, from the client
-  tables). Whether the meter fills creatureName for totems and pets is from the API docs, not yet
-  seen in game: /eqt probe meter shows each entry with it.
+  tables). Seen in game (/eqt probe meter, m6k): Searing Totem's bolt (10435) with creatureName
+  "Searing Totem V", your own entries with it empty. Not yet seen for a hunter's or warlock's pet.
+  A totem's or one of your spells' rank is left off its name (MeterAPI.BaseName: "Searing Totem"), so
+  the next rank goes on learning; a pet's own name is kept as it is. Saved under a rank's name: put
+  under the base name once (FR.RepairStrikes).
 - A summon that is one of your spells (Searing Totem, Magma Totem) is learned as that spell: its damage
   a cast (all of a totem's damage over its life) from your fights. Any other (a hunter's or warlock's
   pet) is a part of its own: its damage a second of fighting as your fights show it, the same whatever
