@@ -159,7 +159,7 @@ FR.CONFIDENCE_RANK = { insufficient = 0, unrated = 0, learning = 1, developing =
 local function newProfile()
   return { fights = 0, weight = 0, duration = 0, active = 0, learnedAt = 0, rates = {}, strikes = {}, physical = {},
     abilities = {}, observedActive = 0, observedDuration = 0, totems = {}, recent = {}, healSeconds = 0, contexts = {},
-    strikesRaw = true, physicalRaw = true, spellsRaw = true }
+    strikesRaw = true, physicalRaw = true, spellsBase = true }
 end
 FR.NewProfile = newProfile
 local function newSpec()
@@ -652,7 +652,7 @@ function FR.RepairStrikes(db, ctx)
     -- damage a cast look higher than its spell data, and every fight learned with it too few casts:
     -- 745 a cast shown for 803 seen. Each made again from all of its damage over its spell data now
     local held = ctx.profile and ctx.profile.abilities and ctx.profile.abilities.heldBack
-    if type(P) == "table" and not P.spellsRaw and not held then
+    if type(P) == "table" and not P.spellsBase and not held then
       local S = ns.SpellModel
       local any = false
       for n in pairs(P.rates or {}) do
@@ -664,7 +664,7 @@ function FR.RepairStrikes(db, ctx)
         any = any or sp ~= nil
       end
       -- (spells the current model doesn't have aren't used by it: left as they were, until it does)
-      if any or next(P.rates or {}) == nil then P.spellsRaw = true end
+      if any or next(P.rates or {}) == nil then P.spellsBase = true end
     end
   end
   local single = spec.profiles and spec.profiles.single

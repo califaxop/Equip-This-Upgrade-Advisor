@@ -97,22 +97,43 @@ T.Test("6.0.1 M: logged in with the buff up: game data until it's gone, and figh
   C_Spell.GetSpellDescription = baseDesc
 end)
 
-T.Test("6.0.1 M: your % talents are in a tooltip's amount already: counted once", function()
+T.Test("6.0.1 M: your spell power and % talents are in a tooltip's amount already: each counted once", function()
   local ns = boot()
   local S = ns.SpellModel
   local ctx = { offset = 0, talents = { abilityMods = { ["Lightning Bolt"] = { damage = 1.05, periodic = 1.10, critBonus = 0, why = {} } } } }
   local state = { SP = 100, spellCrit = 0, spellHit = 20 }      -- (no crits; 1% misses at least)
   local L = 1 - S.Miss(state, ctx) / 100
-  local text = { name = "Lightning Bolt", kind = "damage", direct = { avg = 105, coef = 0.5, text = true }, dot = { total = 110, coef = 0.2, text = true } }
+  -- read with 40 spell power: tooltip = (base + share x 40) x talent
+  local text = { name = "Lightning Bolt", kind = "damage", direct = { avg = 105, coef = 0.5, text = true, textPower = 40 },
+    dot = { total = 110, coef = 0.2, text = true, textPower = 40 } }
   local data = { name = "Lightning Bolt", kind = "damage", direct = { avg = 105, coef = 0.5 }, dot = { total = 110, coef = 0.2 } }
-  -- raw (the spell data alone): the tooltip's amount without the talent
-  T.Near(S.PerCast(text, state, ctx, nil, true), ((100 + 50) + (100 + 20)) * L, 1e-9)
-  T.Near(S.PerCast(data, state, ctx, nil, true), ((105 + 50) + (110 + 20)) * L, 1e-9, "game data: no talent in it")
-  -- the model: each talent once (the tooltip's base as shown, spell power with the talent)
+  local bD, bT = 105 / 1.05 - 0.5 * 40, 110 / 1.10 - 0.2 * 40       -- (80, 92: the spell data alone)
+  T.Near(S.PerCast(text, state, ctx, nil, true), ((bD + 50) + (bT + 20)) * L, 1e-9, "raw: power now added once")
+  T.Near(S.PerCast(data, state, ctx, nil, true), ((105 + 50) + (110 + 20)) * L, 1e-9, "game data: neither in it")
   local b = {}
-  T.Near(S.PerCast(text, state, ctx, b), ((105 + 50 * 1.05) + (110 + 20 * 1.10)) * L, 1e-9)
-  T.Near(b.baseDirect, 100, 1e-9, "Model Breakdown shows the base without the talent"); T.Near(b.baseDot, 100, 1e-9)
+  T.Near(S.PerCast(text, state, ctx, b), ((bD + 50) * 1.05 + (bT + 20) * 1.10) * L, 1e-9, "the model: the talent once")
+  T.Near(b.baseDirect, 80, 1e-9, "Model Breakdown's base: without either"); T.Near(b.baseDot, 92, 1e-9)
   T.Near(S.PerCast(data, state, ctx), ((105 + 50) * 1.05 + (110 + 20) * 1.10) * L, 1e-9)
+  -- no power kept with the reading: yours now
+  local old = { name = "Lightning Bolt", kind = "damage", direct = { avg = 105, coef = 0.5, text = true } }
+  T.Near(S.PerCast(old, state, ctx, nil, true), (105 / 1.05) * L, 1e-9)
+end)
+
+T.Test("6.0.1 M: in game, Lightning Bolt rank 10 at 57: the tooltip less its spell power is the client tables' spell", function()
+  local ns = boot()
+  local AI, S = ns.AbilityInterpreter, ns.SpellModel
+  -- (the author's screenshots: no stacks 395 to 434; 5 Maelstrom Weapon stacks 691 to 759, x1.75)
+  local a0 = AI.SpellAmounts("Casts a bolt of lightning at the target for 395 to 434 Nature damage.", "damage")
+  local a5 = AI.SpellAmounts("Casts a bolt of lightning at the target for 691 to 759 Nature damage.", "damage")
+  T.Near(a5.direct / a0.direct, 1.75, 0.005, "5 stacks: x1.75, spell power and all")
+  local d = ns.GENERATED.spells[15208]
+  local data = d.direct.base + d.direct.perLevel * (57 - d.baseLevel)          -- (355.1)
+  local sp = { name = "Lightning Bolt", kind = "damage", direct = { avg = a0.direct, coef = d.direct.coef, text = true, textPower = 83 } }
+  local b = {}
+  S.PerCast(sp, { SP = 83, spellCrit = 0, spellHit = 0 }, { offset = 0 }, b, true)
+  T.Near(b.baseDirect, data, 1.0, "414.5 - 0.714 x 83 = the client tables' 355")
+  -- the scanner keeps your power with the reading (the mock's Nature spell damage: 25)
+  T.Eq(ns.profile.abilities.casts["Lightning Bolt"].power, 25)
 end)
 
 T.Test("6.0.1 M: spell rates saved against a buffed tooltip are made again once from their own damage", function()
@@ -125,19 +146,19 @@ T.Test("6.0.1 M: spell rates saved against a buffed tooltip are made again once 
   P.active, P.observedActive, P.fights = 100, 100, 12
   P.abilities["Lightning Bolt"] = { damage = 803 * 11.5, healing = 0, casts = 11.5, castsSeen = 16 }
   P.rates["Lightning Bolt"] = P.abilities["Lightning Bolt"].damage / (raw * 1.077)    -- (read with a stack up)
-  P.spellsRaw = nil
+  P.spellsBase = nil
   ns.db.personal = { specs = {} }
   FR.Spec(ns.db, key, true).profiles.single = P
   -- not while a tooltip is held back (game data then)
   ctx.profile.abilities.heldBack = { ["Lightning Bolt"] = "Maelstrom Weapon" }
   FR.RepairStrikes(ns.db, ctx)
-  T.Eq(P.spellsRaw, nil, "waits for a clean reading")
+  T.Eq(P.spellsBase, nil, "waits for a clean reading")
   ctx.profile.abilities.heldBack = nil
   T.Eq(FR.RepairStrikes(ns.db, ctx), true)
   T.Near(P.rates["Lightning Bolt"], 803 * 11.5 / raw, 1e-6, "its damage / its spell data now")
   T.Near((P.rates["Lightning Bolt"] / P.active) / (11.5 / P.observedActive) * raw, 803, 1e-6, "shown: the damage a cast your fights show")
-  T.Eq(P.spellsRaw, true)
+  T.Eq(P.spellsBase, true)
   T.Eq(FR.RepairStrikes(ns.db, ctx), false, "once")
-  T.Eq(FR.NewProfile().spellsRaw, true, "new profiles don't need it")
+  T.Eq(FR.NewProfile().spellsBase, true, "new profiles don't need it")
   ns.evalContext = nil
 end)

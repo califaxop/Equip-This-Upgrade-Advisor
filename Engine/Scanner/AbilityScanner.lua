@@ -14,6 +14,27 @@ local _, ns = ...; ns = ns.Engine
 local AbilityScanner = ns.Module("AbilityScanner")
 local Spell = ns.SpellAPI
 
+-- (6.0.1) your spell damage (the spell's school) or healing power right now: the game writes it into
+-- a spell's tooltip amount (Lightning Bolt rank 10 at 57: the client tables' 336 to 374, the
+-- tooltip's 395 to 434 with about 83 spell damage x 0.714), so it's kept with the reading and taken
+-- out again (Models/Spells.lua). nil when the game doesn't say.
+local function powerNow(d)
+  local Compat = ns.Compat
+  if not (d and Compat) then return nil end
+  if d.kind == "heal" then
+    local ok, v = Compat.Call("GetSpellBonusHealing")
+    return ok and type(v) == "number" and v or nil
+  end
+  local school = d.school and d.school:upper()
+  for i, sch in ipairs(ns.CharacterAPI and ns.CharacterAPI.SCHOOLS or {}) do
+    if sch == school then
+      local ok, v = Compat.Call("GetSpellBonusDamage", i + 1)
+      return ok and type(v) == "number" and v or nil
+    end
+  end
+  return nil
+end
+
 local function cooldownText(id, tip)
   tip = tip or Spell.Tooltip(id)
   for _, r in pairs(tip and tip.right or {}) do
@@ -84,7 +105,7 @@ function AbilityScanner.Scan(profile)
       local tip = Spell.Tooltip(id)
       local castText, manaText = tipTexts(tip)
       out.casts[name] = { spellID = id, desc = Spell.Description(id), castText = castText, manaText = manaText,
-        cooldownText = cooldownText(id, tip) }
+        cooldownText = cooldownText(id, tip), power = powerNow(G.spells[id]) }
     end
   end
   for id, data in pairs(G.abilities or {}) do

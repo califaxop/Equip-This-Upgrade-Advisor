@@ -384,8 +384,15 @@ low before learning; learning doesn't add those spells either.
   and mana a stack) stayed until the next reading (an imbue put on, a spell learned, a login), and
   fights were worked out against it: the author's Lightning Bolt read about 7.7% high, so those fights
   learned too few casts of it and it showed 745 a cast for 803 seen. Earth Shock and Flame Shock,
-  which none of those buffs touches, matched to 0.1%. Inferred from the saved fights; that the tooltip
-  shows Maelstrom Weapon's stacks isn't confirmed in game.
+  which none of those buffs touches, matched to 0.1%. Confirmed in game (6.0.1 m6g): Lightning
+  Bolt rank 10 at 57 reads 395 to 434 with no stacks, 691 to 759 (x1.75, instant, no mana line) at 5.
+- Spell power: the tooltip's amount has your spell damage (or healing) in it too. The same reading,
+  395 to 434, is the client tables' 336 to 374 (as wide) moved up by 59, which is 0.714 x the ~83
+  spell damage then (Mental Quickness). EQT added your spell power on top of it again, so the model's
+  number for every spell read from a tooltip was too high (learned rotations, which keep your own
+  damage a cast, only through the repair below). Your spell damage for the spell's school
+  (`GetSpellBonusDamage`, healing: `GetSpellBonusHealing`) is now kept with each reading and taken
+  out: base = tooltip / your % talents - share x that power; with no power kept, yours now.
 - Temporary modifiers: `Data/TalentMods.lua` TEMP (generated, see DEVELOPMENT.md): every buff or
   debuff of a class (not passive; a set duration, or used up by casts) with "add" modifiers (aura 107
   or 108) on damage, periodic damage, effect values, cast time, mana or cooldown, and the spells
@@ -397,14 +404,14 @@ low before learning; learning doesn't add those spells either.
   kept; with none (logged in with it up), game data is used, fights don't learn that spell, and the
   tooltip is read again at each aura change until it's gone (AbilityScanner, CharacterScanner).
 - Saved spell rates are made again once from each spell's own damage (or healing) in all the fights
-  over its spell data now (FR.RepairStrikes, `spellsRaw`), as strikes were; not while a tooltip is
+  over its spell data now (FR.RepairStrikes, `spellsBase`), as strikes were; not while a tooltip is
   held back.
 - Talents: your % damage and % periodic talents are in a tooltip's amount already (as Elemental
   Weapons is in Windfury Weapon's), so 6.0.1's talent audit counted them twice there (Warcraft Logs
   and assumed rotations; learned ones keep your own damage). A tooltip's amount is divided by them
   to get the spell data alone; they're applied once on top (Model Breakdown's base shows it without
-  them). Inferred (the game resolves modifiers into these texts); not checked against a talent's
-  tooltip in game yet.
+  them). Inferred (the game resolves buffs' modifiers and spell power into these texts, both seen in
+  game); not checked against a talent's tooltip in game yet.
 
 ## Strikes learned from your fights (6.0.1 fix)
 
