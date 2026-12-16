@@ -23,6 +23,32 @@ T.Test("the model rebuilds the sheet's swing from gear: weapon DPS + attack powe
   T.Eq(gear.AP, p.stats.values["ap.pos"], "gear attack power = the sheet's AP bonus (73)")
 end)
 
+T.Test("6.0.2: the sheet's melee haste with Flurry's buff on you: Flurry's part taken out (the model adds Flurry itself)", function()
+  local p = fixture()
+  local plain = SE.Baseline(p)
+  T.Near(plain.haste, 0, 1e-9, "no haste on the sheet")
+  -- read just after a fight: Flurry up (+30%), and the sheet's melee haste has it
+  p.stats.values["hasteMelee.melee"] = 30
+  table.insert(p.buffs.helpful, { name = "Flurry", points = { 30 } })
+  local s = SE.Baseline(p)
+  T.Near(s.haste, 0, 1e-9, "Flurry's 30% out")
+  T.Eq(s.flurryOnSheet, 30)
+  -- other haste with it stays: 1.1 x 1.3 = 1.43 on the sheet
+  p.stats.values["hasteMelee.melee"] = 43
+  T.Near(SE.Baseline(p).haste, 10, 1e-9, "10% from something else kept")
+  -- the auto attack is the same with Flurry up or down
+  local function auto(prof)
+    local c = Ev.Context(prof, { targetOffset = 0, maxLevel = 60 })
+    for _, part in ipairs(c.base.dpsInfo.parts) do if part.name == "auto attack" then return part.dps end end
+  end
+  p.stats.values["hasteMelee.melee"] = 30
+  local up = auto(p)
+  -- later, out of combat: no buff, no haste on the sheet, Flurry's 30% remembered
+  local q = fixture()
+  q.calc.seenBuffs = { Flurry = 30 }
+  T.Near(up, auto(q), 1e-6, "auto attack with Flurry's buff on the sheet = without it")
+end)
+
 T.Test("the game's own conversions, per point, on this character", function()
   local s = SE.Baseline(fixture())
   T.Near(s.slope.apPerSTR, 2, 1e-9, "2 AP per Strength")

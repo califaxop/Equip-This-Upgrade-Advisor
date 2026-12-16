@@ -111,6 +111,18 @@ function SE.Baseline(profile)
   s.ohHit = ohMod and (ohMod + (v(profile, "ratingBonus.CR_HIT_MELEE") or 0)) or s.hit
   s.spellHit = (v(profile, "hitSpell.spell") or 0) + (v(profile, "ratingBonus.CR_HIT_SPELL") or 0)
   s.haste = v(profile, "hasteMelee.melee") or 0
+  -- (6.0.2) the sheet's melee haste with Flurry's buff on you has Flurry's haste in it, which the
+  -- auto-attack model adds itself (from its crit chance): taken out. A sheet read just after a fight
+  -- often has it (the buff outlasts the fight), so the model there was ~30% faster than out of combat
+  -- and your fights' auto-attack time read low (an Enhancement shaman's Auto Attack 23% for 29% seen)
+  for _, a in ipairs(profile.buffs and profile.buffs.helpful or {}) do
+    local f = a.name == "Flurry" and type(a.points) == "table" and tonumber(a.points[1])
+    if f and f > 0 then
+      s.haste = math.max(0, ((1 + s.haste / 100) / (1 + f / 100) - 1) * 100)
+      s.flurryOnSheet = f
+      break
+    end
+  end
   s.expertise = v(profile, "expertise.mainHand") or 0
   s.SP = v(profile, "spellDamage.NATURE") or 0
   for _, sch in ipairs({ "FIRE", "FROST", "SHADOW", "ARCANE", "HOLY" }) do s.SP = math.max(s.SP, v(profile, "spellDamage." .. sch) or 0) end

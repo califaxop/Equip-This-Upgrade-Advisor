@@ -3,6 +3,7 @@
 local _, ns = ...
 ns.Suite.Changes("Equip This!", {
   { "6.0.2", {
+    "We've fixed Enhancement shamans' and warriors' Auto Attack reading low next to your fights (23% for 29% seen): a character sheet read just after a fight, with Flurry still on you, already had Flurry's attack speed in it, and the model added Flurry again, so the time you spent auto-attacking was underestimated. Flurry now counts once. Fights learned before this catch up as new ones come in.",
     "We've fixed Windfury's row in Model Breakdown's Your fights showing 0.1 casts a minute and tens of thousands of damage a cast: putting the imbue on your weapon was counted as a cast. A weapon imbue's row now shows its share of your damage only, as Auto Attack does.",
   } },
   { "6.0.1", {
