@@ -327,7 +327,10 @@ low before learning; learning doesn't add those spells either.
   and in 283 endgame dungeon reports of the last 30 days (709 shamans) none took the most melee damage
   (at most 13%, third most). So there are no shaman tank numbers. A shaman is treated as a tank with `/eqt role tank`.
 - **Openers**: casts within 2.5 s before combat count with the fight when the fight has that spell's
-  damage or healing and no fight ended in those seconds.
+  damage or healing and they were cast after the last fight ended. (6.0.1 fix: a fight starting
+  under 2.5 s after the last one dropped them all, so chain pulling counted the opener's damage
+  without its cast. The author's Flame Shock read 741 a cast, from fights before 6.0.1 and chain
+  pulls; the 9 fights since: 584 with one opener still uncounted, model 578.)
 - **How sure**: rotation and damage/healing are the standard error of their mean over recent fights
   (rotation: 8% / 15% for high / moderate; output: 5% / 10%); placement by your fights like theirs
   (10 / 3); reference by logged players (20 / 10). Overall confidence is capped: under 5 fights at

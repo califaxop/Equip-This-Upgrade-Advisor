@@ -907,9 +907,11 @@ Events.On("UNIT_COMBAT", "fightPlates", function(_, unit, event) FR.PlateHit(uni
 -- (6.0.1) Casts just before combat (an opener: a Lightning Bolt cast before the pull, whose damage
 -- lands in the fight; and the instant that starts combat, which can succeed before PLAYER_REGEN_DISABLED)
 -- are kept a moment and counted with the fight when: cast within FR.PREPULL seconds of combat
--- starting, no fight ended in that time (else they're that fight's), and the fight has damage or
--- healing from that spell (a buff cast before the pull isn't the fight's). Out of combat a hidden
--- spell ID is left out, never guessed.
+-- starting, after the last fight ended (casts in a fight are counted in it), and the fight has
+-- damage or healing from that spell (a buff cast before the pull isn't the fight's). Out of combat
+-- a hidden spell ID is left out, never guessed. (6.0.1 fix: a fight starting under 2.5 s after the
+-- last one ended dropped them all: chain pulling, the opener's damage counted without its cast, so
+-- a Flame Shock opener read 741 a cast for about 580.)
 FR.PREPULL = 2.5
 FR.PREPULL_KEEP = 8
 local counting
@@ -934,10 +936,11 @@ Events.On("UNIT_SPELLCAST_SUCCEEDED", "fightCasts", function(_, unit, _, spellID
 function FR.Prepull(now, lastEnd)
   local list = before
   before = {}
-  if lastEnd and now - lastEnd < FR.PREPULL then return nil end
   local out
   for _, c in ipairs(list) do
-    if c.t <= now and now - c.t <= FR.PREPULL then out = out or {}; out[c.name] = (out[c.name] or 0) + 1 end
+    if c.t <= now and now - c.t <= FR.PREPULL and not (lastEnd and c.t < lastEnd) then
+      out = out or {}; out[c.name] = (out[c.name] or 0) + 1
+    end
   end
   return out
 end

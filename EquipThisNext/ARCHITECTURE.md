@@ -639,7 +639,8 @@ everything below is additive, and 6.0.0's saved fights keep working (migrations 
   ENCOUNTER_START is on: `P.contexts[world|dungeon|raid|boss|pvp|unknown] = { seconds, damage, healing,
   healSeconds, fights }`, decayed like the rest; `FR.ContextTotals(P, kinds)`.
 - **Openers.** Casts out of combat are kept 2.5 s (`FR.Prepull`) and merged into the fight's counts
-  only for spells in its damage or healing (`FR.MergePrepull`), never when a fight ended in that window.
+  only for spells in its damage or healing (`FR.MergePrepull`), and only casts after the last fight ended
+  (casts in a fight are counted in it; chain pulling keeps its opener).
 - **Confidence.** `FR.Confidence` is capped by fight count (`FR.CONFIDENCE_CAP`). Insights rates
   rotation, damage, healing (`I.RotationSureness`, `I.OutputSureness`: standard error of the mean),
   placement and reference (`I.Benchmark().dims`), thresholds as commented constants.

@@ -401,7 +401,7 @@ T.Test("6.0.1 F: placement and reference sureness: fights like theirs and how ma
 end)
 
 -- Group G: healing and the casts before a pull -------------------------------------------------
-T.Test("6.0.1 G: casts just before the pull count with the fight: within 2.5 s, only spells in its damage or healing, never after a fight just ended", function()
+T.Test("6.0.1 G: casts just before the pull count with the fight: within 2.5 s, only spells in its damage or healing, and after a fight just ended (chain pulling)", function()
   local SS, LB = 17364, 403
   MOCK.clock = 5000
   FR.Prepull(MOCK.clock, nil)   -- (start clean)
@@ -413,7 +413,12 @@ T.Test("6.0.1 G: casts just before the pull count with the fight: within 2.5 s, 
   FR.CastSeen("player", LB); MOCK.clock = MOCK.clock + 3
   T.Eq(FR.Prepull(MOCK.clock, nil), nil, "3 s before: not the fight's")
   FR.CastSeen("player", LB); MOCK.clock = MOCK.clock + 1
-  T.Eq(FR.Prepull(MOCK.clock, MOCK.clock - 1.5), nil, "a fight ended 1.5 s ago: that one's")
+  T.Eq(FR.Prepull(MOCK.clock, MOCK.clock - 0.5), nil, "cast before the last fight ended: not this one's")
+  -- (6.0.1 fix) chain pulling: a fight ended 1.5 s ago, the opener cast after it is this fight's
+  local ended = MOCK.clock
+  MOCK.clock = MOCK.clock + 0.5; FR.CastSeen("player", LB); MOCK.clock = MOCK.clock + 1
+  pre = FR.Prepull(MOCK.clock, ended)
+  T.Ok(pre and pre[lbName] == 1, "an opener after a fight that ended 1.5 s ago: this fight's")
   FR.CastSeen("player", MOCK.SECRET_VALUE); FR.CastSeen("target", LB)
   T.Eq(FR.Prepull(MOCK.clock, nil), nil, "hidden IDs and others' casts: never")
   -- merged only for spells the fight has damage or healing from
@@ -424,6 +429,10 @@ T.Test("6.0.1 G: casts just before the pull count with the fight: within 2.5 s, 
   FR.CastSeen("player", LB); MOCK.clock = MOCK.clock + 0.5
   MOCK.Fire("PLAYER_REGEN_DISABLED"); FR.CastSeen("player", SS); MOCK.clock = MOCK.clock + 20; MOCK.Fire("PLAYER_REGEN_ENABLED")
   T.Ok(FR.lastPrepull and FR.lastPrepull[lbName] == 1 and FR.lastCasts and not FR.lastCasts[lbName], "kept apart until the fight's damage is read")
+  -- the next mob pulled 1 s after (chain pulling): its opener is still its own
+  MOCK.clock = MOCK.clock + 1; FR.CastSeen("player", LB); MOCK.clock = MOCK.clock + 0.2
+  MOCK.Fire("PLAYER_REGEN_DISABLED"); MOCK.clock = MOCK.clock + 15; MOCK.Fire("PLAYER_REGEN_ENABLED")
+  T.Ok(FR.lastPrepull and FR.lastPrepull[lbName] == 1, "chain pulled: the opener counted with its fight")
   FR.lastPrepull, FR.lastCasts, FR.lastWhere = nil, nil, nil
   MOCK.RunTimers()
 end)
