@@ -303,7 +303,11 @@ function Ev.LearnRotation(ctx, rec)
     if p and p.rate and p.rate > 0 and p.dps > 0 and measured[st.name] then
       -- (not capped at once per cooldown: in short fights it's used at each pull while auto
       -- attacks are still starting, so per second of auto-attacking it can come out above that)
-      out.strikes[st.name] = measured[st.name] / (p.dps / p.rate) / active
+      -- (6.0.1: against the model's damage a use alone, as spells are. Before, against the one with
+      -- your learned damage a use in it, so each relearning divided by the last: Stormstrike's
+      -- settled at the square root of what your fights show, 276 a use shown for 207 seen)
+      local per = p.rawPerCast or (p.dps / p.rate)
+      out.strikes[st.name] = measured[st.name] / per / active
     end
   end
   local S = ns.SpellModel

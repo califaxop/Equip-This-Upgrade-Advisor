@@ -22,6 +22,15 @@ function ns.Context()
     magicSchools = ns.db and ns.db.magicSchools, bossSwing = ns.db and ns.db.bossSwing,
     mix = ns.db and ns.db.mix })
   ns.evalContext = ctx
+  -- (6.0.1) strike rates saved before LearnRotation's fix: made again once, then the context again
+  if ctx and ns.db and ns.FightRecorder and ns.FightRecorder.RepairStrikes then
+    local ok, changed = pcall(ns.FightRecorder.RepairStrikes, ns.db, ctx)
+    if ok and changed then
+      ns.evalContext = nil
+      ns.Cache.Invalidate("evaluation")
+      return ns.Context()
+    end
+  end
   return ctx, why
 end
 

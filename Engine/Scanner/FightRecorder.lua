@@ -158,7 +158,8 @@ FR.CONFIDENCE_RANK = { insufficient = 0, unrated = 0, learning = 1, developing =
 -- of them): healing a second is the healing over those, never over seconds it wasn't read in
 local function newProfile()
   return { fights = 0, weight = 0, duration = 0, active = 0, learnedAt = 0, rates = {}, strikes = {}, physical = {},
-    abilities = {}, observedActive = 0, observedDuration = 0, totems = {}, recent = {}, healSeconds = 0, contexts = {} }
+    abilities = {}, observedActive = 0, observedDuration = 0, totems = {}, recent = {}, healSeconds = 0, contexts = {},
+    strikesRaw = true }
 end
 FR.NewProfile = newProfile
 local function newSpec()
@@ -607,6 +608,42 @@ function FR.Add(ctx, key, dmg, heal, duration, enemies, casts, conf, where)
     return rot
   end
   tell(nil)
+end
+
+-- (6.0.1) strikes learned before the fix in Evaluator.LearnRotation were worked out against the
+-- model with the learned damage a use already in it, so their saved rates (P.strikes) are off. Each
+-- is made again from the strike's own damage in those fights over the model's damage a use alone,
+-- now (the character's current numbers: close enough, and later fights take over); the learned
+-- rotation is made again from it. Once per profile; needs the strike in the current model (ctx).
+-- Returns true when something changed.
+function FR.RepairStrikes(db, ctx)
+  local key = ctx and ctx.profile and ns.Evaluator.RotationKey(ctx.profile)
+  local spec = key and FR.Spec(db, key)
+  if not spec then return false end
+  local raw = {}
+  for _, p in ipairs(ctx.base and ctx.base.dpsInfo and ctx.base.dpsInfo.parts or {}) do
+    if p.rawPerCast and p.rawPerCast > 0 then raw[p.name] = p.rawPerCast end
+  end
+  local changed = false
+  for _, P in pairs(spec.profiles or {}) do
+    if type(P) == "table" and not P.strikesRaw then
+      -- (strikes the current model doesn't have aren't used by it: left as they were)
+      local any = next(raw) ~= nil or next(P.strikes or {}) == nil
+      for n in pairs(P.strikes or {}) do
+        local ab = P.abilities and P.abilities[n]
+        if raw[n] and ab and (ab.damage or 0) > 0 then P.strikes[n] = ab.damage / raw[n]; changed = true end
+      end
+      if any then P.strikesRaw = true end
+    end
+  end
+  local single = spec.profiles and spec.profiles.single
+  local old = db.rotation and db.rotation[key]
+  if changed and single and (single.learnedAt or 0) > 0 and single.active > 0 and old and old.auto then
+    local rot = FR.RotationFrom(single, "single")
+    rot.build = old.build
+    db.rotation[key] = rot
+  end
+  return changed
 end
 
 -- (6.0 migration 1) a version 3 fight log (5.7.1: single-target fights only) becomes the single

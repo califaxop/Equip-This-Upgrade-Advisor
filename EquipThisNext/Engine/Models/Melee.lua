@@ -217,7 +217,7 @@ function M.DPS(state, ctx)
       local per = measuredRot and raw * k * M.CritRatio(state, ctx, st.name) or model * k
       local d = casts * per
       parts[#parts + 1] = { name = st.name, dps = d, rate = casts, perMin = casts * 60, school = "Physical", cooldown = st.cooldown, perCast = per,
-        modelPerCast = model, scale = math.abs(per / model - 1) > 1e-9 and per / model or nil,
+        modelPerCast = model, rawPerCast = raw, scale = math.abs(per / model - 1) > 1e-9 and per / model or nil,
         calc = { kind = "strike", swing = state.swing, weaponPct = st.weaponPct, bonusPct = abilityPct[st.name] or 0, table = y,
           learned = learned[st.name] ~= nil } }
       dps = dps + d

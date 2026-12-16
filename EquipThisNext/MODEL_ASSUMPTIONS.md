@@ -374,3 +374,15 @@ low before learning; learning doesn't add those spells either.
 - Your % physical damage (UnitDamage's last value; Two-Handed Weapon Specialization, Bastion, Crusade,
   Lone Wolf...) is in your sheet's swing; attack power and weapon damage from gear now get it too
   (before, they were added without it). Ranged the same with UnitRangedDamage's.
+
+## Strikes learned from your fights (6.0.1 fix)
+
+- A strike's casts a second worked out from its damage (Evaluator.LearnRotation) were divided by the
+  model's damage a use with the learned scale already in it. With counted casts the scale is the rate
+  from damage over the counted rate, so each relearning divided by the last: it settled at the square
+  root of the true ratio (the author's Stormstrike: 207 seen, model 345, true x0.60, shown x0.80, 276).
+  Now divided by the model's damage a use alone (rawPerCast), as spells are. Saved strike rates are
+  made again once from each strike's own damage over the current model's damage a use alone
+  (FR.RepairStrikes, when the context is next made), and the learned rotation with them.
+- DPS parts' casts a minute (/eqt model) are a minute of auto-attacking as measured; the target's
+  armor shortens that, so they read about 2x the counted line's casts a minute of fighting. Unchanged.

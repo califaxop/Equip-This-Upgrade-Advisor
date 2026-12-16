@@ -531,3 +531,47 @@ T.Test("6.0.1 J: Stormstrike's charge goes only as far as its casts; a caster ge
   T.Near(parts[1].modelPerCast, raw * 2.1, 1e-6, "the model's number shown with both")
 end)
 
+
+-- 6.0.1 L: a strike's damage a use, learned from fights with counted casts, settles at what the
+-- fights show (it settled at the square root: each relearning divided by the last)
+local function ssParts(c)
+  for _, p in ipairs(c.base.dpsInfo.parts) do if p.name == "Stormstrike" then return p end end
+end
+T.Test("6.0.1 L: Stormstrike at 60% of the model in every fight is learned as 60%, not its square root (77%)", function()
+  fresh()
+  ns.evalContext = nil
+  local raw = ssParts(ns.Context()).rawPerCast
+  T.Ok(raw and raw > 0, "the model's damage a use alone is on the part")
+  local active = 30 * 0.8
+  for _ = 1, 60 do
+    local c = ns.Context()
+    local d = { Attack = by["auto attack"].dps * active, Stormstrike = 0.1 * active * raw * 0.6 }
+    FR.Add(c, key, d, {}, 30, 1, { Stormstrike = 0.1 * active }, "high")
+  end
+  ns.evalContext = nil
+  local p = ssParts(ns.Context())
+  T.Near(p.perCast / raw, 0.6, 0.02, string.format("damage a use / the model's: %.3f", p.perCast / raw))
+  ns.evalContext = nil
+end)
+
+T.Test("6.0.1 L: strike rates saved before the fix are made again once from their own damage, and the rotation with them", function()
+  fresh()
+  ns.evalContext = nil
+  local raw = ssParts(ns.Context()).rawPerCast
+  local active = 30 * 0.8
+  for _ = 1, 12 do
+    FR.Add(ns.Context(), key, { Attack = by["auto attack"].dps * active, Stormstrike = 0.1 * active * raw * 0.6 }, {}, 30, 1, { Stormstrike = 0.1 * active }, "high")
+  end
+  -- what 6.0.1's earlier builds left: rates off by 1/0.77, and no mark
+  local P = single()
+  P.strikes.Stormstrike = P.strikes.Stormstrike / 0.77
+  P.strikesRaw = nil
+  ns.db.rotation[key] = FR.RotationFrom(P, "single")
+  ns.evalContext = nil
+  local p = ssParts(ns.Context())     -- (the context repairs them, then is made again)
+  T.Eq(P.strikesRaw, true, "marked: once")
+  T.Near(P.strikes.Stormstrike, P.abilities.Stormstrike.damage / raw, 1e-6, "its damage / the model's damage a use")
+  T.Near(p.perCast / raw, 0.6, 0.02, "the rotation made again with it")
+  T.Eq(FR.RepairStrikes(ns.db, ns.Context()), false, "not again")
+  ns.evalContext = nil
+end)
