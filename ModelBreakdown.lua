@@ -998,7 +998,9 @@ function MB.SeenDetail(r, profile)
     local k = s.perCast / m.basePerCast
     L[#L + 1] = string.format("%sx%.2f%s Blizzard's data (%s a cast)%s", WHITE, k, "|r", Num(m.basePerCast, 0),
       DIM .. (k > 1.05 and ((profile and profile ~= "single") and ": here one cast can hit several enemies (Blizzard's data is one target, and one pulse for a totem)"
-        or ": it hits harder on Forever, or crits more") or (k < 0.95 and ": the target's armor, misses and dodges cut it, or the enemy died first" or ""))
+        or ": it hits harder on Forever, or crits more") or (k < 0.95 and (m.dot and ": its damage over time was cut short (the enemy died first, or you cast it again before it ended), or it missed or was resisted"
+        or m.spell and ": it missed or was resisted, or the enemy died first"
+        or ": the target's armor, misses and dodges cut it, or the enemy died first") or ""))
       .. ((profile and profile ~= "single") and "." or ". The model uses what your fights show.") .. "|r")
   end
   if m and s and math.abs(m.share - s.share) >= 0.05 then

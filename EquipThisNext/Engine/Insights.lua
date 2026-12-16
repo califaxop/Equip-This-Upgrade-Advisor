@@ -195,8 +195,12 @@ function I.Abilities(ctx, profile)
   local total = perf and perf.dps or 0
   local rows, byPart = {}, {}
   for _, p in ipairs(parts) do
+    -- (6.0.1: spell: a spell, which armor and dodges don't touch; dot: with damage over time, which a
+    -- target dying or a cast again cuts short; for the reasons the seen damage a cast can be lower)
+    local spl = ctx.spells and ctx.spells[p.name]
     local r = { name = p.name, model = { share = total > 0 and p.dps / total or 0, perMin = p.perMin or p.procsPerMin,
-      perCast = p.perCast, basePerCast = p.modelPerCast or p.perCast, dps = p.dps } }
+      perCast = p.perCast, basePerCast = p.modelPerCast or p.perCast, dps = p.dps,
+      spell = spl ~= nil or nil, dot = spl and spl.dot ~= nil or nil } }
     rows[#rows + 1] = r; byPart[p] = r
   end
   local seen = ns.Personal.Observed(db(), key, profile)

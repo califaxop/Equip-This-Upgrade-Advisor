@@ -1468,6 +1468,19 @@ T.Test("6.0 M4: DPS: your fights by profile, the model next to them, you next to
   T.Ok(plain(d):find("several enemies", 1, true) and not plain(d):find("harder on Forever", 1, true), d)
   d = MB.SeenDetail({ name = "Lightning Bolt", model = { share = 0.2, basePerCast = 492 }, seen = { share = 0.2, perMin = 3, perCast = 946 } }, "single")
   T.Ok(plain(d):find("harder on Forever", 1, true), d)
+  -- (6.0.1) lower than the model: a DoT spell's reason is its ticks cut short, not armor and dodges
+  d = MB.SeenDetail({ name = "Flame Shock", model = { share = 0.15, basePerCast = 578, spell = true, dot = true }, seen = { share = 0.14, perMin = 4.9, perCast = 477 } }, "single")
+  T.Ok(plain(d):find("damage over time was cut short", 1, true) and not plain(d):find("armor", 1, true), d)
+  d = MB.SeenDetail({ name = "Earth Shock", model = { share = 0.12, basePerCast = 600, spell = true }, seen = { share = 0.12, perMin = 3.5, perCast = 528 } }, "single")
+  T.Ok(plain(d):find("missed or was resisted", 1, true) and not plain(d):find("armor", 1, true), d)
+  d = MB.SeenDetail({ name = "Stormstrike", model = { share = 0.11, basePerCast = 345 }, seen = { share = 0.1, perMin = 7.4, perCast = 230 } }, "single")
+  T.Ok(plain(d):find("armor", 1, true), d)
+  local seenRows = 0
+  for _, r in ipairs(E.Insights.Abilities(E.Context(), "single").rows) do
+    if r.name == "Lightning Bolt" then T.Ok(r.model.spell and not r.model.dot, "Insights marks a spell (no DoT)"); seenRows = seenRows + 1 end
+    if r.name == "Stormstrike" then T.Eq(r.model.spell, nil, "a strike isn't a spell"); seenRows = seenRows + 1 end
+  end
+  T.Eq(seenRows, 2)
   -- you and raiders
   T.Ok(plain(page.vsText.fs:GetText()):find("^Raiders: %d+"), page.vsText.fs:GetText())
   T.Ok(#page.vsTable.data > 0)
