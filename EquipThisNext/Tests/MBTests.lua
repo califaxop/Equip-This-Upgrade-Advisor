@@ -1460,18 +1460,17 @@ T.Test("6.0 M4: DPS: your fights by profile, the model next to them, you next to
   T.Ok(auto and plain(auto[3]) ~= "-", "auto attack seen in your fights")
   T.Ok(plain(auto.detail):find("Your fights:", 1, true), auto.detail)
   -- (6.0.2) DPS: its damage a second in your fights, also for auto attacks and procs (no casts)
-  -- (6.0.2) Per min and Per hit: the model's for auto attacks, grey (Blizzard's meter has no hits)
-  T.Ok(plain(auto[4]):match("^[%d%.]+$") and auto[4]:find("^|cff9d9d9d"), "swings a minute, the model's, grey: " .. auto[4])
-  T.Ok(plain(auto[5]):match("^[%d,]+$") and auto[5]:find("^|cff9d9d9d"), "damage a swing, the model's, grey: " .. auto[5])
+  -- (6.0.2) Model, Learned, DPS, Dmg/cast: auto attack's damage a second, no damage a cast
+  T.Ok(plain(auto[4]):match("^[%d,]+$"), "auto attack's DPS: " .. plain(auto[4]))
+  T.Eq(plain(auto[5]), "-", "no damage a cast")
   T.Eq(auto[6], nil, "4 columns after the name")
-  T.Ok(plain(auto.detail):find(" a second", 1, true) and plain(auto.detail):find("swings a minute of fighting", 1, true), auto.detail)
-  T.Ok(auto.tips[4]:find("The model's swings a minute, not your fights'", 1, true) and auto.tips[5]:find("damage a swing, before armor", 1, true), "hover: the model's")
-  T.Ok(#auto.tips[4] < 90 and #auto.tips[5] < 100, "short")
-  -- a row your fights counted: its own numbers, not grey, no hover note
-  local lb = MB.SeenRows({ rows = { { name = "Lightning Bolt", model = { share = 0.13, unit = "cast", unitPerMin = 2.1, unitDamage = 924 },
-    seen = { share = 0.12, perMin = 2.4, perCast = 817 } } } })[1]
-  T.Eq(lb[4], "2.4"); T.Eq(plain(lb[5]), "817"); T.Ok(not lb[5]:find("^|c"), "not grey")
-  T.Ok(not lb.tips[4] and not lb.tips[5], "no hover note")
+  T.Ok(plain(auto.detail):find(" a second", 1, true) and plain(auto.detail):find("aren't cast", 1, true), auto.detail)
+  local rows = MB.SeenRows({ rows = {
+    { name = "Lightning Bolt", model = { share = 0.13 }, seen = { share = 0.12, dps = 31, perMin = 2.4, perCast = 817 } },
+    { name = "Windfury Totem", model = { share = 0.05 }, seen = { share = 0.05, dps = 13, summon = true } } } })
+  T.Eq(plain(rows[1][4]), "31"); T.Eq(plain(rows[1][5]), "817")
+  T.Eq(plain(rows[2][4]), "13"); T.Eq(plain(rows[2][5]), "-", "a totem: no damage a cast")
+  T.Ok(plain(rows[2].detail):find("putting it down", 1, true), rows[2].detail)
   page.profiles.buttons[3]:Click()
   T.Eq(MB.profileView, "large")
   T.Ok(plain(page.profileText.fs:GetText()):find("3 fight(s)", 1, true) and plain(page.profileText.fs:GetText()):find("Gear isn't judged on this one", 1, true))

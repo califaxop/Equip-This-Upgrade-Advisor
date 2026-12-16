@@ -200,16 +200,6 @@ end
 -- { cell, cell, ..., colors = { [column] = {r,g,b} } }. Row frames are kept and reused.
 -- id (optional): rows with a .detail (and a .key) open and close on a click, showing the detail
 -- under them (remembered for the session, like the parts)
--- (6.0.2) a table cell's note on hover: a smaller tooltip of our own (the game's own is shared and full size)
-local cellTip
-local function CellTip()
-  if not cellTip then
-    cellTip = CreateFrame("GameTooltip", "EquipThisCellTip", UIParent, "GameTooltipTemplate")
-    if cellTip.SetScale then cellTip:SetScale(0.8) end
-  end
-  return cellTip
-end
-
 function B.Table(col, columns, id)
   local f = CreateFrame("Frame", nil, col.frame)
   local heads = {}
@@ -243,35 +233,6 @@ function B.Table(col, columns, id)
       local fs = Font(r, "GameFontHighlightSmall")
       fs:SetJustifyH(def[3] or "LEFT"); fs:SetJustifyV("TOP")
       r.cells[c] = fs
-    end
-    -- (6.0.2) a cell's own tooltip (data.tips[column]), on hover; the row still opens on a click
-    if id then
-      local function tipCheck(self)
-        local d = b.data[self.index]
-        local tips, over = d and d.tips, nil
-        if tips then
-          for c, t in pairs(tips) do
-            local fs = self.cells[c]
-            if t and fs and fs.IsMouseOver and fs:IsMouseOver() then over = c; break end
-          end
-        end
-        if over ~= self.tipCell then
-          self.tipCell = over
-          local tip = CellTip()
-          if over then
-            tip:SetOwner(self, "ANCHOR_CURSOR")
-            tip:SetText(tips[over], 1, 1, 1, 1, true)
-            tip:Show()
-          else
-            tip:Hide()
-          end
-        end
-      end
-      r:SetScript("OnEnter", function(self) self:SetScript("OnUpdate", tipCheck) end)
-      r:SetScript("OnLeave", function(self)
-        self:SetScript("OnUpdate", nil)
-        if self.tipCell then self.tipCell = nil; CellTip():Hide() end
-      end)
     end
     b.rows[i] = r
     return r
@@ -1020,7 +981,7 @@ function MB.ProfileText(pr, name)
   return table.concat(L, "\n")
 end
 
-local SEEN_NOTE = DIM .. "Model: its share of the model's damage. Learned: its share of the damage in your fights. Per min: casts (or hits) a minute of fighting, counted in your fights. Per hit: damage a cast (or hit) in your fights, what the model uses. Grey: the model's own numbers, before the target's armor, where Blizzard's meter can't count hits (auto attacks and procs). Click a row for more.|r"
+local SEEN_NOTE = DIM .. "Model: its share of the model's damage. Learned: its share of the damage in your fights. DPS: its damage a second in your fights (all their time, the target's armor included). Dmg/cast: damage a cast in your fights, for what you cast (not auto attacks, procs or totems). Click a row for more.|r"
 
 function MB.SeenDetail(r, profile)
   local L = { GOLD .. MB.PartName(r.name) .. "|r" }
@@ -1031,9 +992,8 @@ function MB.SeenDetail(r, profile)
     L[#L + 1] = string.format("Your fights: %s of your damage%s%s%s.", Pct(s.share), s.dps and string.format(", %s a second", Num(s.dps, 1)) or "",
       s.perMin and string.format(", %.1f casts a minute", s.perMin) or "", s.perCast and string.format(", %s a cast", Num(s.perCast, 0)) or "")
     if not s.perCast then
-      L[#L + 1] = DIM .. "No casts to count (auto attacks and procs): Blizzard's meter gives each ability's total damage, not its hits."
-        .. (m and m.unitDamage and string.format(" The model's: %.1f %ss a minute of fighting, %s a %s before the target's armor (crits, glancing blows, misses and dodges counted).",
-          m.unitPerMin or 0, m.unit, Num(m.unitDamage, 0), m.unit) or "") .. "|r"
+      L[#L + 1] = DIM .. (s.summon and "No damage a cast: a totem's or pet's \"cast\" is putting it down, not a hit."
+        or "No damage a cast: auto attacks and procs aren't cast, and Blizzard's meter gives their total damage, not their hits.") .. "|r"
     end
   else
     L[#L + 1] = DIM .. "Not seen in your fights.|r"
@@ -1053,26 +1013,15 @@ function MB.SeenDetail(r, profile)
   return table.concat(L, "\n")
 end
 
--- (6.0.2) on hover over a grey Per min or Per hit: it's the model's number, not counted in your fights
-function MB.ModelCellTip(m, column)
-  return string.format("The model's %s, not your fights' (Blizzard's meter doesn't count hits)",
-    column == "min" and (m.unit .. "s a minute") or ("damage a " .. m.unit .. ", before armor"))
-end
-
-
 function MB.SeenRows(ab)
   local out = {}
   for _, r in ipairs(ab.rows or {}) do
     local m, s = r.model, r.seen
     out[#out + 1] = { (r.notModelled and DIM or "") .. MB.PartName(r.name) .. (r.notModelled and "|r" or ""),
       m and Pct(m.share) or (DIM .. "-|r"), s and Pct(s.share) or (DIM .. "-|r"),
-      -- (6.0.2) counted in your fights; else the model's, grey (no hits in Blizzard's meter)
-      s and s.perMin and string.format("%.1f", s.perMin) or m and m.unitPerMin and (DIM .. string.format("%.1f", m.unitPerMin) .. "|r") or (DIM .. "-|r"),
-      s and s.perCast and Num(s.perCast, 0) or m and m.unitDamage and (DIM .. Num(m.unitDamage, 0) .. "|r") or (DIM .. "-|r"),
-      key = r.name, detail = MB.SeenDetail(r, ab.profile),
-      tips = {
-        [4] = not (s and s.perMin) and m and m.unitPerMin and MB.ModelCellTip(m, "min") or nil,
-        [5] = not (s and s.perCast) and m and m.unitDamage and MB.ModelCellTip(m, "hit") or nil } }
+      s and s.dps and Num(s.dps, 0) or (DIM .. "-|r"),
+      s and s.perCast and Num(s.perCast, 0) or (DIM .. "-|r"),
+      key = r.name, detail = MB.SeenDetail(r, ab.profile) }
   end
   return out
 end
@@ -1213,8 +1162,8 @@ function MB.BuildDPS(page)
   page.gearLine = B.Text(fights, "")
   page.profiles = B.Choices(fights, "Fights:", MB.PROFILE_CHOICES, function(v) MB.profileView = v; page.Refresh(); MB.Relayout() end)
   page.profileText = B.Text(fights, "")
-  page.seenTable = B.Table(fights, { { "Ability", 0 }, { "Model", 42, "RIGHT" }, { "Learned", 50, "RIGHT" }, { "Per min", 50, "RIGHT" },
-    { "Per hit", 50, "RIGHT" } }, "dps/seen")
+  page.seenTable = B.Table(fights, { { "Ability", 0 }, { "Model", 42, "RIGHT" }, { "Learned", 50, "RIGHT" }, { "DPS", 36, "RIGHT" },
+    { "Dmg/cast", 56, "RIGHT" } }, "dps/seen")
   B.Text(fights, SEEN_NOTE)
   local ab = Part(page, 2, "Abilities").body
   page.table = B.Table(ab, ABILITY_COLUMNS, "dps/calc")

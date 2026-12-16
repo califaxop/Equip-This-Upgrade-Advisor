@@ -67,16 +67,13 @@ T.Test("6.0 M4: abilities: the model next to your fights (share, casts a minute,
   local sum = 0
   for _, r in ipairs(ab.rows) do sum = sum + (r.seen and r.seen.dps or 0) end
   T.Ok(sum <= tot.dps + 1e-6 and sum > tot.dps * 0.95, "the rows add up to your fights' damage a second (less rows under 0.5%)")
-  -- (6.0.2) the model's swings a minute of fighting and damage a swing, for the row the meter can't count
-  local aa, autoPart = row["auto attack"].model
-  for _, p in ipairs(c.base.dpsInfo.parts) do if p.name == "auto attack" then autoPart = p end end
-  local P = ns.FightRecorder.Spec(ns.db, ns.Evaluator.RotationKey(c.profile)).profiles.single
-  T.Eq(aa.unit, "swing")
-  T.Near(aa.unitPerMin, autoPart.calc.perMin * math.min(1, P.active / P.duration), 1e-9, "a minute of fighting")
-  T.Near(aa.unitDamage, autoPart.calc.perHit, 1e-9)
+  -- (6.0.2) a totem's "casts" are putting it down: no casts a minute or damage a cast for it
   local wt = row["Windfury Totem"]
   T.Ok(wt and wt.model and wt.seen and not wt.notModelled, "Windfury Totem: its own part (6.0), not Windfury Weapon")
   T.Near(wt.model.share, wt.seen.share, 0.02, "its share as in your fights")
+  -- (6.0.2) a totem's "casts" are putting it down: no casts a minute or damage a cast for it
+  T.Ok(wt.seen.summon and wt.seen.perCast == nil and wt.seen.perMin == nil, "Windfury Totem: no damage a cast")
+  T.Ok(wt.seen.dps and wt.seen.dps > 0, "its damage a second")
   T.Eq(row["Attack"], nil)
   local small = I.Abilities(c, "small")
   T.Ok(#small.rows > 0 and not small.notReady)
