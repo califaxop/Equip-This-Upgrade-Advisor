@@ -194,6 +194,9 @@ function I.Abilities(ctx, profile)
   local parts = perf and perf.dpsInfo and perf.dpsInfo.parts or {}
   local total = perf and perf.dps or 0
   local rows, byPart = {}, {}
+  -- (6.0.2) the share of the fights' time you were auto-attacking: the model's numbers a minute are
+  -- while attacking; times this, a minute of fighting, as your counted casts are
+  local attacking = P and (P.duration or 0) > 0 and math.min(1, (P.active or 0) / P.duration) or 1
   for _, p in ipairs(parts) do
     -- (6.0.1: spell: a spell, which armor and dodges don't touch; dot: with damage over time, which a
     -- target dying or a cast again cuts short; for the reasons the seen damage a cast can be lower)
@@ -201,6 +204,17 @@ function I.Abilities(ctx, profile)
     local r = { name = p.name, model = { share = total > 0 and p.dps / total or 0, perMin = p.perMin or p.procsPerMin,
       perCast = p.perCast, basePerCast = p.modelPerCast or p.perCast, dps = p.dps,
       spell = spl ~= nil or nil, dot = spl and spl.dot ~= nil or nil } }
+    -- (6.0.2) the model's own times a minute (of fighting) and damage each time, for rows your fights
+    -- can't count (Blizzard's meter has no hits): auto attacks a swing, procs a hit (Windfury Weapon's
+    -- 2 extra attacks each count), the rest a cast. Before the target's armor.
+    local c = p.calc or {}
+    if c.kind == "auto" or c.kind == "offhand" or c.kind == "autoShot" then
+      r.model.unit, r.model.unitPerMin, r.model.unitDamage = "swing", c.perMin and c.perMin * attacking, c.perHit
+    elseif p.procsPerMin and c.perHit then
+      r.model.unit, r.model.unitPerMin, r.model.unitDamage = "hit", p.procsPerMin * (c.attacks or 1) * attacking, c.perProc and c.perProc / (c.attacks or 1) or c.perHit
+    elseif p.perMin and p.perCast then
+      r.model.unit, r.model.unitPerMin, r.model.unitDamage = "cast", p.perMin * attacking, p.perCast
+    end
     rows[#rows + 1] = r; byPart[p] = r
   end
   local seen = ns.Personal.Observed(db(), key, profile)
