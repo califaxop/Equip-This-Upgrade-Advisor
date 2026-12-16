@@ -148,7 +148,7 @@ included since 5.3.0). They're only mixed into the verdict.
 | Glancing chance and penalty: `GetGlancingBlowChance` / `GetGlancingBlowPenalty` for your skill and the target's level | Verified in Forever (0.2.0 test: 12 % / −5 % same level ... 42 % / −39 % at +3). If unreadable: 10 % + 2 % a point, −5 % (Classic), and the comparison says so (confidence) |
 | Target's parry: not counted (attacks from behind) | Assumed; shown to tanks, who attack from the front |
 | Special attacks (Stormstrike...): one roll, the crit share inside the table | Assumed (a simplification of Classic's two rolls: overstates their crit a little) |
-| Haste: the sheet's melee haste; Flurry up = 1 − (1 − crit)^swings | Verified (sheet); Flurry's value: the buff seen on you, else per rank (TalentInterpreter: its source is shown) |
+| Haste: the sheet's melee haste, less Flurry's while its buff is on you (6.0.2: GetMeleeHaste() includes it, 30 with Flurry up and 0 after, checked in game); Flurry up = 1 − (1 − crit)^swings | Verified (sheet, in game); Flurry's value: the buff seen on you, else per rank (TalentInterpreter: its source is shown) |
 | Attack power to damage: AP / 14 × weapon speed | Documented by Forever's UI (`ATTACK_POWER_MAGIC_NUMBER`, as loaded) |
 
 ## Ranged (`Models/Ranged.lua`, hunters)

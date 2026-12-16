@@ -116,6 +116,7 @@ function SE.Baseline(profile)
   -- auto-attack model adds itself (from its crit chance): taken out. A sheet read just after a fight
   -- often has it (the buff outlasts the fight), so the model there was ~30% faster than out of combat
   -- and your fights' auto-attack time read low (an Enhancement shaman's Auto Attack 23% for 29% seen)
+  -- (confirmed in game, 6.0.2: GetMeleeHaste() read 30 with Flurry 5/5 up just after a fight, 0 once it was gone)
   for _, a in ipairs(profile.buffs and profile.buffs.helpful or {}) do
     local f = a.name == "Flurry" and type(a.points) == "table" and tonumber(a.points[1])
     if f and f > 0 then
