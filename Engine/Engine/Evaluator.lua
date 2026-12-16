@@ -313,7 +313,9 @@ function Ev.LearnRotation(ctx, rec)
   local S = ns.SpellModel
   for name, sp in pairs(ctx.spells or {}) do
     local amt = sp.kind == "heal" and rec.healing and rec.healing[name] or (sp.kind ~= "heal" and measured[name])
-    if amt and amt > 0 then
+    -- (6.0.1) not a spell whose tooltip a temporary buff was in, with no earlier reading of it to
+    -- keep (just after a /reload): game data then, which a rune spell's level scaling isn't in
+    if amt and amt > 0 and not (sp.heldBack and not rec.fromLogs) then
       -- (6.0.1: your recorded fights against the spell data alone, as before, so learned rotations
       -- keep their meaning; Warcraft Logs' against the model with Maelstrom Weapon and Stormstrike)
       local per = S.PerCast(sp, ctx.state, ctx, nil, not rec.fromLogs)

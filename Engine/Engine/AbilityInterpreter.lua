@@ -143,14 +143,15 @@ function AI.Spells(profile)
     if d then
       local amt = AI.SpellAmounts(c.desc, d.kind)
       local sp = { name = name, spellID = c.spellID, kind = d.kind, school = d.school, gcd = d.gcd > 0 and d.gcd or 1.5,
-        source = amt and "description" or "game data" }
+        source = amt and "description" or "game data", heldBack = c.heldBack }
       local lv = math.max(0, math.min(level, d.maxLevel > 0 and d.maxLevel or level) - (d.baseLevel or 0))
       if d.direct then
-        sp.direct = { avg = amt and amt.direct or (d.direct.base + d.direct.perLevel * lv), coef = d.direct.coef }
+        sp.direct = { avg = amt and amt.direct or (d.direct.base + d.direct.perLevel * lv), coef = d.direct.coef,
+          text = (amt and amt.direct) and true or nil }
       end
       if d.dot and d.dot.ticks > 0 then
         sp.dot = { total = amt and amt.dot or d.dot.tick * d.dot.ticks, coef = d.dot.coef * d.dot.ticks, ticks = d.dot.ticks,
-          duration = d.dot.ticks * (d.dot.period or 3) }
+          duration = d.dot.ticks * (d.dot.period or 3), text = (amt and amt.dot) and true or nil }
       end
       local castT = c.castText and (c.castText:find("^Instant") and 0 or tonumber(c.castText:match("([%d%.]+) sec cast")))
       sp.cast = castT or d.cast
@@ -177,6 +178,11 @@ function AI.PruneToClass(class)
   end
   for name, d in pairs(G.physical or {}) do
     if not d.classes[class] then G.physical[name] = nil end
+  end
+  -- (6.0.1: and other classes' temporary buffs, Data/TalentMods.lua TEMP)
+  local TEMP = ns.TalentMods and ns.TalentMods.TEMP
+  for id, t in pairs(TEMP or {}) do
+    if t.class ~= class then TEMP[id] = nil end
   end
   G.prunedTo = class
   return n

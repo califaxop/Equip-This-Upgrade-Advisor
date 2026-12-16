@@ -23,11 +23,15 @@ runs alongside the released Equip This! without touching it, on the `next-founda
 
 `Data/TalentMods.lua` is generated: `python3 tools/next/build_talents.py <build> [csv folder]` reads
 Forever's TraitNodeEntry, TraitDefinition, TraitNode, TraitNodeXTraitNodeEntry,
-TraitDefinitionEffectPoints, CurvePoint, SpellEffect, SpellClassOptions, SkillLineAbility, SpellMisc
-and SpellName (wago.tools, product wowf) and writes every passive talent's % damage, % periodic and
+TraitDefinitionEffectPoints, CurvePoint, SpellEffect, SpellClassOptions, SkillLineAbility, SpellMisc,
+SpellDuration, SpellAuraOptions and SpellName (wago.tools, product wowf) and writes every passive talent's % damage, % periodic and
 crit damage bonus, the spells each reaches, and its value at each rank (plus Flurry's rank values).
 Run it again for a new client build; never edit the file by hand. What it means for the model:
 MODEL_ASSUMPTIONS.md, "Talents: damage, healing and crit damage".
+It also writes `TEMP` (6.0.1): buffs and debuffs that change spells' numbers for a while (SpellMisc
+duration via SpellDuration, SpellAuraOptions charges), which the ability scanner reads around; other
+classes' are dropped at login (AbilityInterpreter.PruneToClass). MODEL_ASSUMPTIONS.md, "Buffs in your
+spells' tooltips".
 
 ## Layout
 

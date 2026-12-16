@@ -97,11 +97,19 @@ function S.PerCast(sp, state, ctx, out, raw)
   local crit = math.max(0, math.min(100, state.spellCrit or 0)) / 100
   local land = sp.kind == "heal" and 1 or (1 - S.Miss(state, ctx) / 100)
   local direct, dot = 0, 0
-  local a = raw ~= true and S.TalentMod(sp.name, ctx)
+  local t = S.TalentMod(sp.name, ctx)
+  local a = raw ~= true and t
   local cm = S.CRIT_MULT
   if a and a.critBonus ~= 0 then cm = S.CritMultFor(S.CRIT_MULT, sp.name, ctx) end
-  if sp.direct then direct = (sp.direct.avg + sp.direct.coef * power) * land * (1 + crit * (cm - 1)) end
-  if sp.dot then dot = (sp.dot.total + sp.dot.coef * power) * land end
+  -- (6.0.1) an amount read from the spell's tooltip has your % talents in it already (the game
+  -- writes them in, as it does Elemental Weapons into Windfury's): taken out here, so the spell data
+  -- alone is what's left and the talent counts once (below). Game data amounts have none.
+  local dAvg = sp.direct and sp.direct.avg
+  if dAvg and sp.direct.text and t and t.damage and t.damage > 0 then dAvg = dAvg / t.damage end
+  local dTot = sp.dot and sp.dot.total
+  if dTot and sp.dot.text and t and t.periodic and t.periodic > 0 then dTot = dTot / t.periodic end
+  if sp.direct then direct = (dAvg + sp.direct.coef * power) * land * (1 + crit * (cm - 1)) end
+  if sp.dot then dot = (dTot + sp.dot.coef * power) * land end
   local mod, why = 1, nil
   if not raw then
     if a then
@@ -118,6 +126,7 @@ function S.PerCast(sp, state, ctx, out, raw)
     end
   end
   if out then out.power, out.crit, out.land, out.direct, out.dot, out.schoolPower, out.mod, out.modWhy, out.critMult = power, crit, land, direct, dot, school ~= nil, mod, why, cm end
+  if out then out.baseDirect, out.baseDot = dAvg, dTot end
   return (direct + dot) * mod
 end
 

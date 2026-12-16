@@ -151,7 +151,11 @@ end
 for _, e in ipairs({ "COMBAT_RATING_UPDATE", "PLAYER_DAMAGE_DONE_MODS" }) do
   Events.On(e, "stats", function() mark("stats") end)
 end
-Events.On("UNIT_AURA", "buffs", playerOnly(function() mark("buffs", "stats") end))
+Events.On("UNIT_AURA", "buffs", playerOnly(function()
+  -- (6.0.1) tooltips a temporary buff was in when last read: read again (once it's gone, they're clean)
+  local held = ns.profile and ns.profile.abilities and ns.profile.abilities.heldBack
+  if held then mark("buffs", "stats", "abilities") else mark("buffs", "stats") end
+end))
 -- combat ended: catch up on whatever changed during it
 Events.On("PLAYER_REGEN_ENABLED", "scan", function()
   if CharacterScanner.waitingForCombat then mark("stats", "buffs") end

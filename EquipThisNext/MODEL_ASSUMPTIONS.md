@@ -375,6 +375,37 @@ low before learning; learning doesn't add those spells either.
   Lone Wolf...) is in your sheet's swing; attack power and weapon damage from gear now get it too
   (before, they were added without it). Ranged the same with UnitRangedDamage's.
 
+## Buffs in your spells' tooltips (6.0.1 fix)
+
+- A spell's damage is read from its tooltip (`C_Spell.GetSpellDescription`), and its cast time, mana
+  and cooldown from the tooltip's lines: a rune spell's level scaling is only there (Molten Blast,
+  Starsurge, Chaos Bolt keep one base number in the client tables). The game writes your talents and
+  your buffs into these texts. A buff's (Maelstrom Weapon: Lightning Bolt +15% damage, -20% cast time
+  and mana a stack) stayed until the next reading (an imbue put on, a spell learned, a login), and
+  fights were worked out against it: the author's Lightning Bolt read about 7.7% high, so those fights
+  learned too few casts of it and it showed 745 a cast for 803 seen. Earth Shock and Flame Shock,
+  which none of those buffs touches, matched to 0.1%. Inferred from the saved fights; that the tooltip
+  shows Maelstrom Weapon's stacks isn't confirmed in game.
+- Temporary modifiers: `Data/TalentMods.lua` TEMP (generated, see DEVELOPMENT.md): every buff or
+  debuff of a class (not passive; a set duration, or used up by casts) with "add" modifiers (aura 107
+  or 108) on damage, periodic damage, effect values, cast time, mana or cooldown, and the spells
+  each reaches. 133 in Forever 71427, druid, hunter, mage, paladin, priest, shaman and warlock (none
+  for warriors and rogues: Stormstrike and Windfury Weapon, the strikes and imbues read from
+  tooltips, have none). Forms and set bonuses (Moonkin Form, Metamorphosis) are always there while
+  they apply, so their tooltips are right: left out.
+- While one is up, the tooltips it reaches aren't read: the session's last reading of that rank is
+  kept; with none (logged in with it up), game data is used, fights don't learn that spell, and the
+  tooltip is read again at each aura change until it's gone (AbilityScanner, CharacterScanner).
+- Saved spell rates are made again once from each spell's own damage (or healing) in all the fights
+  over its spell data now (FR.RepairStrikes, `spellsRaw`), as strikes were; not while a tooltip is
+  held back.
+- Talents: your % damage and % periodic talents are in a tooltip's amount already (as Elemental
+  Weapons is in Windfury Weapon's), so 6.0.1's talent audit counted them twice there (Warcraft Logs
+  and assumed rotations; learned ones keep your own damage). A tooltip's amount is divided by them
+  to get the spell data alone; they're applied once on top (Model Breakdown's base shows it without
+  them). Inferred (the game resolves modifiers into these texts); not checked against a talent's
+  tooltip in game yet.
+
 ## Strikes learned from your fights (6.0.1 fix)
 
 - A strike's casts a second worked out from its damage (Evaluator.LearnRotation) were divided by the

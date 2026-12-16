@@ -357,11 +357,13 @@ local function AbilityRow(ctx, base, p, key, sum)
     local heal = sp.kind == "heal"
     local power = heal and "healing power" or (b.schoolPower and ((sp.school or "") .. " spell damage") or "spell damage")
     if sp.direct then
-      add(heal and "Base heal" or "Base damage", sp.direct.avg, "", SRC.game, "Blizzard's spell data")
+      add(heal and "Base heal" or "Base damage", b.baseDirect or sp.direct.avg, "", SRC.game,
+        sp.direct.text and "your spell's tooltip (your % talents taken out: they're counted below)" or "Blizzard's spell data")
       add("Share of your " .. power .. " it adds", sp.direct.coef, "x", SRC.game, "Blizzard's spell data")
     end
     if sp.dot then
-      add(heal and "Heal over time (all ticks)" or "Damage over time (all ticks)", sp.dot.total, "", SRC.game, "Blizzard's spell data")
+      add(heal and "Heal over time (all ticks)" or "Damage over time (all ticks)", b.baseDot or sp.dot.total, "", SRC.game,
+        sp.dot.text and "your spell's tooltip (your % talents taken out: they're counted below)" or "Blizzard's spell data")
       add("Share of your " .. power .. " it adds over time", sp.dot.coef, "x", SRC.game)
     end
     add("Your " .. power, b.power, "", SRC.game)
