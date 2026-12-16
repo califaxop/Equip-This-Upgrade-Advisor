@@ -319,6 +319,11 @@ the measured rates already (they come from real play). Abilities in Data/Generat
 (by name and class) are recognised; physical-school spells are kept out of the spell model (their
 "coefficient 1" is the weapon / attack power, not spell power).
 
+**Pets, totems and summons** (6.0.1): Blizzard's meter lists their damage under you with each entry's
+`creatureName`; MeterAPI.MySpells keeps those apart (`summons`, by the creature's name), and
+Data/Generated.lua `summons` (build_data.py: spells named "Attack" that a class spell's tooltip points
+to, i.e. Searing Totem's) covers entries with no name. `/eqt probe meter` shows each entry in game.
+
 **Hunters' ranged model** (Engine/Models/Ranged.lua): Auto Shot from the sheet's ranged damage and
 speed (UnitRangedDamage), ranged attack power and crit, moved by gear and a ranged weapon change;
 ranged abilities (Multi-Shot...) as physical parts scaling with the ranged weapon. Agility's ranged

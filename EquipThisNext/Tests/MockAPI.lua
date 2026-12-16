@@ -299,7 +299,14 @@ C_DamageMeter = {
     local src = kind == 2 and (MOCK.meter and MOCK.meter.heal) or (kind ~= 2 and MOCK.meter and MOCK.meter.spells) or {}
     -- (6.0.1: MOCK.meter.overheal = { [id] = amount }: healing's overkillAmount)
     local over = kind == 2 and MOCK.meter and MOCK.meter.overheal or {}
-    for sid, a in pairs(src) do list[#list + 1] = { spellID = sid, totalAmount = a, overkillAmount = over[sid] or 0 } end
+    for sid, a in pairs(src) do list[#list + 1] = { spellID = sid, totalAmount = a, overkillAmount = over[sid] or 0, creatureName = "" } end
+    -- (6.0.1: MOCK.meter.summons = { { id, amount, creature } }: a pet's, totem's or summon's entries, listed
+    -- under you with creatureName, as DamageMeterCombatSpell has it; creature nil: no name given)
+    if kind ~= 2 then
+      for _, e in ipairs(MOCK.meter and MOCK.meter.summons or {}) do
+        list[#list + 1] = { spellID = e[1], totalAmount = e[2], overkillAmount = 0, creatureName = e[3] or "" }
+      end
+    end
     return { combatSpells = list, totalAmount = 0 }
   end,
 }

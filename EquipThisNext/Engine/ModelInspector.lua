@@ -297,6 +297,11 @@ local function AbilityRow(ctx, base, p, key, sum)
     add("Damage a use", p.perCast, "", SRC.inferred)
     add("Uses a minute", p.perMin, "/min", r.source, r.note)
     r.formula = "damage a use = your swing x the ability's weapon damage (+ item bonus), less misses, crits doubled (more with talents that raise it)"
+  elseif c and c.kind == "summon" then
+    -- (6.0.1) a pet's, totem's or summon's damage: as your fights show it
+    r.kind, r.source, r.note = "summon", rotSrc, "your fights: Blizzard's meter lists it under you, by the creature's name"
+    add("Its damage a second of fighting", c.dps, "", rotSrc, r.note)
+    r.formula = "DPS = its damage in your fights / the time you were fighting; the same whatever gear you wear (in Classic a pet's or totem's damage doesn't grow with your gear)"
   elseif c and c.kind == "physical" then
     r.kind, r.source, r.note = "physical", rotSrc, rotNote
     add(c.ranged and "Damage scale: ranged weapon and attack power" or "Damage scale: weapon and attack power", c.scale, "", SRC.inferred,

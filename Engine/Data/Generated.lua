@@ -923,6 +923,15 @@ ns.GENERATED = {
     ["Whirlwind"] = { classes = { WARRIOR = true }, ranged = false },
     ["Wing Clip"] = { classes = { HUNTER = true }, ranged = false },
   },
+  -- summons[spellID] = name: spells named "Attack" (as auto attack is) that a summoned totem casts
+  summons = {
+    [3606] = "Searing Totem",
+    [6350] = "Searing Totem",
+    [6351] = "Searing Totem",
+    [6352] = "Searing Totem",
+    [10435] = "Searing Totem",
+    [10436] = "Searing Totem",
+  },
   -- blockValue[name] = { { spellID, base, level } } (by rank): damage "increased by your Block Value" (base + it)
   blockValue = {
     ["Shield Slam"] = { { 23922, 430, 40 }, { 23923, 505, 48 }, { 23924, 580, 54 }, { 23925, 655, 60 } },

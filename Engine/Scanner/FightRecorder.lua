@@ -36,14 +36,17 @@ FR.REMIND_AT = 25       -- new records before the "time to share" reminder
 -- Equip This!'s release time: 12:00 UTC) and on Sunday (midnight, your own time)
 FR.MAINTENANCE = { wday = 3, hour = 12 }   -- (UTC; weekday 0 = Sunday ... 3 = Wednesday)
 
-local function byName(spells)
+local function byName(spells, summons, set)
   local out = {}
   for id, a in pairs(spells or {}) do
     local n = ns.SpellAPI.Name(id) or tostring(id)
     out[n] = (out[n] or 0) + a
   end
+  -- (6.0.1) your pets', totems' and summons' damage, by the creature's name (MeterAPI.MySpells)
+  for n, a in pairs(summons or {}) do out[n] = (out[n] or 0) + a; if set then set[n] = true end end
   return out
 end
+FR.ByName = byName
 
 -- (6.0.1) Builds. A short, stable fingerprint of a text (djb2, 8 hex digits): the same input always
 -- gives the same one, whatever order the game listed things in (the parts are sorted first).
@@ -450,6 +453,16 @@ function FR.RotationFrom(P, name)
   else
     for n, u in pairs(P.totems or {}) do rot.totems = rot.totems or {}; rot.totems[n] = math.min(10, u / P.active) end
   end
+  -- (6.0.1) your pets', totems' and summons' damage the model has no spell or ability for (a hunter's
+  -- or warlock's pet, Searing Totem without its spell): its damage a second of fighting, as your
+  -- fights show it, the same whatever gear you wear. One that is your spell (Searing Totem, Magma
+  -- Totem) is learned as that spell, its damage a cast (a totem's damage over its life) from your fights.
+  for n in pairs(P.summons or {}) do
+    local ab = P.abilities[n]
+    if ab and (ab.damage or 0) > 0 and not P.rates[n] and not P.strikes[n] and n ~= "Windfury Totem" then
+      rot.fixed = rot.fixed or {}; rot.fixed[n] = ab.damage / P.active
+    end
+  end
   if P.observedActive > 0 then
     for n, ab in pairs(P.abilities) do
       if ab.casts > 0 then
@@ -478,7 +491,9 @@ end
 --   casts: { [name] = casts } counted in the fight (nil: not counted); conf: the enemy count's
 --   confidence (FR.EnemyCount; nil: high); where: { cx = FR.Where()'s kind, boss = an encounter was
 --   on } (nil: unknown)
-function FR.Add(ctx, key, dmg, heal, duration, enemies, casts, conf, where)
+-- summons (6.0.1, optional): { [name] = true }, the names in dmg and heal that are your pets', totems'
+-- or summons' (MeterAPI.MySpells), never matched to your own abilities
+function FR.Add(ctx, key, dmg, heal, duration, enemies, casts, conf, where, summons)
   local db = ns.db
   local Ev = ns.Evaluator
   local spec = FR.Spec(db, key, true)
@@ -508,7 +523,7 @@ function FR.Add(ctx, key, dmg, heal, duration, enemies, casts, conf, where)
   local function tell(reason)
     if learning and FR.OnFight then pcall(FR.OnFight, { fights = math.floor(single.fights), need = FR.LEARN_AFTER, why = reason }) end
   end
-  local rec = Ev.RecordFrom(ctx, dmg, heal, duration, 1)
+  local rec = Ev.RecordFrom(ctx, dmg, heal, duration, 1, summons)
   local up = Ev.Uptime(ctx, rec)
   if up then
     spec.readings = spec.readings or {}
@@ -529,6 +544,7 @@ function FR.Add(ctx, key, dmg, heal, duration, enemies, casts, conf, where)
     return nil, why
   end
   local P = spec.profiles[pname]
+  for n in pairs(summons or {}) do P.summons = P.summons or {}; P.summons[n] = true end
   local one = Ev.LearnRotation(ctx, rec)
   local active = duration * (one.uptime or 1)
   -- (6.0.1) damage and healing each checked on its own split; the fight's weight follows the one
@@ -831,8 +847,9 @@ function FR.OnCombatEnd()
   local h, hwhy = Meter.MySpells(sess.id, guid, Meter.HEALING_DONE)
   local ctx = ns.Context and ns.Context()
   if not ctx then return end
-  local dmg = byName(m.spells)
-  local heal = h and byName(h.spells) or nil
+  local summons = {}
+  local dmg = byName(m.spells, m.summons, summons)
+  local heal = h and byName(h.spells, h.summons, summons) or nil
   if not h and not tostring(hwhy or ""):find("hidden") then heal = {} end
   local key = ns.Evaluator.RotationKey(ctx.profile)
   FR.fights = (FR.fights or 0) + 1
@@ -850,9 +867,18 @@ function FR.OnCombatEnd()
   FR.lastPrepull = nil
   local where = FR.lastWhere
   FR.lastWhere = nil
-  if db.learn then FR.Add(ctx, key, dmg, heal, sess.duration, enemies, casts, conf, where) end
+  if db.learn then FR.Add(ctx, key, dmg, heal, sess.duration, enemies, casts, conf, where, next(summons) and summons or nil) end
   FR.counts = nil
-  if db.share then FR.Share(ctx, dmg, heal, sess.duration) end
+  if db.share then
+    -- (6.0.1) anonymous: a pet's own name (a hunter names theirs) never goes in, only "summon"
+    local function anon(t)
+      if not t or not next(summons) then return t end
+      local out = {}
+      for n, a in pairs(t) do local k = summons[n] and "summon" or n; out[k] = (out[k] or 0) + a end
+      return out
+    end
+    FR.Share(ctx, anon(dmg), anon(heal), sess.duration)
+  end
 end
 
 -- The opt-in records as text to copy: one line a fight.

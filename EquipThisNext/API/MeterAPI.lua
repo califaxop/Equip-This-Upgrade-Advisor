@@ -47,7 +47,21 @@ Meter.OVERALL = 0
 function Meter.OverallDuration() return Compat.Value("C_DamageMeter.GetSessionDurationSeconds", Meter.OVERALL) end
 function Meter.Reset() return Compat.Call("C_DamageMeter.ResetAllCombatSessions") end
 
--- your damage per spell in a session (sessionID, or "overall"): { total, spells = { [spellID] = amount } } or nil, why
+-- (6.0.1) which creature of yours did a meter entry's damage or healing, or nil (you). Blizzard's
+-- meter lists your pets', totems' and summons' spells under you, each with creatureName
+-- (DamageMeterCombatSpell, Forever's API docs 1.60.1.71346); empty (or your own name) is you. A
+-- spell only a summon casts (Data/Generated.lua summons: Searing Totem's, named "Attack" as your auto
+-- attack is) counts as its summon's when the meter gives no name.
+function Meter.Creature(sp, id)
+  local c = Compat.Field(sp, "creatureName")
+  if type(c) == "string" and c ~= "" and c ~= Compat.Value("UnitName", "player") then return c end
+  local G = ns.GENERATED and ns.GENERATED.summons
+  return G and G[id] or nil
+end
+
+-- your damage per spell in a session (sessionID, or "overall"): { total, spells = { [spellID] = amount },
+-- summons = { [creature name] = amount } } or nil, why. (6.0.1: your pets', totems' and summons'
+-- damage in summons, never in spells: Searing Totem's "Attack" was counted as your auto attacks)
 function Meter.MySpells(sessionID, guid, kind)
   local ok, src
   kind = kind or Meter.DAMAGE_DONE
@@ -57,19 +71,21 @@ function Meter.MySpells(sessionID, guid, kind)
     ok, src = Compat.Call("C_DamageMeter.GetCombatSessionSourceFromID", sessionID, kind, guid)
   end
   if not ok or type(src) ~= "table" then return nil, "no data for that fight" end
-  local spells, total = {}, 0
+  local spells, summons, total = {}, {}, 0
   local list = Compat.Field(src, "combatSpells")
   if type(list) ~= "table" then return nil, "no spells in that fight" end
   for _, sp in ipairs(list) do
     local id, amt = Compat.Field(sp, "spellID"), Compat.Field(sp, "totalAmount")
     if type(id) == "number" and type(amt) == "number" then
-      spells[id] = (spells[id] or 0) + amt
+      local who = Meter.Creature(sp, id)
+      if who then summons[who] = (summons[who] or 0) + amt
+      else spells[id] = (spells[id] or 0) + amt end
       total = total + amt
     elseif amt == Compat.SECRET then
       return nil, "the values are hidden (in combat): try again after the fight"
     end
   end
-  return { total = total, spells = spells }
+  return { total = total, spells = spells, summons = summons }
 end
 
 -- (6.0.1) your healing per spell in a session, as Blizzard's meter keeps it: { total, overkill,

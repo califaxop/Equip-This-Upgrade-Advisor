@@ -373,7 +373,8 @@ low before learning; learning doesn't add those spells either.
   use the model with all of them.
 - Left out: talents you cast (Arcane Power, Shadowform, Ice Barrier, Bestial Wrath, Death Wish, Power
   Infusion): they're up only some of the time. Debuffs on the target (Hemorrhage, Stormstrike: its own
-  model above). Talents changing pets' damage count only for the pet (pets aren't counted).
+  model above). Talents changing pets' damage count only for the pet (its damage is counted as your
+  fights show it: "Pets, totems and summons" below).
 - Your % physical damage (UnitDamage's last value; Two-Handed Weapon Specialization, Bastion, Crusade,
   Lone Wolf...) is in your sheet's swing; attack power and weapon damage from gear now get it too
   (before, they were added without it). Ranged the same with UnitRangedDamage's.
@@ -415,6 +416,30 @@ low before learning; learning doesn't add those spells either.
   to get the spell data alone; they're applied once on top (Model Breakdown's base shows it without
   them). Inferred (the game resolves buffs' modifiers and spell power into these texts, both seen in
   game); not checked against a talent's tooltip in game yet.
+
+## Pets, totems and summons (6.0.1 fix)
+
+- Blizzard's meter lists your pets', totems' and summons' damage under you: each entry
+  (DamageMeterCombatSpell, Forever's API docs 1.60.1.71346) has spellID, totalAmount and creatureName.
+  Equip This! read it by spell alone, so a summon's spell named like one of yours was counted as
+  yours. Searing Totem's bolts (3606, 6350, 6351, 6352, 10435, 10436) are named "Attack" in Forever's
+  client tables, as your auto attack (6603) is: an Enhancement shaman's Searing Totem was counted as
+  their auto attacks, which also set how long they were taken to be attacking, so every learned rate
+  moved with it. A pet's melee would be the same if the meter gives it 6603 (not seen in game).
+- Now an entry with a creatureName (not empty, not your own name) is that creature's, kept under its
+  name (MeterAPI.Creature). When the meter gives no name, a spell named "Attack" that a class spell's
+  tooltip points to is its summoner's (Data/Generated.lua summons: Searing Totem's, from the client
+  tables). Whether the meter fills creatureName for totems and pets is from the API docs, not yet
+  seen in game: /eqt probe meter shows each entry with it.
+- A summon that is one of your spells (Searing Totem, Magma Totem) is learned as that spell: its damage
+  a cast (all of a totem's damage over its life) from your fights. Any other (a hunter's or warlock's
+  pet) is a part of its own: its damage a second of fighting as your fights show it, the same whatever
+  you wear (Classic: pets' and totems' damage doesn't grow with your gear; not checked for Forever).
+  Its threat is its own, so it isn't in yours. Never learned as one of your physical abilities.
+- The opt-in shared records list summons as "summon": a pet's own name (a hunter names theirs) never
+  goes in.
+- Fights recorded before this keep a summon's damage where it was counted (Searing Totem's in your
+  auto attacks): /eqt retrain starts over.
 
 ## Strikes learned from your fights (6.0.1 fix)
 

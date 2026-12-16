@@ -237,10 +237,13 @@ end
 
 -- A measurement record from damage and healing by spell name (Blizzard's damage meter), for
 -- LearnRotation: amounts matched to the model's parts, the rest kept by name
-function Ev.RecordFrom(ctx, byName, healByName, duration, fights)
+-- summons (6.0.1, optional): { [name] = true }, your pets', totems' and summons' names: never one of
+-- the model's parts (a pet named "Wolf" isn't auto attack), kept by name in rec.other
+function Ev.RecordFrom(ctx, byName, healByName, duration, fights, summons)
   local rec = { duration = duration, fights = fights, level = ctx.state.level, key = Ev.RotationKey(ctx.profile),
-    parts = {}, other = {}, healing = healByName or {} }
+    parts = {}, other = {}, healing = healByName or {}, summons = summons }
   local used = {}
+  for n in pairs(summons or {}) do if n ~= "Windfury Totem" then used[n] = true end end
   for _, part in ipairs(ctx.base.dpsInfo and ctx.base.dpsInfo.parts or {}) do
     local amt = 0
     for n, a in pairs(byName or {}) do
@@ -248,7 +251,9 @@ function Ev.RecordFrom(ctx, byName, healByName, duration, fights)
     end
     rec.parts[#rec.parts + 1] = { name = part.name, measured = amt }
   end
-  for n, a in pairs(byName or {}) do if not used[n] then rec.other[#rec.other + 1] = { name = n, amount = a } end end
+  for n, a in pairs(byName or {}) do
+    if not used[n] or (summons and summons[n] and n ~= "Windfury Totem") then rec.other[#rec.other + 1] = { name = n, amount = a } end
+  end
   return rec
 end
 
@@ -354,6 +359,7 @@ function Ev.LearnRotation(ctx, rec)
     if book and not book[name] then phys = false end
     if Ev.IsImbueDamage(name) then phys = false end
     if name == "Windfury Totem" then phys = false end   -- (6.0: its own proc model, above)
+    if rec.summons and rec.summons[name] then phys = false end   -- (6.0.1: a pet's or summon's, not yours)
     if phys and amt > 0 and not known[name] and not (ctx.spells and ctx.spells[name]) and name ~= anchor then
       local ranged = g and g.ranged or false
       local scale = Ev.PhysicalScale(ctx.state, ctx, ranged, name)
@@ -632,6 +638,21 @@ function Ev.Performance(state, ctx)
     end
   end
   if out.dps and out.dpsInfo and out.dpsInfo.parts and ns.ThreatModel then out.tps = ns.ThreatModel.TPS(out.dpsInfo.parts, ctx.threat) end
+  -- (6.0.1) your pets', totems' and summons' damage the model has no spell for: as your fights show it
+  -- (rotation.fixed: a second of fighting), the same whatever you wear; their threat is their own
+  local fixed = ctx.rotation and ctx.rotation.fixed
+  if fixed and next(fixed) and (out.dps or out.dpsInfo) then
+    out.dpsInfo = out.dpsInfo or { parts = {} }
+    out.dpsInfo.parts = out.dpsInfo.parts or {}
+    local names = {}
+    for n in pairs(fixed) do names[#names + 1] = n end
+    table.sort(names)
+    for _, n in ipairs(names) do
+      out.dpsInfo.parts[#out.dpsInfo.parts + 1] = { name = n, dps = fixed[n], summon = true, calc = { kind = "summon", dps = fixed[n] } }
+      out.dps = (type(out.dps) == "number" and out.dps or 0) + fixed[n]
+    end
+    out.why.dps = nil
+  end
   if not out.dps and not out.why.dps then out.why.dps = ctx.melee and "no main-hand weapon damage on the sheet" or "no damage spells counted yet" end
   local e, info = ns.SurvivalModel.EHP(state, ctx)
   out.ehp, out.ehpInfo = e, info
@@ -662,7 +683,9 @@ function Ev.Assumptions(ctx)
   end
   -- (5.3.0, Phase 4: what isn't modelled for a class, said rather than left out silently)
   local class = ctx.profile and ctx.profile.identity and ctx.profile.identity.class
-  if class == "HUNTER" or class == "WARLOCK" then add("your pet's damage isn't counted (in Classic it doesn't grow with your gear)") end
+  if next(rot.fixed or {}) then
+    add("your pets', totems' and summons' damage is counted as your fights show it, the same whatever you wear (in Classic it doesn't grow with your gear)")
+  elseif class == "HUNTER" or class == "WARLOCK" then add("your pet's damage isn't counted until your fights show it (in Classic it doesn't grow with your gear)") end
   if class == "ROGUE" then add("poisons' damage isn't counted") end
   if class == "PALADIN" and not ctx.healer then
     add("Consecration, Holy Shield and Seal of Command aren't in the spell data: their damage and threat aren't counted")

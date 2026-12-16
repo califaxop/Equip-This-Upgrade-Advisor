@@ -686,6 +686,7 @@ local HELP = {   -- (Diag.HELP: /eqt help lists these too)
   "/eqt share - opt in: keep anonymous fight records to send the author (/eqt report) on/off",
   "/eqt bench - how long comparisons take, and the addon's memory",
   "/eqt probe heal - your last fight's healing per spell from Blizzard's meter (totalAmount and overkillAmount)",
+  "/eqt probe meter - your last fight's damage per entry from Blizzard's meter, with pets and totems marked",
   "/eqt role auto, tank or notank - tank: threat on tooltips (auto: Protection, or a threat stance/form/aura)",
   "/eqt measure [last or reset] - the model's DPS parts vs Blizzard's damage meter (all fights since reset, or the last)",
   "/eqt tooltip - comparison on item tooltips on/off",
@@ -714,6 +715,35 @@ function Diag.ProbeHeal()
     P(string.format("  %s: %d, overkill %s", ns.SpellAPI.Name(sp.id) or ("spell " .. sp.id), sp.total, sp.overkill and tostring(sp.overkill) or "not given"))
   end
   P("Check: does the meter window's healing for that fight match totalAmount (overhealing left out) or totalAmount + overkillAmount?")
+end
+
+-- /eqt probe meter (6.0.1): your last fight's damage per entry as Blizzard's meter keeps it, with
+-- each entry's creatureName (your pet's, totem's or summon's; empty: yours) and whose Equip This!
+-- counts it as. To check in game that pets and totems are told apart from you.
+function Diag.ProbeMeter()
+  local Meter = ns.MeterAPI
+  local okA, why = Meter.Available()
+  if not okA then return P("Blizzard's damage meter isn't available: " .. tostring(why)) end
+  local sess = Meter.LastSession()
+  if not sess then return P("no finished fight in Blizzard's meter yet") end
+  local ok, src = Compat.Call("C_DamageMeter.GetCombatSessionSourceFromID", sess.id, Meter.DAMAGE_DONE, Compat.Value("UnitGUID", "player"))
+  local list = ok and type(src) == "table" and Compat.Field(src, "combatSpells")
+  if type(list) ~= "table" then return P("last fight: no damage listed for you") end
+  P(string.format("last fight (%s, %.0f s): your damage by entry", tostring(sess.name or "?"), sess.duration or 0))
+  local rows = {}
+  for _, sp in ipairs(list) do
+    local id, amt = Compat.Field(sp, "spellID"), Compat.Field(sp, "totalAmount")
+    if type(id) == "number" and type(amt) == "number" then rows[#rows + 1] = { id = id, amt = amt, sp = sp } end
+  end
+  table.sort(rows, function(a, b) return a.amt > b.amt end)
+  for i, r in ipairs(rows) do
+    if i > 12 then break end
+    local c = Compat.Field(r.sp, "creatureName")
+    local who = Meter.Creature(r.sp, r.id)
+    P(string.format("  %s (spell %d): %d, creatureName %s -> counted as %s", ns.SpellAPI.Name(r.id) or "?", r.id, r.amt,
+      type(c) == "string" and (c ~= "" and ('"' .. c .. '"') or "empty") or "not given", who and ("your summon " .. who) or "yours"))
+  end
+  P("Check: your pet's, totems' and summons' damage should say \"your summon\", never \"yours\".")
 end
 
 -- /eqt defense (5.3.0): your defense and what it does against each attacker level, to check in
@@ -764,7 +794,9 @@ function Diag.Run(cmd, rest)
     bench = function() Diag.Bench() end,
     probe = function()
       if rest == "heal" then return Diag.ProbeHeal() end
+      if rest == "meter" then return Diag.ProbeMeter() end
       P("/eqt probe heal - your last fight's healing per spell from Blizzard's meter")
+      P("/eqt probe meter - your last fight's damage per entry from Blizzard's meter, with pets and totems marked")
     end,
     learn = function()
       ns.db.learn = not ns.db.learn

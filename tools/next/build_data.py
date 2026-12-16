@@ -197,6 +197,15 @@ def main():
         cur = physical.setdefault(name, {"classes": set(), "ranged": False})
         cur["classes"].update(cls)
         cur["ranged"] = cur["ranged"] or bool(ranged)
+    # (6.0.1) summons[spellID] = the class spell that summons what casts it: the spells a class
+    # spell's description points to ($3606s1: Searing Totem's) that are named "Attack", as your own
+    # auto attack (6603) is. Blizzard's meter lists a totem's damage under you; when it gives no
+    # creature name, these keep it out of your auto attacks.
+    summons = {}
+    for sid in sla_mask:
+        for ref in set(re.findall(r"\$(\d+)[a-zA-Z]", descs.get(sid, ""))):
+            if ref != "6603" and names.get(ref) == "Attack" and names.get(sid):
+                summons.setdefault(int(ref), names[sid])
 
     # abilities whose damage the game says is "increased by your Block Value" (Shield Slam on
     # Forever): each rank's base damage (its school damage effect) and the level it's learned at;
@@ -274,6 +283,11 @@ def main():
     for n in sorted(physical):
         x = physical[n]
         L.append('    ["%s"] = { classes = { %s }, ranged = %s },' % (n.replace('"', '\\"'), ", ".join("%s = true" % c for c in sorted(x["classes"])), "true" if x["ranged"] else "false"))
+    L.append("  },")
+    L.append("  -- summons[spellID] = name: spells named \"Attack\" (as auto attack is) that a summoned totem casts")
+    L.append("  summons = {")
+    for i in sorted(summons):
+        L.append('    [%d] = "%s",' % (i, summons[i].replace('"', '\\"')))
     L.append("  },")
     L.append("  -- blockValue[name] = { { spellID, base, level } } (by rank): damage \"increased by your Block Value\" (base + it)")
     L.append("  blockValue = {")
