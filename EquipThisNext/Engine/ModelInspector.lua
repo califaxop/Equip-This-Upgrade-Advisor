@@ -366,6 +366,9 @@ local function AbilityRow(ctx, base, p, key, sum)
     add("Your " .. power, b.power, "", SRC.game)
     if not heal then add("Spell miss", (1 - (b.land or 1)) * 100, "%", SRC.assumed, "Classic's rules, less your spell hit") end
     if sp.direct then add("Spell crit (150% damage)", (b.crit or 0) * 100, "%", SRC.game) end
+    for _, w in ipairs(b.modWhy or {}) do
+      add(w.text, w.mult, "x", SRC.game, "Forever's client tables")
+    end
     if p.scale then
       add(heal and "Healing a cast, the model's" or "Damage a cast, the model's", p.modelPerCast, "", SRC.inferred)
       add(heal and "Your healing a cast vs that" or "Your damage a cast vs that", p.scale, "x", SRC.observed,

@@ -28,14 +28,14 @@ local function play(ctx, dur, up, ss, lb)
   local by, active = parts(ctx), dur * up
   local st = by["Stormstrike"]
   return { Attack = by["auto attack"].dps * active, Stormstrike = ss * (st.dps / st.rate) * active,
-    ["Lightning Bolt"] = lb * S.PerCast(ctx.spells["Lightning Bolt"], ctx.state, ctx) * active }
+    ["Lightning Bolt"] = lb * S.PerCast(ctx.spells["Lightning Bolt"], ctx.state, ctx, nil, true) * active }
 end
 local function fresh() ns.db = { learn = true }; return Ev.RotationKey(ctxWith().profile) end
 
 T.Test("a fight from an earlier level counts the same as today's (regression: leveling made the learned rates low)", function()
   local key = fresh()
   local weak, strong = ctxWith(), ctxWith(400, 200)
-  local lbW, lbS = S.PerCast(weak.spells["Lightning Bolt"], weak.state, weak), S.PerCast(strong.spells["Lightning Bolt"], strong.state, strong)
+  local lbW, lbS = S.PerCast(weak.spells["Lightning Bolt"], weak.state, weak, nil, true), S.PerCast(strong.spells["Lightning Bolt"], strong.state, strong, nil, true)
   T.Ok(lbS > lbW * 1.1, "(the stronger character does more per cast)")
   local rot
   for i = 1, 13 do
@@ -179,7 +179,7 @@ T.Test("the target's armor (not modelled) cancels out: the learned rotation give
     local rot = Ev.LearnRotation(ctx, Ev.RecordFrom(ctx, dmg, {}, 30, 1))
     local by = parts(ctx)
     local auto, ss = by["auto attack"].dps, rot.strikes["Stormstrike"] * by["Stormstrike"].dps / by["Stormstrike"].rate
-    local lb = rot.rates["Lightning Bolt"] * S.PerCast(ctx.spells["Lightning Bolt"], ctx.state, ctx)
+    local lb = rot.rates["Lightning Bolt"] * S.PerCast(ctx.spells["Lightning Bolt"], ctx.state, ctx, nil, true)   -- (6.0.1: a learned rotation is against the spell data alone)
     local real = dmg["Lightning Bolt"] / (dmg.Attack + dmg.Stormstrike + dmg["Lightning Bolt"])
     T.Near(lb / (auto + ss + lb), real, 1e-9, "Lightning Bolt's share, armor " .. r)
     T.Near(rot.strikes["Stormstrike"], 1 / 10, 1e-9, "physical rates as played")

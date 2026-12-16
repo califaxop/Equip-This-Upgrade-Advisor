@@ -2,6 +2,7 @@
 -- Pure Lua. Talents are matched by spell ID, then by class and name (Data/Talents.lua).
 --   conversions = { { from = "INT", to = "AP", pct = 1.0, talent, check } }
 --   flurry      = { haste = 0.20, swings = 3, talent, check } or nil
+--   spellMods   = { [spell name] = { damage, cast, cost (multipliers), talent, rank, check } } (6.0.1)
 --   notes       = { text }           (how each number was found)
 --   unchecked   = n                  (effects whose number isn't confirmed: lowers confidence)
 local _, ns = ...
@@ -34,6 +35,16 @@ function TI.Interpret(profile, sheetMinusGear)
         out.notes[#out.notes + 1] = string.format("%s %d/%s: %s -> %s x%.3f (%s)", e.name, rank, tostring(n.maxRank), e.from, to, pct, check)
         if check ~= "sheet" then out.unchecked = out.unchecked + 1 end
       end
+    elseif e and e.kind == "spellmod" then
+      local st = e.stacks or 1
+      local m = { damage = 1 + (e.damagePerStack or 0) * st, cast = math.max(0, 1 + (e.castPerStack or 0) * st),
+        cost = math.max(0, 1 + (e.costPerStack or 0) * st), talent = e.name, rank = rank, check = e.check, stacks = st }
+      out.spellMods = out.spellMods or {}
+      out.spellMods[e.spell] = m
+      out.notes[#out.notes + 1] = string.format("%s %d/%s: %s at %d stacks: %+d%% damage, %s, %s (Forever's client tables)",
+        e.name, rank, tostring(n.maxRank), e.spell, st, (m.damage - 1) * 100 + 0.5,
+        m.cast == 0 and "instant" or string.format("%d%% of its cast time", m.cast * 100 + 0.5),
+        m.cost == 0 and "no mana" or string.format("%d%% of its mana", m.cost * 100 + 0.5))
     elseif e and e.kind == "flurry" then
       -- the buff's own value, seen on you (aura points), else the Classic table for your rank
       local v, check

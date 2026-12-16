@@ -303,7 +303,9 @@ function Ev.LearnRotation(ctx, rec)
   for name, sp in pairs(ctx.spells or {}) do
     local amt = sp.kind == "heal" and rec.healing and rec.healing[name] or (sp.kind ~= "heal" and measured[name])
     if amt and amt > 0 then
-      local per = S.PerCast(sp, ctx.state, ctx)
+      -- (6.0.1: your recorded fights against the spell data alone, as before, so learned rotations
+      -- keep their meaning; Warcraft Logs' against the model with Maelstrom Weapon and Stormstrike)
+      local per = S.PerCast(sp, ctx.state, ctx, nil, not rec.fromLogs)
       if per > 0 then out.rates[name] = amt / per / active end
       -- (seals: their damage comes from your hits, not from casting them)
       local cpm = rec.cpm and rec.cpm[name]
@@ -632,6 +634,12 @@ function Ev.Assumptions(ctx)
   if ctx.state and ctx.state.form then
     add("Cat and Bear Form: a weapon's damage and speed don't count, only its stats (Classic)" ..
       (ctx.state.form == "feral" and "; as a Feral druid you're taken to fight in a form" or ""))
+  end
+  -- (6.0.1) Maelstrom Weapon: the bolt taken at full stacks until your own casts are counted
+  local mw = ctx.talents and ctx.talents.spellMods and ctx.talents.spellMods["Lightning Bolt"]
+  if mw and rot.source ~= "measured" then
+    add(string.format("Lightning Bolt is taken as cast at %d %s stacks (instant, no mana, %+d%% damage) until your fights show how you cast it",
+      mw.stacks or 5, mw.talent, (mw.damage - 1) * 100 + 0.5))
   end
   -- (5.3.0, Phase 4: what isn't modelled for a class, said rather than left out silently)
   local class = ctx.profile and ctx.profile.identity and ctx.profile.identity.class

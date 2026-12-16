@@ -332,3 +332,19 @@ low before learning; learning doesn't add those spells either.
   (rotation: 8% / 15% for high / moderate; output: 5% / 10%); placement by your fights like theirs
   (10 / 3); reference by logged players (20 / 10). Overall confidence is capped: under 5 fights at
   most "developing", under 10 at most "established".
+
+## Maelstrom Weapon and Stormstrike (6.0.1)
+
+- From Forever's client tables (build 71427): the Maelstrom Weapon buff (408505) stacks to 5; each
+  stack takes 20% off Lightning Bolt's cast time and mana cost and adds 15% to its damage, and the
+  bolt uses it up. Stormstrike (17364) makes your next Lightning Bolt, Chain Lightning or Earth Shock
+  on the target take 20% more (one charge).
+- Assumed until your casts are counted: Lightning Bolt cast at 5 stacks (instant, no mana, +75%), as
+  Enhancement players do; Stormstrike's charge on as many of those casts as your Stormstrikes cover
+  (all of them when it isn't known). Only for a shaman who fights in melee (the stacks come from
+  melee hits).
+- A rotation learned from your fights is worked out against Blizzard's spell data alone and uses your
+  own damage a cast, so both are already in it and aren't counted again; the model's number shown next
+  to yours includes them. One fight of the author's (level 57): 792 a cast seen against about 1,030
+  from the model with both, so not every bolt goes out at 5 stacks with a Stormstrike charge.
+

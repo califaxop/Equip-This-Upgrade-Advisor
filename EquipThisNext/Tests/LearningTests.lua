@@ -10,7 +10,7 @@ local ctx = Ev.Context(DB.Copy(ns.profile), { targetOffset = 0, maxLevel = 60 })
 local key = Ev.RotationKey(ctx.profile)
 local by = {}
 for _, p in ipairs(ctx.base.dpsInfo.parts) do by[p.name] = p end
-local lbPer = S.PerCast(ctx.spells["Lightning Bolt"], ctx.state, ctx)
+local lbPer = S.PerCast(ctx.spells["Lightning Bolt"], ctx.state, ctx, nil, true)   -- (6.0.1: fights are recorded against the spell data alone)
 local ssPer = by["Stormstrike"].dps / by["Stormstrike"].rate
 -- a fight's damage: auto-attacking 80% of 30 s, Stormstrike ss and Lightning Bolt lb casts a second of
 -- that; lbMult: how much harder Lightning Bolt hit than the model says (Forever's spells can)
@@ -51,7 +51,7 @@ T.Test("6.0 M3: counted casts make the rotation (not damage / the model's damage
   end
   local withCasts, part = lbDps(rot)
   T.Near(part.perMin, 3, 1e-9, "counted casts a minute"); T.Near(part.perCast, lbPer * 2, 1e-6, "damage a cast as seen")
-  T.Near(part.modelPerCast, lbPer, 1e-6)
+  T.Near(part.modelPerCast, lbPer * (S.Mods("Lightning Bolt", ctx)), 1e-6, "the model's: with Stormstrike's +20% (6.0.1)")
   fresh()
   local fromDamage
   for _ = 1, 10 do fromDamage = FR.Add(ctx, key, play(0.1, 0.05, 2), {}, 30, 1, nil, "high") or fromDamage end

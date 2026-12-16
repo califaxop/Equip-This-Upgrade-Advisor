@@ -474,3 +474,60 @@ T.Test("6.0.1 F: rotation sureness firms up with more fights, even when fights v
   T.Eq(few.level, "low", few.why); T.Eq(many.level, "high", many.why)
   T.Ok(many.why:find("one fight to the next", 1, true), "the spread itself still said")
 end)
+
+-- 6.0.1 J: Maelstrom Weapon and Stormstrike (Forever's client tables: 408505, 17364)
+local function withMaelstrom(rank, change)
+  local p = ns.Database.Copy(ns.profile)
+  local nodes = p.talents.nodes
+  local found
+  for _, n in ipairs(nodes) do if n.name == "Maelstrom Weapon" then n.rank, n.spellID, found = rank, 408498, true end end
+  if not found then nodes[#nodes + 1] = { nodeID = 104741, entryID = 129401, rank = rank, maxRank = 5, name = "Maelstrom Weapon", spellID = 408498 } end
+  if change then change(p) end
+  return Ev.Context(p, { targetOffset = 0, maxLevel = 60 })
+end
+
+T.Test("6.0.1 J: Maelstrom Weapon: Lightning Bolt at 5 stacks is instant, free and +75%; Stormstrike adds +20% to it and Earth Shock", function()
+  local S = ns.SpellModel
+  local ctx = withMaelstrom(5)
+  local m = ctx.talents.spellMods and ctx.talents.spellMods["Lightning Bolt"]
+  T.Ok(m, "the talent is read")
+  T.Near(m.damage, 1.75, 1e-9); T.Eq(m.cast, 0); T.Eq(m.cost, 0)
+  local lb = ctx.spells["Lightning Bolt"]
+  local raw = S.PerCast(lb, ctx.state, ctx, nil, true)
+  T.Near(S.PerCast(lb, ctx.state, ctx), raw * 1.75 * 1.2, 1e-6, "x1.75 (Maelstrom) x1.2 (Stormstrike)")
+  local es = ctx.spells["Earth Shock"]
+  if es then T.Near(S.PerCast(es, ctx.state, ctx), S.PerCast(es, ctx.state, ctx, nil, true) * 1.2, 1e-6, "Earth Shock: Stormstrike only") end
+  local fs = ctx.spells["Flame Shock"]
+  if fs then T.Near(S.PerCast(fs, ctx.state, ctx), S.PerCast(fs, ctx.state, ctx, nil, true), 1e-9, "Flame Shock: neither") end
+  -- the bolt costs no mana and the assumption is said
+  local _, _, _, mana = S.Output(ctx.state, setmetatable({ rotation = { source = "assumed", rates = {}, strikes = {} } }, { __index = ctx }), ctx.spells, { ["Lightning Bolt"] = 0.05 })
+  T.Eq(mana, 0, "no mana at 5 stacks")
+  local said = false
+  for _, a in ipairs(Ev.Assumptions(setmetatable({ rotation = { source = "logs" } }, { __index = ctx }))) do
+    if a:find("Lightning Bolt is taken as cast at 5 Maelstrom Weapon stacks", 1, true) then said = true end
+  end
+  T.Ok(said, "the assumption is said")
+  -- the breakdown names both
+  local b = {}
+  S.PerCast(lb, ctx.state, ctx, b)
+  T.Eq(#b.modWhy, 2); T.Ok(b.modWhy[1].text:find("Maelstrom Weapon (5 stacks)", 1, true), b.modWhy[1].text)
+end)
+
+T.Test("6.0.1 J: Stormstrike's charge goes only as far as its casts; a caster gets neither; a learned rotation keeps your own damage", function()
+  local S = ns.SpellModel
+  local ctx = withMaelstrom(5)
+  -- 1 Stormstrike for every 2 bolts and shocks: half of them get +20%
+  local half = setmetatable({ rotation = { source = "logs", rates = { ["Lightning Bolt"] = 0.1, ["Earth Shock"] = 0.1 }, strikes = { Stormstrike = 0.1 } } }, { __index = ctx })
+  T.Near((S.Mods("Lightning Bolt", half)), 1.75 * 1.1, 1e-9, "+20% on half")
+  -- not in melee (an Elemental shaman with the talent): neither
+  local caster = setmetatable({ melee = false }, { __index = ctx })
+  T.Eq((S.Mods("Lightning Bolt", caster)), 1, "no melee, no stacks")
+  -- a learned rotation (recorded against the spell data alone): its damage is the fights', not x2.1
+  local lb = ctx.spells["Lightning Bolt"]
+  local raw = S.PerCast(lb, ctx.state, ctx, nil, true)
+  local learned = setmetatable({ rotation = { source = "measured", rates = {}, strikes = {} } }, { __index = ctx })
+  local d, _, parts = S.Output(ctx.state, learned, ctx.spells, { ["Lightning Bolt"] = 0.05 }, { ["Lightning Bolt"] = 1.6 })
+  T.Near(d, raw * 1.6 * 0.05, 1e-6, "your damage a cast (x1.6 seen), not the model's x2.1 on top")
+  T.Near(parts[1].modelPerCast, raw * 2.1, 1e-6, "the model's number shown with both")
+end)
+
