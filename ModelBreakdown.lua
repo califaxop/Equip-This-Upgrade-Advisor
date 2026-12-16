@@ -200,6 +200,16 @@ end
 -- { cell, cell, ..., colors = { [column] = {r,g,b} } }. Row frames are kept and reused.
 -- id (optional): rows with a .detail (and a .key) open and close on a click, showing the detail
 -- under them (remembered for the session, like the parts)
+-- (6.0.2) a table cell's note on hover: a smaller tooltip of our own (the game's own is shared and full size)
+local cellTip
+local function CellTip()
+  if not cellTip then
+    cellTip = CreateFrame("GameTooltip", "EquipThisCellTip", UIParent, "GameTooltipTemplate")
+    if cellTip.SetScale then cellTip:SetScale(0.8) end
+  end
+  return cellTip
+end
+
 function B.Table(col, columns, id)
   local f = CreateFrame("Frame", nil, col.frame)
   local heads = {}
@@ -247,19 +257,20 @@ function B.Table(col, columns, id)
         end
         if over ~= self.tipCell then
           self.tipCell = over
+          local tip = CellTip()
           if over then
-            GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
-            GameTooltip:SetText(tips[over], 1, 1, 1, 1, true)
-            GameTooltip:Show()
+            tip:SetOwner(self, "ANCHOR_CURSOR")
+            tip:SetText(tips[over], 1, 1, 1, 1, true)
+            tip:Show()
           else
-            GameTooltip:Hide()
+            tip:Hide()
           end
         end
       end
       r:SetScript("OnEnter", function(self) self:SetScript("OnUpdate", tipCheck) end)
       r:SetScript("OnLeave", function(self)
         self:SetScript("OnUpdate", nil)
-        if self.tipCell then self.tipCell = nil; GameTooltip:Hide() end
+        if self.tipCell then self.tipCell = nil; CellTip():Hide() end
       end)
     end
     b.rows[i] = r
@@ -1044,11 +1055,10 @@ end
 
 -- (6.0.2) on hover over a grey Per min or Per hit: it's the model's number, not counted in your fights
 function MB.ModelCellTip(m, column)
-  local what = column == "min" and string.format("%ss a minute of fighting", m.unit) or string.format("Damage a %s, before the target's armor", m.unit)
-  return string.format("%s: the model's number, not your fights'.\n\nBlizzard's meter gives auto attacks' and procs' total damage, not their hits, so this is worked out by the model "
-    .. "(your weapon, attack power, haste, crits, glancing blows, misses and dodges)%s. Learned and the expanded row's damage a second are your fights'.",
-    what, column == "min" and ", times the share of your fights' time you were auto-attacking" or "")
+  return string.format("The model's %s, not your fights' (Blizzard's meter doesn't count hits)",
+    column == "min" and (m.unit .. "s a minute") or ("damage a " .. m.unit .. ", before armor"))
 end
+
 
 function MB.SeenRows(ab)
   local out = {}

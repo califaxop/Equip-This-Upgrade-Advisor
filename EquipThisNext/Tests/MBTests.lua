@@ -1465,7 +1465,8 @@ T.Test("6.0 M4: DPS: your fights by profile, the model next to them, you next to
   T.Ok(plain(auto[5]):match("^[%d,]+$") and auto[5]:find("^|cff9d9d9d"), "damage a swing, the model's, grey: " .. auto[5])
   T.Eq(auto[6], nil, "4 columns after the name")
   T.Ok(plain(auto.detail):find(" a second", 1, true) and plain(auto.detail):find("swings a minute of fighting", 1, true), auto.detail)
-  T.Ok(auto.tips[4]:find("the model's number, not your fights'", 1, true) and auto.tips[5]:find("before the target's armor", 1, true), "hover: the model's")
+  T.Ok(auto.tips[4]:find("The model's swings a minute, not your fights'", 1, true) and auto.tips[5]:find("damage a swing, before armor", 1, true), "hover: the model's")
+  T.Ok(#auto.tips[4] < 90 and #auto.tips[5] < 100, "short")
   -- a row your fights counted: its own numbers, not grey, no hover note
   local lb = MB.SeenRows({ rows = { { name = "Lightning Bolt", model = { share = 0.13, unit = "cast", unitPerMin = 2.1, unitDamage = 924 },
     seen = { share = 0.12, perMin = 2.4, perCast = 817 } } } })[1]
