@@ -158,7 +158,7 @@ FR.CONFIDENCE_RANK = { insufficient = 0, unrated = 0, learning = 1, developing =
 local function newProfile()
   return { fights = 0, weight = 0, duration = 0, active = 0, learnedAt = 0, rates = {}, strikes = {}, physical = {},
     abilities = {}, observedActive = 0, observedDuration = 0, totems = {}, recent = {}, healSeconds = 0, contexts = {},
-    strikesRaw = true }
+    strikesRaw = true, physicalRaw = true }
 end
 FR.NewProfile = newProfile
 local function newSpec()
@@ -609,7 +609,8 @@ function FR.Add(ctx, key, dmg, heal, duration, enemies, casts, conf, where)
   tell(nil)
 end
 
--- (6.0.1) strikes learned before the fix in Evaluator.LearnRotation were worked out against the
+-- (6.0.1) strikes and physical abilities learned before the fixes in Evaluator.LearnRotation (see
+-- there) were off. Strikes were worked out against the
 -- model with the learned damage a use already in it, so their saved rates (P.strikes) are off. Each
 -- is made again from the strike's own damage in those fights over the model's damage a use alone,
 -- now (the character's current numbers: close enough, and later fights take over); the learned
@@ -633,6 +634,17 @@ function FR.RepairStrikes(db, ctx)
         if raw[n] and ab and (ab.damage or 0) > 0 then P.strikes[n] = ab.damage / raw[n]; changed = true end
       end
       if any then P.strikesRaw = true end
+    end
+    -- physical abilities (Mortal Strike, Sinister Strike, Multi-Shot...): learned only in the
+    -- fights whose rotation didn't have them yet. Each is made again from its own damage in all of
+    -- the fights over its scale now (k sums damage / scale, the same way)
+    if type(P) == "table" and not P.physicalRaw then
+      for n, ph in pairs(P.physical or {}) do
+        local ab = P.abilities and P.abilities[n]
+        local sc = ns.Evaluator.PhysicalScale(ctx.state, ctx, ph.ranged, n)
+        if ab and (ab.damage or 0) > 0 and sc and sc > 0 then ph.k = ab.damage / sc; changed = true end
+      end
+      P.physicalRaw = true
     end
   end
   local single = spec.profiles and spec.profiles.single

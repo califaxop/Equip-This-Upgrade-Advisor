@@ -142,3 +142,72 @@ T.Test("6.0.1 K: the sheet's damage is after your % physical damage: gear's atta
   -- an odd value from the game: ignored
   T.Eq(ns.StatEngine.Pct(0), 1); T.Eq(ns.StatEngine.Pct(nil), 1); T.Eq(ns.StatEngine.Pct(1.2), 1.2)
 end)
+
+-- 6.0.1: learning from your fights settles at what the fights show, for every class and spec (the
+-- Stormstrike bug: each relearning divided by the last). Every ability does 60% of the model's
+-- damage a cast in 40 fights at the model's casts; after learning, each part's damage a cast (or,
+-- for abilities without one, its damage a second) is 60% of what it was, not its square root.
+T.Test("6.0.1: learned damage a cast settles at the fights' (60%), for all 27 specs", function()
+  -- (a fresh load: at login the spell data is pruned to the character's class)
+  MOCK.Reset()
+  local ns = LoadAddon()
+  local Ev, FR = ns.Evaluator, ns.FightRecorder
+  local saved, savedDb = ns.profile, ns.db
+  local bad, checked = {}, 0
+  for class, trees in pairs(FOREVER_SPECS) do
+    for _, tree in ipairs(trees) do
+      ns.profile = MakeClassProfile(ns, class, tree)
+      ns.db = { learn = true }
+      ns.evalContext = nil
+      local c0 = ns.Context()
+      local key = Ev.RotationKey(c0.profile)
+      local anchor = c0.ranged and "auto shot" or "auto attack"
+      local orig, heals, auto = {}, {}, nil
+      for _, p in ipairs(c0.base.dpsInfo and c0.base.dpsInfo.parts or {}) do
+        if p.name == anchor then auto = p
+        elseif (p.rate and p.rate > 0 and p.dps > 0) or (p.calc and p.calc.kind == "physical" and p.dps > 0) then orig[p.name] = p end
+      end
+      for _, p in ipairs(c0.base.hpsInfo and c0.base.hpsInfo.parts or {}) do
+        if p.rate and p.rate > 0 and p.hps > 0 then heals[p.name] = p end
+      end
+      local active = auto and 30 * 0.8 or 30
+      for _ = 1, 40 do
+        local c = ns.Context()
+        local dmg, casts, heal = {}, {}, {}
+        -- (casts at the model's rate; damage a cast 60% of the model's: a mana-limited rotation's
+        -- damage a second is below casts x damage a cast)
+        for n, p in pairs(heals) do casts[n] = p.rate * active; heal[n] = casts[n] * p.perCast * 0.6 end
+        if auto then dmg[c0.ranged and "Auto Shot" or "Attack"] = auto.dps * active end
+        for n, p in pairs(orig) do
+          if p.rate then casts[n] = p.rate * active; dmg[n] = casts[n] * p.perCast * 0.6
+          else dmg[n] = p.dps * active * 0.6 end
+        end
+        FR.Add(c, key, dmg, heal, 30, 1, casts, "high")
+      end
+      ns.evalContext = nil
+      local c1 = ns.Context()
+      T.Eq(c1.rotation.source, "measured", class .. " " .. tree .. ": learned")
+      if DEBUG_LEARN then
+        local o1, n1 = {}, {}
+        for n in pairs(orig) do o1[#o1 + 1] = n end
+        for n in pairs(heals) do o1[#o1 + 1] = "+" .. n end
+        for _, p in ipairs(c1.base.dpsInfo and c1.base.dpsInfo.parts or {}) do n1[#n1 + 1] = p.name end
+        OUT(class .. " " .. tree .. " | orig: " .. table.concat(o1, ",") .. " | after: " .. table.concat(n1, ","))
+      end
+      local all = {}
+      for _, p in ipairs(c1.base.dpsInfo and c1.base.dpsInfo.parts or {}) do all[#all + 1] = p end
+      for _, p in ipairs(c1.base.hpsInfo and c1.base.hpsInfo.parts or {}) do all[#all + 1] = p end
+      for _, p in ipairs(all) do
+        local o = orig[p.name] or heals[p.name]
+        if o then
+          local r = (o.rate and p.perCast and o.perCast and o.perCast > 0) and p.perCast / o.perCast or (p.dps or p.hps) / (o.dps or o.hps)
+          checked = checked + 1
+          if math.abs(r - 0.6) > 0.03 then bad[#bad + 1] = string.format("%s %s %s: %.3f", class, tree, p.name, r) end
+        end
+      end
+    end
+  end
+  ns.profile, ns.db, ns.evalContext = saved, savedDb, nil
+  T.Ok(checked > 60, "abilities checked: " .. checked)
+  T.Eq(#bad, 0, table.concat(bad, "; "))
+end)

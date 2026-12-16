@@ -331,8 +331,14 @@ function Ev.LearnRotation(ctx, rec)
   out.physical = {}
   local G = ns.GENERATED and ns.GENERATED.physical or {}
   local class = ctx.profile.identity and ctx.profile.identity.class
+  -- (abilities the model works out per cast: strikes, spells, imbues, procs. 6.0.1: not physical
+  -- abilities a rotation already has from the logs or your fights: those are learned again here.
+  -- Before, they were skipped while the rotation in use had them, so a warrior's own fights never
+  -- taught Mortal Strike over the logs' rotation, and learning flip-flopped after that)
   local known = {}
-  for _, p in pairs(parts) do known[p.name] = true end
+  for _, p in pairs(parts) do
+    if not (p.calc and p.calc.kind == "physical") then known[p.name] = true end
+  end
   -- (from the logs, only abilities in your spellbook: a borrowed spec's may not be yours)
   local book
   if rec.fromLogs then

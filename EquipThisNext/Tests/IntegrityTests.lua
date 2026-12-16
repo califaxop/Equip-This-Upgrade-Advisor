@@ -575,3 +575,21 @@ T.Test("6.0.1 L: strike rates saved before the fix are made again once from thei
   T.Eq(FR.RepairStrikes(ns.db, ns.Context()), false, "not again")
   ns.evalContext = nil
 end)
+
+T.Test("6.0.1 L: physical abilities saved before the fix (learned in some fights only) are made again once from all their damage", function()
+  local P = FR.NewProfile()
+  P.active, P.fights, P.learnedAt = 100, 12, 0
+  P.physical["Mortal Strike"] = { k = 1, ranged = false }      -- (learned in a few fights only)
+  P.abilities["Mortal Strike"] = { damage = 5000, healing = 0, casts = 0, castsSeen = 0 }
+  P.physicalRaw = nil
+  ns.db = { learn = true, personal = { specs = {} } }
+  local spec = FR.Spec(ns.db, key, true)
+  spec.profiles.single = P
+  local sc = Ev.PhysicalScale(ctx.state, ctx, false, "Mortal Strike")
+  T.Eq(FR.RepairStrikes(ns.db, ctx), true)
+  T.Near(P.physical["Mortal Strike"].k, 5000 / sc, 1e-9, "all of its damage / its scale")
+  T.Eq(P.physicalRaw, true)
+  T.Eq(FR.RepairStrikes(ns.db, ctx), false, "once")
+  T.Eq(FR.NewProfile().physicalRaw, true, "new profiles don't need it")
+end)
+

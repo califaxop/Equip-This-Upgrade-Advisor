@@ -384,5 +384,12 @@ low before learning; learning doesn't add those spells either.
   Now divided by the model's damage a use alone (rawPerCast), as spells are. Saved strike rates are
   made again once from each strike's own damage over the current model's damage a use alone
   (FR.RepairStrikes, when the context is next made), and the learned rotation with them.
+- Physical abilities from the logs or your fights (Mortal Strike, Sinister Strike, Shred, Multi-Shot,
+  Holy Strike...) were skipped by LearnRotation while the rotation in use already had them (taken as
+  ones the model works out per cast), so a new character's fights didn't teach them over the logs'
+  rotation, and learning flip-flopped after that. Now always learned. Saved ones are made again once
+  from each ability's damage in all fights over its scale now (FR.RepairStrikes). A test plays 40
+  fights at 60% of the model for each of the 27 specs and checks every spell, heal, strike and
+  physical ability settles at 60%.
 - DPS parts' casts a minute (/eqt model) are a minute of auto-attacking as measured; the target's
   armor shortens that, so they read about 2x the counted line's casts a minute of fighting. Unchanged.
