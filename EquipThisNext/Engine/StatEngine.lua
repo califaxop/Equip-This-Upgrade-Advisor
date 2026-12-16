@@ -19,6 +19,12 @@ SE.MANA_PER_INT = 15            -- MANA_PER_INTELLECT (Blizzard's Camelot paper 
 
 local function v(p, key) return p.stats and p.stats.values and p.stats.values[key] end
 
+-- a damage multiplier as UnitDamage gives it (1 = none); anything odd = 1
+function SE.Pct(x)
+  if type(x) == "number" and x >= 0.5 and x <= 3 then return x end
+  return 1
+end
+
 -- Sum of the worn gear's stats (engine names)
 function SE.GearTotals(profile)
   local total, unknown = {}, {}
@@ -140,6 +146,11 @@ function SE.Baseline(profile)
   -- main hand: the sheet's average swing (weapon + attack power + flat bonuses) and speed
   local mn, mx, sp = v(profile, "melee.min"), v(profile, "melee.max"), v(profile, "speed.mainHand")
   if mn and mx and sp and sp > 0 then s.swing, s.speed = (mn + mx) / 2, sp end
+  -- (6.0.1) the sheet's damage is after your % physical damage (talents: Two-Handed Weapon
+  -- Specialization, Bastion...; UnitDamage's 7th value, which Blizzard's paper doll divides out to
+  -- show the base): attack power and weapon damage from gear get it too
+  s.physPct = SE.Pct(v(profile, "melee.pct"))
+  s.rangedPct = SE.Pct(v(profile, "ranged.pct"))
   local ws = profile.stats.weaponSkills and profile.stats.weaponSkills[16]
   s.skills = profile.stats.skillByLine or {}
   s.form = SE.Form(profile)
@@ -177,13 +188,13 @@ function SE.Baseline(profile)
   if rmn and rmx and rsp and rsp > 0 and rmx > 0 then s.rangedSwing, s.rangedSpeed = (rmn + rmx) / 2, rsp end
   s.ranged = weapon(eq[18])
   if s.ranged and s.rangedSwing then
-    s.rangedFlat = s.rangedSwing - (s.ranged.dps + s.RAP / SE.AP_PER_DPS) * s.ranged.speed
+    s.rangedFlat = s.rangedSwing / s.rangedPct - (s.ranged.dps + s.RAP / SE.AP_PER_DPS) * s.ranged.speed
     s.rangedSpeed = s.ranged.speed
   end
   local o = eq[17]
   s.hasShield = o and o.loaded and o.classID == ns.StatDefs.SHIELD.class and o.subclassID == ns.StatDefs.SHIELD.subclass or false
   if s.mh and s.swing then
-    s.flat = s.swing - (s.mh.dps + s.AP / SE.AP_PER_DPS) * s.mh.speed
+    s.flat = s.swing / s.physPct - (s.mh.dps + s.AP / SE.AP_PER_DPS) * s.mh.speed
     s.speed = s.mh.speed     -- (the weapon's own speed: haste is applied by the model)
   end
   -- the game's conversions, per point, measured on this character
@@ -254,7 +265,7 @@ function SE.Apply(state, delta, talents, weapons)
   s.rangedCrit = (state.rangedCrit or 0) + g("AGI") * state.slope.critPerAGI + rate(s, "CR_CRIT_RANGED", g("CRIT_RATING") + g("CRIT_RANGED_RATING")) + g("CRIT_PCT")
   s.rangedHit = (state.rangedHit or 0) + rate(s, "CR_HIT_RANGED", g("HIT_RATING") + g("HIT_RANGED_RATING")) + g("HIT_PCT") + g("RANGEDHIT_PCT")
   if state.rangedSwing and state.rangedSpeed then
-    s.rangedSwing = state.rangedSwing + dRAP / SE.AP_PER_DPS * state.rangedSpeed
+    s.rangedSwing = state.rangedSwing + dRAP / SE.AP_PER_DPS * state.rangedSpeed * (state.rangedPct or 1)
   end
   s.spellCrit = state.spellCrit + g("INT") * state.slope.spellCritPerINT + rate(s, "CR_CRIT_SPELL", g("CRIT_RATING") + g("CRIT_SPELL_RATING"))
   s.hit = state.hit + rate(s, "CR_HIT_MELEE", g("HIT_RATING") + g("HIT_MELEE_RATING"))
@@ -295,6 +306,7 @@ function SE.Apply(state, delta, talents, weapons)
   -- mana: 15 per Intellect (MANA_PER_INTELLECT in Forever's paper doll code), MP5 gear / 5 a second
   if state.manaMax then s.manaMax = state.manaMax + g("INT") * SE.MANA_PER_INT + g("MANA") end
   s.regenCast = (state.regenCast or 0) + g("MP5") / 5 + g("SPI") * (state.slope.regenPerSPI or 0)    -- (attack speed % from a proc or use effect, averaged)      -- (the survival model counts block only with a shield)
+  local pp = state.physPct or 1
   if weapons then
     -- a weapon change: main hand, off-hand (false = none), shield
     -- (mh = false: a main hand with no weapon damage, or none: no weapon swings at all)
@@ -303,10 +315,10 @@ function SE.Apply(state, delta, talents, weapons)
     if weapons.shield ~= nil then s.hasShield = weapons.shield end
     if state.form then
       -- Cat or Bear Form: the form's own attacks, whatever the weapon (only its stats count)
-      s.swing = state.swing and (state.swing + dAP / SE.AP_PER_DPS * state.speed + g("WEAPON_DMG")) or nil
+      s.swing = state.swing and (state.swing + (dAP / SE.AP_PER_DPS * state.speed + g("WEAPON_DMG")) * pp) or nil
     elseif s.mh and state.flat then
       s.speed = s.mh.speed
-      s.swing = (s.mh.dps + s.AP / SE.AP_PER_DPS) * s.mh.speed + state.flat + g("WEAPON_DMG")
+      s.swing = ((s.mh.dps + s.AP / SE.AP_PER_DPS) * s.mh.speed + state.flat + g("WEAPON_DMG")) * pp
       local line = s.mh.subclass and ns.StatDefs.WEAPON_SKILL[s.mh.subclass]
       local sk = line and state.skills and state.skills[line]
       if sk then s.weaponSkill = sk else s.weaponSkill = state.level * 5; s.assumedSkill = true end
@@ -314,14 +326,14 @@ function SE.Apply(state, delta, talents, weapons)
       s.swing, s.speed = nil, nil
     end
   elseif state.swing and state.speed then
-    s.swing = state.swing + dAP / SE.AP_PER_DPS * state.speed + g("WEAPON_DMG") + g("WEAPON_DPS") * state.speed
+    s.swing = state.swing + (dAP / SE.AP_PER_DPS * state.speed + g("WEAPON_DMG") + g("WEAPON_DPS") * state.speed) * pp
   end
   -- a ranged weapon change (weapons.rangedW: the new one, or false for none)
   if weapons and weapons.rangedW ~= nil then
     s.ranged = weapons.rangedW or nil
     if s.ranged and state.rangedFlat then
       s.rangedSpeed = s.ranged.speed
-      s.rangedSwing = (s.ranged.dps + s.RAP / SE.AP_PER_DPS) * s.ranged.speed + state.rangedFlat
+      s.rangedSwing = ((s.ranged.dps + s.RAP / SE.AP_PER_DPS) * s.ranged.speed + state.rangedFlat) * (state.rangedPct or 1)
     elseif not s.ranged then
       s.rangedSwing, s.rangedSpeed = nil, nil
     end

@@ -30,6 +30,7 @@ Engine\API\SpellAPI.lua
 Engine\API\MeterAPI.lua
 Engine\Data\StatDefinitions.lua
 Engine\Data\Talents.lua
+Engine\Data\TalentMods.lua
 Engine\Data\ItemEffects.lua
 Engine\Data\ItemText.lua
 Engine\Data\Generated.lua

@@ -24,6 +24,7 @@ API\MeterAPI.lua
 # Data and engine: pure Lua, no game API (testable outside the game)
 Data\StatDefinitions.lua
 Data\Talents.lua
+Data\TalentMods.lua
 Data\ItemEffects.lua
 Data\ItemText.lua
 Data\Generated.lua

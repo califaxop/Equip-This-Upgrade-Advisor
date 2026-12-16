@@ -131,6 +131,12 @@ end
 
 -- name (optional): the ability, for one that scales with something else than the weapon (block value)
 function Ev.PhysicalScale(state, ctx, ranged, name)
+  -- (6.0.1: your talents' crit damage bonus to the ability, against your current state)
+  local cr = name and ns.MeleeModel.CritRatio(state, ctx, name, ranged, 2) or 1
+  return Ev.PhysicalScaleBase(state, ctx, ranged, name) * cr
+end
+
+function Ev.PhysicalScaleBase(state, ctx, ranged, name)
   local bv = name and not ranged and Ev.BlockValueBase(name, state)
   if bv then
     local y = ns.MeleeModel.Special(state, ctx)
@@ -655,7 +661,7 @@ function Ev.Assumptions(ctx)
     add("abilities' own threat (Sunder Armor, Heroic Strike...) and threat from healing aren't counted")
   end
   if next(rot.physical or {}) then add("abilities use a standard weapon speed (one-hand 2.4, two-hand 3.3, dagger 1.7, ranged 2.8)") end
-  if next(rot.rates or {}) then add("spell crits do 150%; a higher-level enemy doesn't partly resist spells (Classic)") end
+  if next(rot.rates or {}) then add("spell crits do 150% (more with talents that raise it); a higher-level enemy doesn't partly resist spells (Classic)") end
   if ctx.healer then
     local oh = Ev.Overheal(ctx)
     add(oh and string.format("overhealing: about %d%% of your spec's healing in Forever's raids is wasted; all of yours counts (it would cut every item the same)", oh * 100 + 0.5)

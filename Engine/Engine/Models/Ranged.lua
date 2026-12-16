@@ -4,7 +4,8 @@
 --   and scopes), moved by gear; every (speed / ranged haste) seconds.
 --   table: miss 5 / 5.2 / 5.4 / 9 % vs +0-3 levels less your ranged hit, and the target's dodge, as
 --   for melee (Forever's paper doll tables, at full skill; your ranged weapon's skill below or above
---   it moves them 0.04 % a point); no glancing; crits double (talents that raise it aren't counted).
+--   it moves them 0.04 % a point); no glancing; crits double, more with talents that raise the crit
+--   damage bonus (6.0.1: Mortal Shots, +30%: 2.0 -> 2.3).
 -- Abilities (Multi-Shot, Aimed Shot...) come from your rotation as physical parts that scale with
 -- the ranged weapon and ranged attack power (Evaluator.PhysicalScale).
 local _, ns = ...; ns = ns.Engine
@@ -27,7 +28,9 @@ end
 function R.DPS(state, ctx)
   if not (state.rangedSwing and state.rangedSpeed and state.rangedSpeed > 0) then return nil, "no ranged weapon damage on the sheet" end
   local t = R.Table(state, ctx)
-  local per = (t.hit + t.crit * R.CRIT_MULT) / 100
+  -- (6.0.1: Mortal Shots and other talents raising Auto Shot's crit damage bonus)
+  local cm = ns.SpellModel.CritMultFor(R.CRIT_MULT, "Auto Shot", ctx)
+  local per = (t.hit + t.crit * cm) / 100
   local speedMult = 1 + (state.rangedHaste or 0) / 100
   local dps = state.rangedSwing / state.rangedSpeed * per * speedMult
   local parts = { { name = "auto shot", dps = dps, school = "Physical",
@@ -35,7 +38,7 @@ function R.DPS(state, ctx)
       table = t, perSwing = per, perHit = state.rangedSwing * per, perMin = speedMult / state.rangedSpeed * 60 } } }
   for name, ph in pairs(ctx.rotation and ctx.rotation.physical or {}) do
     if ph.ranged then
-      local scale = ns.Evaluator.PhysicalScale(state, ctx, true)
+      local scale = ns.Evaluator.PhysicalScale(state, ctx, true, name)
       local d = ph.k * scale
       parts[#parts + 1] = { name = name, dps = d, school = "Physical", calc = { kind = "physical", k = ph.k, scale = scale, ranged = true } }
       dps = dps + d

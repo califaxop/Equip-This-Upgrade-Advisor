@@ -19,6 +19,16 @@ runs alongside the released Equip This! without touching it, on the `next-founda
 | 5. All classes and builds | **0.7.0: every class and spec offline (27 specs), default rotations from Warcraft Logs, hunters' ranged model: offline tests pass (106); no other-class characters to test in game** |
 | 6. Optimization and validation | **0.8.0: benchmark, memory, mana model: offline tests pass (111), waiting for the in-game check** |
 
+## Talent data (6.0.1 talent audit)
+
+`Data/TalentMods.lua` is generated: `python3 tools/next/build_talents.py <build> [csv folder]` reads
+Forever's TraitNodeEntry, TraitDefinition, TraitNode, TraitNodeXTraitNodeEntry,
+TraitDefinitionEffectPoints, CurvePoint, SpellEffect, SpellClassOptions, SkillLineAbility, SpellMisc
+and SpellName (wago.tools, product wowf) and writes every passive talent's % damage, % periodic and
+crit damage bonus, the spells each reaches, and its value at each rank (plus Flurry's rank values).
+Run it again for a new client build; never edit the file by hand. What it means for the model:
+MODEL_ASSUMPTIONS.md, "Talents: damage, healing and crit damage".
+
 ## Layout
 
 ```

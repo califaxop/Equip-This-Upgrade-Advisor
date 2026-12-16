@@ -348,3 +348,29 @@ low before learning; learning doesn't add those spells either.
   to yours includes them. One fight of the author's (level 57): 792 a cast seen against about 1,030
   from the model with both, so not every bolt goes out at 5 stacks with a Stormstrike charge.
 
+## Talents: damage, healing and crit damage (6.0.1 talent audit)
+
+- Every class's talents from Forever's client tables (build 71427), by `tools/next/build_talents.py`
+  into `Data/TalentMods.lua`: each talent's spell (TraitNodeEntry -> TraitDefinition), its "add %"
+  modifiers (aura 108) on damage and healing (SpellModOp 0), periodic damage and healing (22) and the
+  critical strike damage bonus (15), the spells they reach (EffectSpellClassMask against
+  SpellClassOptions, kept to spells a class learns), and the value at each rank from Forever's rank
+  curves (TraitDefinitionEffectPoints -> CurvePoint). A talent spell's base points are sometimes rank
+  1's and sometimes the top rank's, so they're only used for 1-rank talents. 49 passive talents.
+- Checked against the game: the shaman Flurry curve (6/12/18/24/30) gives 12% at rank 2, what the buff
+  showed in game. Not yet checked in game: the rest.
+- How they count: % damage on a spell's direct part (op 0), % periodic on its DoT or HoT (op 22), so a
+  talent with both (Shadow Mastery, Call of Flame) counts each once. A crit damage bonus of +100%
+  doubles what a crit adds: spells 150% -> 200%, melee and ranged 200% -> 300% (Impale 2/2, +20%:
+  220%; Mortal Shots 5/5, +30%: Auto Shot 230%).
+- A rotation learned from your fights keeps your own damage a cast (the % talents are in it already).
+  Only a crit damage bonus moves it: by how much more a cast does with the bonus at the new crit than
+  at your current crit, so crit from gear gets the worth the bonus adds. The same for abilities learned
+  from your fights or the logs (Mortal Strike, Sinister Strike...). Warcraft Logs and assumed rotations
+  use the model with all of them.
+- Left out: talents you cast (Arcane Power, Shadowform, Ice Barrier, Bestial Wrath, Death Wish, Power
+  Infusion): they're up only some of the time. Debuffs on the target (Hemorrhage, Stormstrike: its own
+  model above). Talents changing pets' damage count only for the pet (pets aren't counted).
+- Your % physical damage (UnitDamage's last value; Two-Handed Weapon Specialization, Bastion, Crusade,
+  Lone Wolf...) is in your sheet's swing; attack power and weapon damage from gear now get it too
+  (before, they were added without it). Ranged the same with UnitRangedDamage's.

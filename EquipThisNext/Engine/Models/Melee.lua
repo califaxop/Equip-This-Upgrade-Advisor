@@ -53,6 +53,26 @@ M.CRIT_MULT = 2.0
 -- a player's own dodge isn't known); parry not counted (hit from behind: assumed)
 M.PVP_DODGE = 5
 
+-- (6.0.1) how much more an ability's hit does in this state than in your current one, from your
+-- talents' crit damage bonus to it alone (Impale, Lethality, Natural Instinct...; 1 without one): for
+-- abilities whose damage a use comes from your fights or the logs, so crit gets the worth the bonus
+-- adds. ranged: Auto Shot's table (Mortal Shots).
+function M.CritRatio(state, ctx, name, ranged, base)
+  local SM = ns.SpellModel
+  local a = SM.TalentMod(name, ctx)
+  if not (a and a.critBonus ~= 0) then return 1 end
+  base = base or (ranged and ns.RangedModel.CRIT_MULT or M.CRIT_MULT)
+  local cm = SM.CritMultFor(base, name, ctx)
+  local function r(st)
+    local y = ranged and ns.RangedModel.Table(st, ctx) or M.Special(st, ctx)
+    local without = y.hit + y.crit * base
+    return without > 0 and (y.hit + y.crit * cm) / without or 1
+  end
+  local ref = ctx.state or state
+  local r0 = r(ref)
+  return r0 > 0 and r(state) / r0 or 1
+end
+
 -- Special attacks (abilities): the same table without glancing blows or the dual-wield miss.
 -- your weapon skill below its maximum (5 x level), in % (negative: above it): moves miss and dodge
 function M.SkillGap(state, weaponSkill) return (state.level * 5 - weaponSkill) * 0.04 end
@@ -159,7 +179,7 @@ function M.DPS(state, ctx)
     local line = state.oh.subclass and ns.StatDefs.WEAPON_SKILL[state.oh.subclass]
     local ohSkill = line and state.skills and state.skills[line] or state.weaponSkill
     local to = M.Table(state, ctx, ohSkill, true, state.ohHit)
-    local ohSwing = (state.oh.dps + (state.AP or 0) / 14) * state.oh.speed * M.OFFHAND_DAMAGE
+    local ohSwing = (state.oh.dps + (state.AP or 0) / 14) * state.oh.speed * M.OFFHAND_DAMAGE * (state.physPct or 1)
     ohDps = ohSwing / state.oh.speed * (to.hit + to.glance * (1 - to.glancePenalty) + to.crit * M.CRIT_MULT) / 100 * speedMult
     dps = dps + ohDps
     local ohPer = (to.hit + to.glance * (1 - to.glancePenalty) + to.crit * M.CRIT_MULT) / 100
@@ -182,11 +202,22 @@ function M.DPS(state, ctx)
     for _, st in ipairs(ab.strikes) do
       -- how often: learned from your fights (/eqt measure: shocks share the global cooldown), else on cooldown
       local casts = learned[st.name] or 1 / st.cooldown
-      local model = state.swing * st.weaponPct / 100 * (1 + (abilityPct[st.name] or 0) / 100) * (y.hit + y.crit * M.CRIT_MULT) / 100
+      local raw = state.swing * st.weaponPct / 100 * (1 + (abilityPct[st.name] or 0) / 100) * (y.hit + y.crit * M.CRIT_MULT) / 100
+      -- (6.0.1: your talents: % damage and crit damage bonus. A rotation learned from your fights
+      -- keeps your damage a use; only the crit bonus moves it, with your crit, M.CritRatio)
+      local SM = ns.SpellModel
+      local a = SM.TalentMod(st.name, ctx)
+      local model = raw
+      if a then
+        local cm = SM.CritMultFor(M.CRIT_MULT, st.name, ctx)
+        model = state.swing * st.weaponPct / 100 * (1 + (abilityPct[st.name] or 0) / 100) * (y.hit + y.crit * cm) / 100 * a.damage
+      end
       local k = scales[st.name] or 1      -- (6.0: your damage a use / the model's, with counted uses)
-      local d = casts * model * k
-      parts[#parts + 1] = { name = st.name, dps = d, rate = casts, perMin = casts * 60, school = "Physical", cooldown = st.cooldown, perCast = model * k,
-        modelPerCast = model, scale = k ~= 1 and k or nil,
+      local measuredRot = ctx.rotation and ctx.rotation.source == "measured"
+      local per = measuredRot and raw * k * M.CritRatio(state, ctx, st.name) or model * k
+      local d = casts * per
+      parts[#parts + 1] = { name = st.name, dps = d, rate = casts, perMin = casts * 60, school = "Physical", cooldown = st.cooldown, perCast = per,
+        modelPerCast = model, scale = math.abs(per / model - 1) > 1e-9 and per / model or nil,
         calc = { kind = "strike", swing = state.swing, weaponPct = st.weaponPct, bonusPct = abilityPct[st.name] or 0, table = y,
           learned = learned[st.name] ~= nil } }
       dps = dps + d
@@ -208,7 +239,7 @@ function M.DPS(state, ctx)
   local imb = ab and ab.imbue
   if imb and imb.kind == "windfury" and imb.slot == 16 then
     local lambda = M.ProcRate({ chance = imb.chance, icd = imb.icd }, landed.mh, state.speed)
-    local per = (state.swing + (imb.ap or 0) / SE_AP_PER_DPS() * state.speed) * perSwing
+    local per = (state.swing + (imb.ap or 0) / SE_AP_PER_DPS() * state.speed * (state.physPct or 1)) * perSwing
     local d = lambda * (imb.attacks or 1) * per
     parts[#parts + 1] = { name = imb.name or "Windfury", dps = d, procsPerMin = lambda * 60, school = "Physical",
       calc = { kind = "windfury", chance = imb.chance, icd = imb.icd or 0, attacks = imb.attacks or 1, ap = imb.ap or 0,
@@ -224,7 +255,7 @@ function M.DPS(state, ctx)
   if (wft and wft > 0) or (wtSeen and wtSeen > 0) then
     local ap, rank, guessed = M.WindfuryTotemAP(ctx)
     local full = M.ProcRate({ chance = M.WINDFURY_TOTEM.chance, icd = M.WINDFURY_TOTEM.icd }, landed.mh, state.speed)
-    local per = (state.swing + ap / SE_AP_PER_DPS() * state.speed) * perSwing
+    local per = (state.swing + ap / SE_AP_PER_DPS() * state.speed * (state.physPct or 1)) * perSwing
     -- (its damage a second of attacking, seen, against the model's with it always up: up to 1 the time
     -- it was up; above 1 (test20: ~4x in an Enhancement shaman's fights) it did more than Blizzard's data
     -- gives even when always up: each proc counts for that much more, as spells keep the damage a cast

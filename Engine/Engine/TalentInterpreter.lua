@@ -4,6 +4,9 @@
 --   conversions = { { from = "INT", to = "AP", pct = 1.0, talent, check } }
 --   flurry      = { haste = 0.20, swings = 3, talent, check } or nil
 --   spellMods   = { [spell name] = { damage, cast, cost (multipliers), talent, rank, check } } (6.0.1)
+--   abilityMods = { [spell or ability name] = { damage, periodic (multipliers), critBonus (% more
+--                   critical strike damage bonus), why = { text } } } (6.0.1 talent audit: every
+--                   passive talent in Forever's client tables that changes them, Data/TalentMods.lua)
 --   notes       = { text }           (how each number was found)
 --   unchecked   = n                  (effects whose number isn't confirmed: lowers confidence)
 local _, ns = ...; ns = ns.Engine
@@ -15,12 +18,59 @@ local function find(class, n)
 end
 
 -- sheetMinusGear: { SP = x, HEAL = y, AP = z } what the sheet has beyond gear and buffs (for measured conversions)
+-- the generated talent table's entry for a node (by spell ID, then class and name)
+local byName
+local function findMods(class, n)
+  local TM = ns.TalentMods
+  if not (TM and TM.BY_SPELL) then return nil end
+  local e = n.spellID and TM.BY_SPELL[n.spellID]
+  if e then return e, n.spellID end
+  if not byName then
+    byName = {}
+    for id, x in pairs(TM.BY_SPELL) do byName[x.class .. ":" .. x.name] = id end
+  end
+  local id = byName[tostring(class) .. ":" .. tostring(n.name)]
+  return id and TM.BY_SPELL[id], id
+end
+TI.FindMods = findMods
+
+-- a talent's value at a rank (its rank table: Forever's own, TraitDefinitionEffectPoints)
+function TI.AtRank(ranks, rank)
+  if not ranks or #ranks == 0 or not rank or rank <= 0 then return nil end
+  return ranks[math.min(rank, #ranks)]
+end
+
+local OP_TEXT = { damage = "%+g%% damage", periodic = "%+g%% periodic damage", critBonus = "%+g%% critical strike damage bonus" }
+
 function TI.Interpret(profile, sheetMinusGear)
   local out = { conversions = {}, notes = {}, unchecked = 0 }
   local class = profile.identity and profile.identity.class
   local INT = profile.stats and profile.stats.values and profile.stats.values["stat.INT.effective"]
   for _, n in ipairs(profile.talents and profile.talents.nodes or {}) do
     local rank = n.rank or 0
+    local tm = rank > 0 and findMods(class, n)
+    if tm then
+      local said = {}
+      for _, m in ipairs(tm.mods) do
+        local val = TI.AtRank(m.ranks, rank)
+        if val and val ~= 0 then
+          out.abilityMods = out.abilityMods or {}
+          for _, sp in ipairs(m.spells) do
+            local a = out.abilityMods[sp]
+            if not a then a = { damage = 1, periodic = 1, critBonus = 0, why = {} }; out.abilityMods[sp] = a end
+            if m.op == "critBonus" then a.critBonus = a.critBonus + val
+            elseif m.op == "periodic" then a.periodic = a.periodic * (1 + val / 100)
+            else a.damage = a.damage * (1 + val / 100) end
+            a.why[#a.why + 1] = { talent = tm.name, rank = rank, op = m.op, value = val }
+          end
+          said[#said + 1] = string.format(OP_TEXT[m.op] or "%g", val) .. " to " .. table.concat(m.spells, ", ")
+        end
+      end
+      if #said > 0 then
+        out.notes[#out.notes + 1] = string.format("%s %d/%s: %s (Forever's client tables)", tm.name, rank,
+          tostring(n.maxRank or tm.maxRank), table.concat(said, "; "))
+      end
+    end
     local e = rank > 0 and find(class, n)
     if e and e.kind == "convert" then
       for _, to in ipairs(e.to) do
@@ -56,6 +106,17 @@ function TI.Interpret(profile, sheetMinusGear)
       end
       if not v and profile.calc and profile.calc.seenBuffs and profile.calc.seenBuffs[e.buffName or ""] then
         v, check = profile.calc.seenBuffs[e.buffName], "buff"
+      end
+      -- (6.0.1: Forever's rank table for the talent, TraitDefinitionEffectPoints: 6/12/18/24/30 for
+      -- shamans; rank 2's 12 is what the buff showed in game)
+      if not v then
+        local TM = ns.TalentMods
+        local r = TM and TM.RANKS and n.spellID and TM.RANKS[n.spellID]
+        if not r and TM and TM.RANKS then
+          for _, x in pairs(TM.RANKS) do if x.class == class and x.name == e.name then r = x end end
+        end
+        local x = r and TI.AtRank(r[0], rank)
+        if x and x > 0 then v, check = x, "forever" end
       end
       if not v and e.forever and e.forever[rank] then v, check = e.forever[rank], "forever" end
       if not v then v, check = e.hastePerRankDefault and e.hastePerRankDefault[rank], "source" end

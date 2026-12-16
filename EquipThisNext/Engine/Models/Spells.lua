@@ -5,7 +5,10 @@
 --           damage) x (1 - miss)                     (DoT ticks don't crit; DoT coef = per tick x ticks)
 --   heal:   (direct + coef x healing) x (1 + crit x 0.5)  +  (HoT + coef x healing)
 --   spell miss vs 0-3 levels above: 4 / 5 / 6 / 17 %, at least 1%, less your spell hit (Classic's
---   table, assumed for Forever); spell crits do 150% (Classic's; talents that change it aren't in yet).
+--   table, assumed for Forever); spell crits do 150%, more with talents that raise the critical strike
+--   damage bonus (6.0.1: Elemental Fury, Ice Shards, Ruin... +100% bonus: 150% -> 200%).
+-- Talents (6.0.1 talent audit, Data/TalentMods.lua from Forever's client tables): % damage and healing
+-- (SpellModOp 0) on the direct part, % periodic (22) on the DoT or HoT, % crit damage bonus (15).
 -- How often each spell is cast: the rotation (Evaluator: learned from your fights by /eqt measure,
 -- else a stated assumption). Output: parts per spell, DPS, HPS, healing per mana.
 local _, ns = ...
@@ -55,29 +58,82 @@ function S.Mods(name, ctx)
   return dmg, cast, cost, why
 end
 
+-- your talents' changes to a spell or ability ({ damage, periodic, critBonus, why }), or nil
+function S.TalentMod(name, ctx)
+  local t = name and ctx and ctx.talents and ctx.talents.abilityMods
+  return t and t[name]
+end
+
+-- a crit's damage with your talents' bonus: base 1.5 (spells) or 2.0 (melee, ranged), and a +100%
+-- bonus doubles what the crit adds (1.5 -> 2.0, 2.0 -> 3.0)
+function S.CritMultFor(base, name, ctx)
+  local a = S.TalentMod(name, ctx)
+  local b = a and a.critBonus or 0
+  return 1 + (base - 1) * (1 + b / 100), b
+end
+
+local OPWORD = { damage = "damage", periodic = "periodic", critBonus = "crit damage bonus" }
+local function talentWhy(a)
+  local out = {}
+  for _, w in ipairs(a and a.why or {}) do
+    out[#out + 1] = string.format("%s %d (%+g%% %s)", w.talent, w.rank, w.value, OPWORD[w.op] or w.op)
+  end
+  return table.concat(out, ", ")
+end
+S.TalentWhy = talentWhy
+
 function S.Miss(state, ctx)
   local off = math.max(0, math.min(3, ctx.offset or 0))
   return math.max(S.MIN_MISS, S.MISS[off] - (state.spellHit or 0))
 end
 
 -- average damage or healing of one cast in this state. out (optional): filled with the parts of the
--- sum (power, crit, land, direct, dot, mod), for the Model Breakdown. raw: without S.Mods (6.0.1: what
--- your recorded fights' casts were worked out against)
+-- sum (power, crit, land, direct, dot, mod), for the Model Breakdown. raw: the spell data alone, with
+-- no talents, Maelstrom Weapon or Stormstrike (6.0.1: what your recorded fights' casts were worked out
+-- against); raw = "crit": the spell data with your talents' crit damage bonus only (S.CritRatio)
 function S.PerCast(sp, state, ctx, out, raw)
   local school = sp.school and state.spBySchool and state.spBySchool[sp.school:upper()]
   local power = sp.kind == "heal" and (state.HEAL or 0) or (school or state.SP or 0)
   local crit = math.max(0, math.min(100, state.spellCrit or 0)) / 100
   local land = sp.kind == "heal" and 1 or (1 - S.Miss(state, ctx) / 100)
   local direct, dot = 0, 0
-  if sp.direct then direct = (sp.direct.avg + sp.direct.coef * power) * land * (1 + crit * (S.CRIT_MULT - 1)) end
+  local a = raw ~= true and S.TalentMod(sp.name, ctx)
+  local cm = S.CRIT_MULT
+  if a and a.critBonus ~= 0 then cm = S.CritMultFor(S.CRIT_MULT, sp.name, ctx) end
+  if sp.direct then direct = (sp.direct.avg + sp.direct.coef * power) * land * (1 + crit * (cm - 1)) end
   if sp.dot then dot = (sp.dot.total + sp.dot.coef * power) * land end
   local mod, why = 1, nil
-  if not raw and sp.kind ~= "heal" then
-    local m, _, _, w = S.Mods(sp.name, ctx)
-    mod, why = m, w
+  if not raw then
+    if a then
+      direct, dot = direct * a.damage, dot * a.periodic
+      why = { { text = talentWhy(a), mult = sp.direct and a.damage ~= 1 and a.damage or (sp.dot and a.periodic) or cm / S.CRIT_MULT } }
+    end
+    if sp.kind ~= "heal" then
+      local m, _, _, w = S.Mods(sp.name, ctx)
+      mod = m
+      if #w > 0 then
+        why = why or {}
+        for _, x in ipairs(w) do why[#why + 1] = x end
+      end
+    end
   end
-  if out then out.power, out.crit, out.land, out.direct, out.dot, out.schoolPower, out.mod, out.modWhy = power, crit, land, direct, dot, school ~= nil, mod, why end
+  if out then out.power, out.crit, out.land, out.direct, out.dot, out.schoolPower, out.mod, out.modWhy, out.critMult = power, crit, land, direct, dot, school ~= nil, mod, why, cm end
   return (direct + dot) * mod
+end
+
+-- how much more a cast does in this state than in your current one, from your talents' crit damage
+-- bonus alone (1 without one). A rotation learned from your fights keeps the damage a cast you did
+-- (worked out against the spell data alone); this gives crit from gear the worth the bonus adds to it.
+function S.CritRatio(sp, state, ctx)
+  local a = S.TalentMod(sp.name, ctx)
+  if not (a and a.critBonus ~= 0 and sp.direct) then return 1 end
+  local function r(st)
+    local base = S.PerCast(sp, st, ctx, nil, true)
+    return base > 0 and S.PerCast(sp, st, ctx, nil, "crit") / base or 1
+  end
+  local ref = ctx.state or state
+  local r0 = r(ref)
+  return r0 > 0 and r(state) / r0 or 1
 end
 
 -- rates: { [name] = casts per second }; scale: { [name] = your damage a cast / the model's } (6.0: with
@@ -85,17 +141,17 @@ end
 function S.Output(state, ctx, spells, rates, scale)
   local dps, hps, mana, parts = 0, 0, 0, {}
   -- (6.0.1: a rotation learned from your fights was worked out against the spell data alone, so it
-  -- keeps that: your fights already hold Maelstrom Weapon and Stormstrike; S.Mods count elsewhere)
+  -- keeps that: your fights already hold Maelstrom Weapon, Stormstrike and your talents. Only a
+  -- talent's crit damage bonus moves it, with your crit (S.CritRatio). The rest count elsewhere.)
   local measured = ctx and ctx.rotation and ctx.rotation.source == "measured"
   for name, r in pairs(rates or {}) do
     local sp = spells and spells[name]
     if sp and r > 0 then
       local raw = S.PerCast(sp, state, ctx, nil, true)
-      local m, _, costM = S.Mods(name, ctx)
-      if sp.kind == "heal" then m = 1 end
-      local model = raw * m
+      local _, _, costM = S.Mods(name, ctx)
+      local model = S.PerCast(sp, state, ctx)
       local k = scale and scale[name] or 1
-      local per = (measured and raw or model) * k
+      local per = measured and raw * k * S.CritRatio(sp, state, ctx) or model * k
       local x = per * r
       if sp.kind == "heal" then hps = hps + x else dps = dps + x end
       mana = mana + (sp.mana or 0) * costM * r

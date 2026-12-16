@@ -281,7 +281,7 @@ local function AbilityRow(ctx, base, p, key, sum)
     add(c.kind == "autoShot" and "Shots a minute" or "Swings a minute", c.perMin, "/min", SRC.inferred, "60 / speed x speed bonuses")
     TableSteps(add, c.table, ctx, c.kind ~= "autoShot")
     add("Average hit, after misses and crits", c.perHit, "", SRC.inferred)
-    r.formula = c.kind == "autoShot" and "damage a shot = your average shot, less misses, crits doubled; DPS = that x shots a minute / 60"
+    r.formula = c.kind == "autoShot" and "damage a shot = your average shot, less misses, crits doubled (more with Mortal Shots); DPS = that x shots a minute / 60"
       or "damage a swing = your average swing, less misses and glancing blows, crits doubled; DPS = that x swings a minute / 60"
   elseif c and c.kind == "strike" then
     r.kind, r.perCast, r.perMin = "strike", p.perCast, p.perMin
@@ -297,7 +297,7 @@ local function AbilityRow(ctx, base, p, key, sum)
     end
     add("Damage a use", p.perCast, "", SRC.inferred)
     add("Uses a minute", p.perMin, "/min", r.source, r.note)
-    r.formula = "damage a use = your swing x the ability's weapon damage (+ item bonus), less misses, crits doubled"
+    r.formula = "damage a use = your swing x the ability's weapon damage (+ item bonus), less misses, crits doubled (more with talents that raise it)"
   elseif c and c.kind == "physical" then
     r.kind, r.source, r.note = "physical", rotSrc, rotNote
     add(c.ranged and "Damage scale: ranged weapon and attack power" or "Damage scale: weapon and attack power", c.scale, "", SRC.inferred,
@@ -366,7 +366,7 @@ local function AbilityRow(ctx, base, p, key, sum)
     end
     add("Your " .. power, b.power, "", SRC.game)
     if not heal then add("Spell miss", (1 - (b.land or 1)) * 100, "%", SRC.assumed, "Classic's rules, less your spell hit") end
-    if sp.direct then add("Spell crit (150% damage)", (b.crit or 0) * 100, "%", SRC.game) end
+    if sp.direct then add(string.format("Spell crit (%d%% damage)", (b.critMult or 1.5) * 100 + 0.5), (b.crit or 0) * 100, "%", SRC.game) end
     for _, w in ipairs(b.modWhy or {}) do
       add(w.text, w.mult, "x", SRC.game, "Forever's client tables")
     end
@@ -385,8 +385,9 @@ local function AbilityRow(ctx, base, p, key, sum)
     add("Casts a minute", p.perMin, "/min", rotSrc, rotNote)
     local limit = base.manaInfo and base.manaInfo.limit
     if limit and limit < 1 then add("Low on mana, so cast this often", limit * 100, "%", SRC.inferred, "see Mana") end
-    r.formula = heal and "healing a cast = base + a share of your healing power, crits x 1.5, + any heal over time"
-      or "damage a cast = base + a share of your spell damage, less misses, crits x 1.5, + any damage over time"
+    local cx = string.format("crits x %.2f", b.critMult or 1.5):gsub("0+$", ""):gsub("%.$", "")
+    r.formula = heal and ("healing a cast = base + a share of your healing power, " .. cx .. ", + any heal over time")
+      or ("damage a cast = base + a share of your spell damage, less misses, " .. cx .. ", + any damage over time")
   else
     r.kind, r.source, r.note = "other", SRC.unavailable, "no calculation recorded"
   end
