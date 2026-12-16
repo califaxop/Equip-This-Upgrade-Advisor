@@ -205,6 +205,11 @@ function I.Abilities(ctx, profile)
     rows[#rows + 1] = r; byPart[p] = r
   end
   local seen = ns.Personal.Observed(db(), key, profile)
+  -- (6.0.2) each row's damage a second in your fights: its share of their damage x their damage a
+  -- second (all of it over all their time, as the Observed line has it). The meter gives each
+  -- ability's total only, not its hits, so auto attacks and procs get this, not a damage a hit.
+  local totals = P and FR.Totals and FR.Totals(P)
+  local seenDps = totals and totals.damage > 0 and totals.dps or nil
   -- (test20) before a pack profile has its own model, names as the single-target model has them
   -- ("Attack" is auto attack, "Windfury Weapon" your imbue's part), and one row each
   local named = {}
@@ -221,6 +226,7 @@ function I.Abilities(ctx, profile)
       end
       local s = r.seen or { share = 0 }
       s.share = s.share + o.share
+      if seenDps then s.dps = (s.dps or 0) + o.share * seenDps end
       s.perMin = o.castsPerMin or s.perMin
       s.perCast = o.damagePerCast or s.perCast
       r.seen = s

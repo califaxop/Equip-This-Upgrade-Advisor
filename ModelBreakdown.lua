@@ -981,7 +981,7 @@ function MB.ProfileText(pr, name)
   return table.concat(L, "\n")
 end
 
-local SEEN_NOTE = DIM .. "Share: of the model's damage. Seen: of the damage in your fights. Casts/min: casts a minute of fighting, counted. Dmg/cast: damage a cast in your fights (what the model uses). Click a row to compare it with Blizzard's spell data.|r"
+local SEEN_NOTE = DIM .. "Share: of the model's damage. Seen: of the damage in your fights. DPS: its damage a second in your fights (over all their time, the target's armor included). Casts/min: casts a minute of fighting, counted. Dmg/cast: damage a cast in your fights (what the model uses). Click a row to compare it with Blizzard's spell data.|r"
 
 function MB.SeenDetail(r, profile)
   local L = { GOLD .. MB.PartName(r.name) .. "|r" }
@@ -989,8 +989,11 @@ function MB.SeenDetail(r, profile)
   if r.notModelled then L[#L + 1] = WARN .. "Not in the model: it isn't counted in your numbers.|r" end
   if m then L[#L + 1] = string.format("The model: %s of your damage%s.", Pct(m.share), m.perMin and string.format(", %.1f a minute while attacking", m.perMin) or "") end
   if s then
-    L[#L + 1] = string.format("Your fights: %s of your damage%s%s.", Pct(s.share), s.perMin and string.format(", %.1f casts a minute", s.perMin) or "",
-      s.perCast and string.format(", %s a cast", Num(s.perCast, 0)) or "")
+    L[#L + 1] = string.format("Your fights: %s of your damage%s%s%s.", Pct(s.share), s.dps and string.format(", %s a second", Num(s.dps, 1)) or "",
+      s.perMin and string.format(", %.1f casts a minute", s.perMin) or "", s.perCast and string.format(", %s a cast", Num(s.perCast, 0)) or "")
+    if not s.perCast then
+      L[#L + 1] = DIM .. "No casts to count (auto attacks and procs): Blizzard's meter gives each ability's total damage, not its hits, so its damage a hit isn't known.|r"
+    end
   else
     L[#L + 1] = DIM .. "Not seen in your fights.|r"
   end
@@ -1015,6 +1018,7 @@ function MB.SeenRows(ab)
     local m, s = r.model, r.seen
     out[#out + 1] = { (r.notModelled and DIM or "") .. MB.PartName(r.name) .. (r.notModelled and "|r" or ""),
       m and Pct(m.share) or (DIM .. "-|r"), s and Pct(s.share) or (DIM .. "-|r"),
+      s and s.dps and Num(s.dps, 0) or (DIM .. "-|r"),
       s and s.perMin and string.format("%.1f", s.perMin) or (DIM .. "-|r"),
       s and s.perCast and Num(s.perCast, 0) or (DIM .. "-|r"),
       key = r.name, detail = MB.SeenDetail(r, ab.profile) }
@@ -1158,7 +1162,7 @@ function MB.BuildDPS(page)
   page.gearLine = B.Text(fights, "")
   page.profiles = B.Choices(fights, "Fights:", MB.PROFILE_CHOICES, function(v) MB.profileView = v; page.Refresh(); MB.Relayout() end)
   page.profileText = B.Text(fights, "")
-  page.seenTable = B.Table(fights, { { "Ability", 0 }, { "Share", 38, "RIGHT" }, { "Seen", 38, "RIGHT" }, { "Casts/min", 58, "RIGHT" },
+  page.seenTable = B.Table(fights, { { "Ability", 0 }, { "Share", 38, "RIGHT" }, { "Seen", 38, "RIGHT" }, { "DPS", 34, "RIGHT" }, { "Casts/min", 58, "RIGHT" },
     { "Dmg/cast", 58, "RIGHT" } }, "dps/seen")
   B.Text(fights, SEEN_NOTE)
   local ab = Part(page, 2, "Abilities").body

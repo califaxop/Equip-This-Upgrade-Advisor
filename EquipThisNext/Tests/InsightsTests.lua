@@ -61,6 +61,12 @@ T.Test("6.0 M4: abilities: the model next to your fights (share, casts a minute,
   T.Near(lb.model.perCast, lbPer * 2, 1e-6, "the model uses what your fights show")
   T.Near(lb.seen.perMin, 0.05 * 60 * 0.8, 1e-9, "casts a minute of fighting")
   T.Ok(row["auto attack"] and row["auto attack"].seen, "the meter's Attack is auto attack")
+  -- (6.0.2) each row's damage a second in your fights: share x all their damage over all their time
+  local tot = ns.FightRecorder.Totals(ns.FightRecorder.Spec(ns.db, ns.Evaluator.RotationKey(c.profile)).profiles.single)
+  T.Near(row["auto attack"].seen.dps, row["auto attack"].seen.share * tot.dps, 1e-6, "auto attack's damage a second")
+  local sum = 0
+  for _, r in ipairs(ab.rows) do sum = sum + (r.seen and r.seen.dps or 0) end
+  T.Ok(sum <= tot.dps + 1e-6 and sum > tot.dps * 0.95, "the rows add up to your fights' damage a second (less rows under 0.5%)")
   local wt = row["Windfury Totem"]
   T.Ok(wt and wt.model and wt.seen and not wt.notModelled, "Windfury Totem: its own part (6.0), not Windfury Weapon")
   T.Near(wt.model.share, wt.seen.share, 0.02, "its share as in your fights")

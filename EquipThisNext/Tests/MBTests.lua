@@ -1459,6 +1459,10 @@ T.Test("6.0 M4: DPS: your fights by profile, the model next to them, you next to
   for _, r in ipairs(page.seenTable.data) do if r.key == "auto attack" then auto = r end end
   T.Ok(auto and plain(auto[3]) ~= "-", "auto attack seen in your fights")
   T.Ok(plain(auto.detail):find("Your fights:", 1, true), auto.detail)
+  -- (6.0.2) DPS: its damage a second in your fights, also for auto attacks and procs (no casts)
+  T.Ok(plain(auto[4]):match("^[%d,]+$"), "auto attack's DPS: " .. plain(auto[4]))
+  T.Ok(plain(auto[5]) == "-" and plain(auto[6]) == "-", "no casts a minute or damage a cast")
+  T.Ok(plain(auto.detail):find(" a second", 1, true) and plain(auto.detail):find("damage a hit isn't known", 1, true), auto.detail)
   page.profiles.buttons[3]:Click()
   T.Eq(MB.profileView, "large")
   T.Ok(plain(page.profileText.fs:GetText()):find("3 fight(s)", 1, true) and plain(page.profileText.fs:GetText()):find("Gear isn't judged on this one", 1, true))
