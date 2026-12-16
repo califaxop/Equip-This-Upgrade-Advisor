@@ -72,6 +72,19 @@ T.Test("6.0 M3: counted casts make the rotation (not damage / the model's damage
   local obs = ns.Personal.Observed(ns.db, key, "single")
   T.Near(obs["Lightning Bolt"].castsPerMin, 3 * 0.8, 1e-9, "a minute of fighting (auto-attacking 80% of it)")
   T.Near(obs["Lightning Bolt"].damagePerCast, lbPer * 2, 1e-6, "damage a cast as seen (twice the model's)")
+  -- (6.0.2) a weapon imbue's damage: its casts are putting it on the weapon, so no casts a minute or
+  -- damage a cast (Windfury 3 showed 0.1 a minute and 28,684 a cast)
+  fresh()
+  for _ = 1, 3 do
+    local dmg, c = play(0.1, 0.05, 2), casts(0.1, 0.05)
+    dmg["Windfury Weapon"] = 3000; c["Windfury Weapon"] = 1
+    FR.Add(ctx, key, dmg, {}, 30, 1, c, "high")
+  end
+  obs = ns.Personal.Observed(ns.db, key, "single")
+  T.Ok(obs["Windfury Weapon"] and obs["Windfury Weapon"].share > 0, "its share of your damage still shows")
+  T.Eq(obs["Windfury Weapon"].castsPerMin, nil, "no casts a minute")
+  T.Eq(obs["Windfury Weapon"].damagePerCast, nil, "no damage a cast")
+  T.Ok(obs["Lightning Bolt"].castsPerMin, "spells keep theirs")
 end)
 
 T.Test("6.0 M3: casts are counted from UNIT_SPELLCAST_SUCCEEDED in combat; a hidden spell ID makes the fight's count unusable", function()

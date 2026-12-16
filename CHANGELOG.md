@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.0.2
+
+- We've fixed Windfury's row in Model Breakdown's Your fights showing 0.1 casts a minute and tens of thousands of damage a cast: putting the imbue on your weapon was counted as a cast. A weapon imbue's row now shows its share of your damage only, as Auto Attack does.
+
 ## 6.0.1
 
 - We've made the damage and healing a second Equip This! learns from your fights add up all of your damage (or healing) over all of your fight time, as a damage meter does, so a 10-second burst no longer counts as much as a 5-minute fight. Damage and healing are also kept apart: off-healing no longer shrinks your damage shares, and healing that couldn't be read is left out instead of counted as none.

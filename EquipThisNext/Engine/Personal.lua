@@ -69,7 +69,10 @@ function P.Observed(db, key, profile)
   for name, ab in pairs(Pr.abilities) do
     local o = { damageShare = dTot > 0 and ab.damage / dTot or 0, healingShare = hTot > 0 and ab.healing / hTot or nil }
     o.share = o.damageShare
-    if seconds > 0 and ab.casts > 0 then
+    -- (6.0.2) not a weapon imbue's damage ("Windfury Weapon"): its casts are putting the imbue on
+    -- your weapon (0.1 a minute), so its damage "a cast" was a whole imbue's (28,684 for Windfury 3)
+    local imbue = ns.Evaluator and ns.Evaluator.IsImbueDamage and ns.Evaluator.IsImbueDamage(name)
+    if seconds > 0 and ab.casts > 0 and not imbue then
       o.castsPerMin = ab.casts / seconds * 60      -- (a minute of fighting: test13 had a minute of auto-attacking)
       if ab.damage > 0 then o.damagePerCast = ab.damage / ab.casts end
       if ab.healing > 0 then o.healingPerCast = ab.healing / ab.casts end
