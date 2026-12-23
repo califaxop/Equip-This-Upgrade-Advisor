@@ -23,7 +23,11 @@ function EquipmentScanner.ReadItem(link, slot, slotName)
   local inst = Item.Instant(link)
   if inst then it.equipLoc, it.classID, it.subclassID = inst.equipLoc, inst.classID, inst.subclassID end
   local info = Item.IsCached(parsed.itemID) and Item.Info(link)
-  local stats = info and Item.Stats(link)
+  -- (6.0.5) GetItemStats "may return nothing" (Blizzard's API docs): for an item with no stats (a
+  -- totem or relic, a trinket with only a Use: or Equip: effect) it does, and those items were kept
+  -- as "still loading" forever. Once the item's info is in, no stat table means no stats.
+  local rawStats = info and Item.Stats(link)
+  local stats = info and (rawStats or {})
   if not (info and stats) then
     Item.RequestLoad(parsed.itemID)
     return it
@@ -83,7 +87,7 @@ function EquipmentScanner.ReadItem(link, slot, slotName)
       data.effects = own
     end
   end
-  Cache.Set("item", link, data)
+  if rawStats then Cache.Set("item", link, data) end   -- (no stat table: read again next time, in case it was early)
   for k, v in pairs(data) do it[k] = v end
   it.loaded = true
   return it
@@ -91,7 +95,7 @@ end
 
 function EquipmentScanner.Scan(profile)
   local eq = { slots = {}, pending = {} }
-  local waiting = 0
+  local waiting, names = 0, {}
   for _, s in ipairs(Equip.SLOTS) do
     local link = Equip.Link(s.id)
     local it
@@ -110,12 +114,14 @@ function EquipmentScanner.Scan(profile)
     if Equip.WEAPON_SLOT[s.id] and not it.empty then it.tempEnchants = Equip.TempEnchants(s.id) end
     if not it.empty and not it.loaded then
       waiting = waiting + 1
+      names[#names + 1] = s.name
       if it.itemID then eq.pending[it.itemID] = s.id end
     end
     eq.slots[s.id] = it
   end
   profile.equipment = eq
   profile.meta.pendingItems = waiting
+  profile.meta.pendingSlots = names   -- (6.0.5) which slots, for the Overview's "still loading" line
   profile.sets = ns.CharacterProfile.CountSets(eq)
   for setID, set in pairs(profile.sets) do set.name = Item.SetName(setID) end
   if waiting > 0 then

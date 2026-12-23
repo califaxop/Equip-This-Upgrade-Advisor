@@ -813,14 +813,18 @@ function MI.Snapshot(ctx)
   if not ctx or not ctx.base then return { ok = false, state = "incomplete", why = "your character isn't read yet" } end
   local p = ctx.profile or {}
   local meta = p.meta or {}
-  local incomplete
+  local incomplete, which
   local loading = meta.pendingItems or 0
-  if loading > 0 then incomplete = string.format("%d item(s) still loading", loading)
+  if loading > 0 then
+    incomplete = string.format("%d item(s) still loading", loading)
+    -- (6.0.5) the page's status line names the slots; each number keeps the short line
+    local names = meta.pendingSlots
+    if type(names) == "table" and #names > 0 then which = incomplete .. " (" .. table.concat(names, ", ") .. ")" end
   elseif p.stats and p.stats.restricted then incomplete = "your stats were hidden (in combat): read again after it"
   elseif meta.complete == false then incomplete = "not everything about your character was read yet" end
   local base = ctx.base
   local snap = {
-    ok = true, fingerprint = meta.fingerprint, incomplete = incomplete,
+    ok = true, fingerprint = meta.fingerprint, incomplete = which or incomplete,
     character = Character(ctx),
     metrics = {}, order = { "dps", "hps", "tps", "ehp" },
     main = ns.Evaluator.MainMetric(ctx), mix = ctx.mix or 0, tank = ctx.tank or false, healer = ctx.healer or false,

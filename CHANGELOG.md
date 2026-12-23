@@ -2,6 +2,7 @@
 
 ## 6.0.5
 
+- We've fixed Model Breakdown saying items were "still loading" forever: an item with no stats on it (a totem, libram or idol, or a trinket with only a Use: or Equip: effect) gets nothing back from the game's item stats, and Equip This! kept waiting for them. Those items are now read as having no stats. If an item really is still loading, the Overview now says which slot it's in.
 - We've moved your hit cap line to the top of Model Breakdown's Overview (Your numbers, open by default), so the green "Hit capped" note, or how much hit you still need, is the first thing you see. It was under Your character, which starts closed.
 
 ## 6.0.4

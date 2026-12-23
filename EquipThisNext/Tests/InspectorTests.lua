@@ -117,9 +117,10 @@ T.Test("MB M2: unknown is never 0; incomplete is said", function()
     T.Ok(snap.metrics.ehp.state ~= "ok" or snap.metrics.ehp.value == ctx.base.ehp, "EHP only if worked out")
   end
   local p2 = fixture()
-  p2.meta = p2.meta or {}; p2.meta.pendingItems = 2
+  p2.meta = p2.meta or {}; p2.meta.pendingItems = 2; p2.meta.pendingSlots = { "Trinket 1", "Ranged / relic" }
   local snap2 = MI.Snapshot(Ev.Context(p2, { targetOffset = 3 }))
-  T.Ok(snap2.incomplete and snap2.incomplete:find("2 item"), tostring(snap2.incomplete))
+  T.Ok(snap2.incomplete and snap2.incomplete:find("2 item(s) still loading (Trinket 1, Ranged / relic)", 1, true), tostring(snap2.incomplete))
+  T.Eq(snap2.metrics.dps.incomplete, "2 item(s) still loading", "each number: the short line")
   T.Ok(snap2.metrics.dps.incomplete, "marked on the numbers too")
   local none = MI.Snapshot(nil)
   T.Ok(not none.ok and none.state == "incomplete", "no character yet")

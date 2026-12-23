@@ -100,6 +100,23 @@ T.Test("gear change: new item loading, fingerprint changes", function()
   T.Eq(ns.profile.equipment.slots[13].stats.ITEM_MOD_SPIRIT_SHORT, 7, "trinket read")
 end)
 
+T.Test("6.0.5: an item with no stats (GetItemStats returns nothing) is read, not kept as still loading", function()
+  MOCK.ITEMS[1008] = { "Totem of Nothing Extra", "INVTYPE_RELIC", 4, 0, 3, 45, nil, {} }
+  MOCK.WORN[18] = "|cff0070dd|Hitem:1008::::::::42|h[Totem of Nothing Extra]|h|r"
+  local real = C_Item.GetItemStats
+  C_Item.GetItemStats = function(link) if link:find("item:1008", 1, true) then return end return real(link) end
+  MOCK.Fire("PLAYER_EQUIPMENT_CHANGED", 18, false); MOCK.RunTimers()
+  T.Eq(ns.profile.meta.pendingItems, 1, "not in the client yet: loading")
+  T.Eq(ns.profile.meta.pendingSlots[1], "Ranged / relic", "named")
+  MOCK.cached[1008] = true
+  MOCK.Fire("GET_ITEM_INFO_RECEIVED", 1008, true); MOCK.RunTimers()
+  C_Item.GetItemStats = real
+  local it = ns.profile.equipment.slots[18]
+  T.Eq(it.loaded, true, "read once its info is in")
+  T.Eq(next(it.stats), nil, "no stats")
+  T.Eq(ns.profile.meta.pendingItems, 0, "nothing still loading (regression: stuck at 'still loading')")
+end)
+
 T.Test("talent change invalidates the talent cache", function()
   MOCK.TALENTS[3].rank = 5
   MOCK.Fire("TRAIT_CONFIG_UPDATED", 77); MOCK.RunTimers()
