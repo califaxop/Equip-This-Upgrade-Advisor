@@ -64,6 +64,7 @@ New versions come out every **Wednesday at 12:00 UTC** (8 PM Philippine time, 8 
 Found a bug, have feedback or want a feature? Click **Bugs & Feedback** at the top right of the settings window (or type `/eqt bug`): it gives you the form's link and, for a bug, a line to paste into it with everything we need. Or [open an issue](https://github.com/califaxop/Equip-This-Upgrade-Advisor/issues/new/choose) directly: there's a short form for each.
 
 ## Recent changes
+- **6.0.6:** Ready for WoW: Forever 1.60.2: loads on 1.60.1 and 1.60.2.
 - **6.0.5:** Fixed crafted items ("Made by") not being read: Model Breakdown said they were "still loading" forever. Your hit cap (and the green "Hit capped" note) is now at the top of the Overview.
 - **6.0.4:** The melee hit cap now matches Forever's character sheet: 8% against a raid boss (was 9%). Model Breakdown now says in green when you're hit capped (8% melee, 17% spells).
 - **6.0.3:** The spell hit cap now matches Forever's character sheet: 17% spell hit means your spells never miss a raid boss (was 16%).

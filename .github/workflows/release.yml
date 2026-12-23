@@ -19,7 +19,7 @@ concurrency:
   group: release
 
 env:
-  GAME_VERSION: "1.60.1"   # the WoW: Forever version on CurseForge
+  GAME_VERSIONS: "1.60.1 1.60.2"   # the WoW: Forever versions on CurseForge (each one it lists is tagged; 1.60.2 once it has it)
 
 jobs:
   release:
@@ -91,8 +91,9 @@ jobs:
           fi
           API=https://wow.curseforge.com/api
           GV=$(curl -sS --fail-with-body -H "X-Api-Token: $CF_API_KEY" "$API/game/versions" \
-            | jq -r --arg n "$GAME_VERSION" '[.[] | select(.name == $n)][0].id // empty')
-          if [ -z "$GV" ]; then echo "::error::CurseForge has no game version named $GAME_VERSION"; exit 1; fi
+            | jq -c --arg n "$GAME_VERSIONS" '($n | split(" ")) as $want | [ $want[] as $w | ([.[] | select(.name == $w)][0].id // empty) ]')
+          if [ -z "$GV" ] || [ "$GV" = "[]" ]; then echo "::error::CurseForge has none of the game versions $GAME_VERSIONS"; exit 1; fi
+          echo "CurseForge game version ids: $GV"
           # the line reads "- **1.2.3:** what changed": keep just "what changed"
           NOTES=$( (grep -m1 -F -- "- **$VERSION:**" README.md || grep -m1 -F -- "- $VERSION:" README.md || true) \
             | sed -E 's/^- (\*\*)?[^ ]+:(\*\*)? *//')
@@ -100,7 +101,7 @@ jobs:
           echo "$NOTES" > .release/notes.txt
           # metadata goes in a file: curl would cut a ";" in the changelog text short
           jq -cn --arg name "$TITLE $VERSION" --arg notes "$NOTES" --argjson gv "$GV" \
-            '{displayName: $name, releaseType: "release", gameVersions: [$gv], changelog: $notes, changelogType: "markdown"}' \
+            '{displayName: $name, releaseType: "release", gameVersions: $gv, changelog: $notes, changelogType: "markdown"}' \
             > .release/metadata.json
           cat .release/metadata.json
           curl -sS --fail-with-body -H "X-Api-Token: $CF_API_KEY" \
