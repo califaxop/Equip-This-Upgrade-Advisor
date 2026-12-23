@@ -498,8 +498,6 @@ local function CharacterText(snap)
   if c.mainHand then lines[#lines + 1] = "Main hand: " .. c.mainHand .. (c.offHand and ("; off hand: " .. c.offHand) or "") end
   for _, set in ipairs(c.sets or {}) do lines[#lines + 1] = string.format("Set: %s (%d worn)", tostring(set.name or "?"), set.count or 0) end
   lines[#lines + 1] = string.format("Enemies are assumed to be level %d (yours +%d).", snap.attacker.level, snap.attacker.offset)
-  local hit = MB.HitText(snap)
-  if hit then lines[#lines + 1] = hit end
   if snap.skillNote then lines[#lines + 1] = WARN .. "Weapon skill: " .. snap.skillNote .. ".|r" end
   if snap.resSick then lines[#lines + 1] = WARN .. "You have Resurrection Sickness: your numbers are low until it wears off.|r" end
   return table.concat(lines, "\n")
@@ -646,6 +644,7 @@ function MB.BuildOverview(page)
     return e
   end
   local nums = part(1, "Your numbers", true)
+  page.hitText = B.Text(nums.body, "")   -- (6.0.5) your hit cap first, where it's seen (it was under Your character, closed)
   page.metricText = {}
   for _, k in ipairs(GLANCE) do page.metricText[k] = B.Text(nums.body, "") end
   page.confidence = B.Text(nums.body, "")
@@ -672,13 +671,14 @@ function MB.BuildOverview(page)
       page.status.visible = true
       page.status.SetText(WARN .. (snap.state == "incomplete" and "Incomplete: " or "Unknown: ") .. (snap.why or "") .. ".|r")
       for _, k in ipairs(GLANCE) do page.metricText[k].SetText(DIM .. "Not available until your character is read.|r") end
-      page.charText.SetText(""); page.srcTable.SetRows({}); page.learnText.SetText("")
+      page.charText.SetText(""); page.srcTable.SetRows({}); page.learnText.SetText(""); page.hitText.SetText("")
       for _, k in ipairs({ "topDmgHead", "topDmg", "topHealHead", "topHeal", "topThreat", "topEhpHead", "topEhp", "topEhpNote" }) do page[k].visible = false end
       page.topNone.visible = true
       return
     end
     page.status.visible = snap.incomplete ~= nil
     page.status.SetText(snap.incomplete and (WARN .. "Incomplete: " .. snap.incomplete .. ". The numbers update once it's read.|r") or "")
+    page.hitText.SetText(MB.HitText(snap) or "")
     for _, k in ipairs(GLANCE) do page.metricText[k].SetText(MetricText(snap, snap.metrics[k])) end
     page.charText.SetText(CharacterText(snap))
     page.srcTable.SetRows(SourceRows(snap))

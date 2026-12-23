@@ -64,6 +64,7 @@ New versions come out every **Wednesday at 12:00 UTC** (8 PM Philippine time, 8 
 Found a bug, have feedback or want a feature? Click **Bugs & Feedback** at the top right of the settings window (or type `/eqt bug`): it gives you the form's link and, for a bug, a line to paste into it with everything we need. Or [open an issue](https://github.com/califaxop/Equip-This-Upgrade-Advisor/issues/new/choose) directly: there's a short form for each.
 
 ## Recent changes
+- **6.0.5:** Your hit cap (and the green "Hit capped" note) is now at the top of Model Breakdown's Overview.
 - **6.0.4:** The melee hit cap now matches Forever's character sheet: 8% against a raid boss (was 9%). Model Breakdown now says in green when you're hit capped (8% melee, 17% spells).
 - **6.0.3:** The spell hit cap now matches Forever's character sheet: 17% spell hit means your spells never miss a raid boss (was 16%).
 - **6.0.2:** Model Breakdown's Your fights table is tidier: Model, Learned, DPS and Dmg/cast (only for what you cast). We've also fixed Auto Attack reading low next to your fights for Flurry users (Flurry's attack speed was counted twice right after a fight), and Windfury's row in Your fights showing 0.1 casts a minute and tens of thousands of damage a cast.

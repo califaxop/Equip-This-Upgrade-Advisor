@@ -463,6 +463,9 @@ T.Test("5.5.0 M2: Overview and At a glance show the inspector's numbers; N/A, Un
     OUT("    " .. key .. ": " .. shown:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. " (" .. m.state .. ")")
   end
   T.Ok(page.charText.fs:GetText():find("Thrall"), "the character")
+  local ht = page.hitText.fs:GetText()
+  T.Ok(ht:find("Hit cap", 1, true) ~= nil, "6.0.5: your hit cap at the top of Your numbers: " .. ht)
+  T.Ok(not page.charText.fs:GetText():find("Hit cap", 1, true), "and not under Your character too")
   T.Ok(#page.srcTable.data > 4, "where the numbers come from")
   T.Ok(page.learnText.fs:GetText():find("learns how you play", 1, true), page.learnText.fs:GetText())
   -- below 60: no raid's numbers for effective health
