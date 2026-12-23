@@ -1626,3 +1626,20 @@ T.Test("6.0.1 M5: each number says where it's from: yours (Observed), Warcraft L
   local sh = plain(MB.BenchText({ tank = true, none = true, notTankClass = true, profile = "single" }))
   T.Ok(sh:find("doesn't list your class as a tank", 1, true) and sh:find("survival (effective health) and threat still count", 1, true), sh)
 end)
+
+T.Test("6.0.4: the Overview says when you're hit capped (green): melee 8%, spells 17% vs a raid boss", function()
+  local ns = loadEQT()
+  local MB = ns.ModelBreakdown
+  local function plain(s) return (s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end
+  T.Eq(MB.CappedText({ kind = "melee", cap = 8, have = 9, need = 0, over = 1, offset = 3 }) and
+    plain(MB.CappedText({ kind = "melee", cap = 8, have = 9, need = 0, over = 1, offset = 3 })),
+    "Hit capped: your attacks won't miss raid bosses (8% hit, you have 9%). More hit does nothing: pick other stats.")
+  T.Eq(plain(MB.CappedText({ kind = "spell", cap = 17, have = 17, need = 0, over = 0, offset = 3 })),
+    "Hit capped: your spells won't miss raid bosses (17% hit, you have 17%). More hit does nothing: pick other stats.")
+  T.Eq(plain(MB.CappedText({ kind = "melee", cap = 8, have = 8, need = 0, over = 0, offset = 3, white = 19 })),
+    "Hit capped: your special attacks won't miss raid bosses (8% hit, you have 8%). More hit only lowers your auto attacks' misses (dual wielding).")
+  T.Eq(plain(MB.CappedText({ kind = "spell", cap = 4, have = 5, need = 0, over = 1, offset = 0 })):match("won't miss (.-) %("), "enemies of your level")
+  T.Ok(MB.CappedText({ kind = "spell", cap = 17, have = 3, need = 14, over = 0, offset = 3 }) == nil, "under the cap: no reminder")
+  T.Ok(MB.CappedText(nil) == nil, "healers: none")
+  T.Ok(MB.CappedText({ kind = "melee", cap = 8, have = 9, need = 0, over = 1, offset = 3 }):find("|cff60ff60", 1, true), "green")
+end)

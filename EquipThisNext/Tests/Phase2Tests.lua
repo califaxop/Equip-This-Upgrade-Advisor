@@ -12,7 +12,7 @@ end
 local G = { chance = 0.4, penalty = 0.35 }   -- (the game's glancing numbers, given: not what's tested here)
 
 T.Test("melee table at full skill: Forever's own miss and dodge tables, the level difference counted once", function()
-  local MISS, DODGE = { [0] = 5.0, 5.2, 5.4, 9.0 }, { [0] = 5.0, 5.5, 6.0, 6.5 }
+  local MISS, DODGE = { [0] = 5.0, 5.2, 5.4, 8.0 }, { [0] = 5.0, 5.5, 6.0, 6.5 }   -- (6.0.4: +3 is 8%, the character sheet's hit tooltip)
   for off = 0, 3 do
     local t = M.Table(st(), { offset = off, glancing = G })
     T.Near(t.miss, MISS[off], 1e-9, "miss vs +" .. off .. " (regression: 9.6 vs +3, the level gap added again)")
@@ -25,9 +25,9 @@ end)
 
 T.Test("weapon skill under or over its maximum: 0.04 % a point on miss and dodge", function()
   local low = M.Table(st({ weaponSkill = 295 }), { offset = 3, glancing = G })
-  T.Near(low.miss, 9.2, 1e-9, "5 points short: +0.2"); T.Near(low.dodge, 6.7, 1e-9)
+  T.Near(low.miss, 8.2, 1e-9, "5 points short: +0.2"); T.Near(low.dodge, 6.7, 1e-9)
   local high = M.Table(st({ weaponSkill = 305 }), { offset = 3, glancing = G })
-  T.Near(high.miss, 8.8, 1e-9, "5 points over (racials): -0.2"); T.Near(high.dodge, 6.3, 1e-9)
+  T.Near(high.miss, 7.8, 1e-9, "5 points over (racials): -0.2"); T.Near(high.dodge, 6.3, 1e-9)
 end)
 
 T.Test("crit vs higher levels: 0.04 % less per point of the target's defense over your skill (assumed, unchanged)", function()
@@ -42,8 +42,8 @@ end)
 
 T.Test("off-hand: its own hit (GetOffhandHitModifier), not the main hand's", function()
   local s = st({ hit = 6, ohHit = 2 })
-  T.Near(M.Table(s, { offset = 3, glancing = G }, nil, true, s.ohHit).miss, 9 + 19 - 2, 1e-9, "off-hand")
-  T.Near(M.Table(s, { offset = 3, glancing = G }, nil, true).miss, 9 + 19 - 6, 1e-9, "main hand")
+  T.Near(M.Table(s, { offset = 3, glancing = G }, nil, true, s.ohHit).miss, 8 + 19 - 2, 1e-9, "off-hand")
+  T.Near(M.Table(s, { offset = 3, glancing = G }, nil, true).miss, 8 + 19 - 6, 1e-9, "main hand")
   -- from the sheet, and moved by hit gear like the main hand's
   local p = ns.Database.Copy(FIXTURE_SHAMAN42); p.calc = p.calc or {}
   p.stats.values["hitOffhand.offHand"] = 3
@@ -67,11 +67,11 @@ end)
 T.Test("ranged: the ranged weapon's skill under its maximum moves miss and dodge too", function()
   local bow = { dps = 40, speed = 3, subclass = 2 }   -- (a bow: skill line 45)
   local full = R.Table(st({ ranged = bow, skills = { [45] = 300 } }), { offset = 3 })
-  T.Near(full.miss, 9, 1e-9); T.Near(full.dodge, 6.5, 1e-9)
+  T.Near(full.miss, 8, 1e-9); T.Near(full.dodge, 6.5, 1e-9)
   local short = R.Table(st({ ranged = bow, skills = { [45] = 290 } }), { offset = 3 })
-  T.Near(short.miss, 9.4, 1e-9, "10 short: +0.4"); T.Near(short.dodge, 6.9, 1e-9)
+  T.Near(short.miss, 8.4, 1e-9, "10 short: +0.4"); T.Near(short.dodge, 6.9, 1e-9)
   local unknown = R.Table(st({ ranged = bow }), { offset = 3 })
-  T.Near(unknown.miss, 9, 1e-9, "skill not read: none added")
+  T.Near(unknown.miss, 8, 1e-9, "skill not read: none added")
 end)
 
 T.Test("spells: Forever's spell miss table (4 / 5 / 6 / 17), less spell hit, down to 0 (6.0.3: no 1% floor); crits 150 %", function()

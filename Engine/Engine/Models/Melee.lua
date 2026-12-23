@@ -11,8 +11,10 @@
 --   not yet: spells (shocks, Lightning Bolt), mana and rage limits, Flametongue / Frostbrand.
 --
 -- The attack table (EquipThisNext/MODEL_ASSUMPTIONS.md, "Melee"):
---   miss chance vs a target 0/1/2/3 levels above you: 5.0 / 5.2 / 5.4 / 9.0 %, minus your hit
---     (Forever's Camelot paper doll, meleeMissChances; with dual wielding +19 %, DUAL_WIELD_HIT_PENALTY)
+--   miss chance vs a target 0/1/2/3 levels above you: 5.0 / 5.2 / 5.4 / 8.0 %, minus your hit
+--     (Forever's Camelot paper doll: its hit tooltip, "To never miss Raid Bosses: 8.00% Melee", "Lvl 60
+--     Targets: 5.00% Melee"; its meleeMissChances table says 9.0 for +3, unused there; 6.0.4 follows the
+--     tooltip. With dual wielding +19 %, DUAL_WIELD_HIT_PENALTY)
 --   the target's dodge: 5.0 / 5.5 / 6.0 / 6.5 % (Camelot's BASE_ENEMY_DODGE_CHANCE, the one loaded last)
 --   Both tables are at full weapon skill (5 x your level): the level difference is in them. Skill
 --   below that (an untrained weapon) or above it (racials) moves miss and dodge 0.04 % a point (5.3.0:
@@ -23,7 +25,7 @@ local _, ns = ...; ns = ns.Engine
 local M = ns and ns.Module and ns.Module("MeleeModel") or {}
 local function SE_AP_PER_DPS() return ns.StatEngine and ns.StatEngine.AP_PER_DPS or 14 end
 
-M.MISS = { [0] = 5.0, 5.2, 5.4, 9.0 }
+M.MISS = { [0] = 5.0, 5.2, 5.4, 8.0 }   -- (6.0.4: +3 was 9.0, the paper doll's table; its hit tooltip says 8%, which we follow)
 M.DUAL_WIELD_MISS = 19     -- (Classic: +19 % miss for both hands while dual wielding: assumed for Forever)
 M.OFFHAND_DAMAGE = 0.5     -- (Classic: an off-hand hit does half damage)
 M.DODGE = { [0] = 5.0, 5.5, 6.0, 6.5 }

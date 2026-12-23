@@ -137,7 +137,7 @@ included since 5.3.0). They're only mixed into the verdict.
 
 | Formula | Class |
 |---|---|
-| Miss vs a target 0-3 levels above, at full weapon skill: 5.0 / 5.2 / 5.4 / 9.0 %, less your hit | Documented by Forever's UI (`meleeMissChances`) |
+| Miss vs a target 0-3 levels above, at full weapon skill: 5.0 / 5.2 / 5.4 / 8.0 %, less your hit (6.0.4: +3 was 9.0) | Documented by Forever's UI: the character sheet's hit tooltip ("To never miss Raid Bosses: 8.00% Melee", "Lvl 60 Targets: 5.00% Melee"; seen in game). Its `meleeMissChances` table says 9.0 for +3 but the sheet doesn't use it; we follow the tooltip |
 | The target's dodge, at full skill: 5.0 / 5.5 / 6.0 / 6.5 % | Documented by Forever's UI (`BASE_ENEMY_DODGE_CHANCE`, as loaded) |
 | Weapon skill under or over full (5 × level): ±0.04 % miss and dodge a point. **5.3.0 fix:** this was the whole gap to the target's defense, adding the level difference the tables already have (+0.6 % miss and dodge vs a +3 boss) | Assumed (Classic's 0.04; CMaNGOS uses 0.1-0.4 vs NPCs past 10 points) |
 | Dual wielding: +19 % miss for auto attacks, none for special attacks | Documented by Forever's UI (`DUAL_WIELD_HIT_PENALTY`) for the 19; Inferred (CMaNGOS) for specials |

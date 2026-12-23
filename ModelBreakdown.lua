@@ -613,11 +613,26 @@ local function TopCharts(page, snap)
   page.topNone.visible = not (dBars or hBars or ehpOk)
 end
 
--- (5.7.1) your hit cap: how much more hit you need so you stop missing (Overview, Stat Weights)
+-- (5.7.1) your hit cap: how much more hit you need so you stop missing (Overview, Stat Weights).
+-- (6.0.4) At the cap, a green reminder first: your attacks or spells won't miss, more hit does nothing.
+local GOOD = "|cff60ff60"
+local HIT_WHAT = { melee = "attacks", ranged = "shots", spell = "spells" }
+function MB.CappedText(h)
+  if not (h and h.need <= 0.05) then return nil end
+  local Ev = ns.Engine and ns.Engine.Evaluator
+  local P = Ev and Ev.HitPct or tostring
+  local who = h.offset >= 3 and "raid bosses" or (h.offset > 0 and string.format("enemies %d levels above you", h.offset) or "enemies of your level")
+  local what = h.kind == "melee" and h.white and "special attacks" or HIT_WHAT[h.kind] or "attacks"
+  local t = string.format("Hit capped: your %s won't miss %s (%s%% hit, you have %s%%).", what, who, P(h.cap), P(h.have))
+  if h.white then return GOOD .. t .. "|r More hit only lowers your auto attacks' misses (dual wielding)." end
+  return GOOD .. t .. "|r More hit does nothing: pick other stats."
+end
 function MB.HitText(snap)
   local Ev = ns.Engine and ns.Engine.Evaluator
   if not (Ev and Ev.HitCapText and snap and snap.ok) then return nil end
   local h = snap.hitCap
+  local capped = MB.CappedText(h)
+  if capped then return capped end
   local warn = h and h.need > 0.05
   return (warn and WARN or "") .. Ev.HitCapText(h) .. (warn and "|r" or "")
 end
