@@ -10,7 +10,9 @@ local Compat = ns.Compat
 -- Returns nil for anything that isn't an item link or item string.
 function Item.ParseLink(link)
   if type(link) ~= "string" then return nil end
-  local body = link:match("|Hitem:([%-%d:]*)|h") or link:match("^item:([%-%d:]*)")
+  -- (6.0.5) any field, not only numbers: a crafted item's link ends with its maker's GUID
+  -- ("Player-4372-0A1B2C3D"), and those links weren't read at all (the item stayed "still loading")
+  local body = link:match("|Hitem:([^|]*)|h") or link:match("^item:([^|%s]*)")
   if not body then return nil end
   local f = {}
   for part in (body .. ":"):gmatch("([^:]*):") do f[#f + 1] = tonumber(part) or 0 end

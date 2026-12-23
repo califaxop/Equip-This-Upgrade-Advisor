@@ -117,6 +117,16 @@ T.Test("6.0.5: an item with no stats (GetItemStats returns nothing) is read, not
   T.Eq(ns.profile.meta.pendingItems, 0, "nothing still loading (regression: stuck at 'still loading')")
 end)
 
+T.Test("6.0.5: a crafted item (its maker's GUID in the link) is read, not kept as still loading", function()
+  MOCK.ITEMS[1009] = { "Crafted Shoulders", "INVTYPE_SHOULDER", 3, 0, 3, 54, nil, { ITEM_MOD_INTELLECT_SHORT = 20 } }
+  MOCK.cached[1009] = true
+  MOCK.WORN[3] = "|cff0070dd|Hitem:1009::::::::60:::::::::Player-4372-0A1B2C3D:|h[Crafted Shoulders]|h|r"
+  MOCK.Fire("PLAYER_EQUIPMENT_CHANGED", 3, false); MOCK.RunTimers()
+  local it = ns.profile.equipment.slots[3]
+  T.Eq(it.loaded, true, "read"); T.Eq(it.stats and it.stats.ITEM_MOD_INTELLECT_SHORT, 20, "its stats")
+  T.Eq(ns.profile.meta.pendingItems, 0, "nothing still loading")
+end)
+
 T.Test("talent change invalidates the talent cache", function()
   MOCK.TALENTS[3].rank = 5
   MOCK.Fire("TRAIT_CONFIG_UPDATED", 77); MOCK.RunTimers()
@@ -171,3 +181,4 @@ T.Test("a part's issues survive rescans of other parts (regression: in game 0.1.
   MOCK.Fire("TRAIT_CONFIG_UPDATED", 77); MOCK.RunTimers()
   T.Ok(not has(ns3.profile, "talents-unreadable"), "gone once talents read fine")
 end)
+
