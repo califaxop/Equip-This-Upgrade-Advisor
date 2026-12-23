@@ -372,7 +372,7 @@ local function AbilityRow(ctx, base, p, key, sum)
       add("Share of your " .. power .. " it adds over time", sp.dot.coef, "x", SRC.game)
     end
     add("Your " .. power, b.power, "", SRC.game)
-    if not heal then add("Spell miss", (1 - (b.land or 1)) * 100, "%", SRC.assumed, "Classic's rules, less your spell hit") end
+    if not heal then add("Spell miss", (1 - (b.land or 1)) * 100, "%", SRC.game, "Forever's spell miss table (its character sheet), less your spell hit") end
     if sp.direct then add(string.format("Spell crit (%d%% damage)", (b.critMult or 1.5) * 100 + 0.5), (b.crit or 0) * 100, "%", SRC.game) end
     for _, w in ipairs(b.modWhy or {}) do
       add(w.text, w.mult, "x", SRC.game, "Forever's client tables")

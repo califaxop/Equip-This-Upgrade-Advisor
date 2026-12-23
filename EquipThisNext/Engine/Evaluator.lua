@@ -708,7 +708,7 @@ end
 -- (ctx.offset levels above you), by the kind of damage your spec does, by the same rules the models
 -- use: melee (Melee.Special: the same cap for dual wielders; their auto attacks also miss 19% more,
 -- so past the cap hit still lowers those: white = where that ends), ranged (hunters: Ranged.Table)
--- and spells (casters: 1% always misses). Weapon skill
+-- and spells (casters: 17% vs a boss, as Forever's character sheet says, 6.0.3). Weapon skill
 -- above or below 5 x your level moves the melee and ranged cap. Healers: none (heals don't miss).
 -- state: a setup's state (an item's comparison), else yours. Returns
 -- { kind = "melee" | "ranged" | "spell", have, cap, need, over, white (dual wield's auto attacks) } or nil.
@@ -759,7 +759,6 @@ function Ev.HitCapText(h)
     t = string.format("Hit cap: you have %s%% %s, at the cap (%s%% vs %s): more hit is worth nothing%s.", P(h.have), what, P(h.cap), who,
       h.over > 0 and string.format(" (%s%% over)", P(h.over)) or "")
   end
-  if h.kind == "spell" then t = t .. " 1% of spells always miss." end
   return t
 end
 

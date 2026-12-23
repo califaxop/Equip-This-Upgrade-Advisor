@@ -67,7 +67,7 @@ T.Test("M4b: damage per cast: (amount + coef x spell damage) x hit x crit (x1.5)
   local ctx = Ev.Context(p, { targetOffset = 0 })
   local s = ctx.state
   local fs = ctx.spells["Flame Shock"]
-  local miss = math.max(1, 4 - (s.spellHit or 0))
+  local miss = math.max(0, 4 - (s.spellHit or 0))   -- (6.0.3: no 1% floor)
   local crit = s.spellCrit / 100
   local want = (fs.direct.avg + 0.214 * s.SP) * (1 - miss / 100) * (1 + crit * 0.5) + (fs.dot.total + 0.4 * s.SP) * (1 - miss / 100)
   T.Near(S.PerCast(fs, s, ctx), want, 1e-9)

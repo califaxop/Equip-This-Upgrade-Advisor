@@ -5,8 +5,9 @@
 --   damage: (direct + coef x spell damage) x (1 - miss) x (1 + crit x 0.5)  +  (DoT + coef x spell
 --           damage) x (1 - miss)                     (DoT ticks don't crit; DoT coef = per tick x ticks)
 --   heal:   (direct + coef x healing) x (1 + crit x 0.5)  +  (HoT + coef x healing)
---   spell miss vs 0-3 levels above: 4 / 5 / 6 / 17 %, at least 1%, less your spell hit (Classic's
---   table, assumed for Forever); spell crits do 150%, more with talents that raise the critical strike
+--   spell miss vs 0-3 levels above: 4 / 5 / 6 / 17 %, less your spell hit, down to 0 (6.0.3: Forever's
+--   own character sheet, spellMissChances and its "To never miss Raid Bosses: 17.00% Spells", "Lvl 60
+--   Targets: 4.00% Spells": no 1% that always misses, as Classic had); spell crits do 150%, more with talents that raise the critical strike
 --   damage bonus (6.0.1: Elemental Fury, Ice Shards, Ruin... +100% bonus: 150% -> 200%).
 -- Talents (6.0.1 talent audit, Data/TalentMods.lua from Forever's client tables): % damage and healing
 -- (SpellModOp 0) on the direct part, % periodic (22) on the DoT or HoT, % crit damage bonus (15).
@@ -16,7 +17,7 @@ local _, ns = ...; ns = ns.Engine
 local S = ns and ns.Module and ns.Module("SpellModel") or {}
 S.CRIT_MULT = 1.5
 S.MISS = { [0] = 4, 5, 6, 17 }
-S.MIN_MISS = 1
+S.MIN_MISS = 0   -- (6.0.3: was 1, Classic's floor; Forever's sheet says 17% spell hit never misses a raid boss)
 
 -- 6.0.1: what your talents and abilities do to a spell, beyond Blizzard's spell data. Stormstrike
 -- (17364, Forever's client tables): your next Lightning Bolt, Chain Lightning or Earth Shock on the

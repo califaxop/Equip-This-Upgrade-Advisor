@@ -61,7 +61,7 @@ T.Test("item procs that deal spell damage: your spell hit counts (regression: Cl
   end
   local a, b = procDps(0), procDps(5)
   T.Near(b / a, (1 - 0.12) / (1 - 0.17), 1e-9, "17 % miss vs +3, 12 % with 5 % spell hit")
-  T.Near(procDps(20) / a, (1 - 0.01) / (1 - 0.17), 1e-9, "never below 1 % (as spells)")
+  T.Near(procDps(20) / a, 1 / (1 - 0.17), 1e-9, "down to 0 % (as spells, 6.0.3)")
 end)
 
 T.Test("ranged: the ranged weapon's skill under its maximum moves miss and dodge too", function()
@@ -74,9 +74,11 @@ T.Test("ranged: the ranged weapon's skill under its maximum moves miss and dodge
   T.Near(unknown.miss, 9, 1e-9, "skill not read: none added")
 end)
 
-T.Test("spells: Forever's spell miss table (4 / 5 / 6 / 17), less spell hit, at least 1 %; crits 150 %", function()
+T.Test("spells: Forever's spell miss table (4 / 5 / 6 / 17), less spell hit, down to 0 (6.0.3: no 1% floor); crits 150 %", function()
   for off, m in pairs({ [0] = 4, 5, 6, 17 }) do T.Near(S.Miss(st(), { offset = off }), m, 1e-9, "+" .. off) end
-  T.Near(S.Miss(st({ spellHit = 5 }), { offset = 0 }), 1, 1e-9, "at least 1 %")
+  T.Near(S.Miss(st({ spellHit = 5 }), { offset = 0 }), 0, 1e-9, "down to 0 (Forever's sheet: 4% never misses a level 60)")
+  T.Near(S.Miss(st({ spellHit = 17 }), { offset = 3 }), 0, 1e-9, "17% never misses a raid boss")
+  T.Near(S.Miss(st({ spellHit = 16 }), { offset = 3 }), 1, 1e-9)
   T.Eq(S.CRIT_MULT, 1.5)
 end)
 

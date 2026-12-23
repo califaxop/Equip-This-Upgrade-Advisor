@@ -164,7 +164,7 @@ included since 5.3.0). They're only mixed into the verdict.
 
 | Formula | Class |
 |---|---|
-| Spell miss vs 0-3 levels above: 4 / 5 / 6 / 17 %, less spell hit, at least 1 % | Documented by Forever's UI (`spellMissChances`) for the table; Assumed (Classic) for the 1 % floor |
+| Spell miss vs 0-3 levels above: 4 / 5 / 6 / 17 %, less spell hit, down to 0 (6.0.3: no 1 % floor) | Documented by Forever's UI: `spellMissChances`, and the character sheet's hit tooltip ("To never miss Raid Bosses: 17.00% Spells", "Lvl 60 Targets: 4.00% Spells"; seen in game) |
 | Spell crits 150 %; damage over time doesn't crit | Assumed (Classic). Shown as an assumption |
 | No partial resists from the target's level | Assumed. Shown as an assumption |
 | Spell damage and healing per spell: the game's spell data and coefficients (`Data/Generated.lua`) | Generated (Forever's client tables via wago.tools) |

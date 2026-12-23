@@ -569,7 +569,7 @@ T.Test("5.7.1: the hit cap: melee 9% vs a boss (dual wielders too), spells 16%, 
   T.Near(H({ melee = true, offset = 3 }, { level = 60, weaponSkill = 305, hit = 0 }).cap, 8.8, 1e-9, "weapon skill +5: 0.2% less")
   T.Eq(H({ melee = true, offset = 0 }, { level = 30, weaponSkill = 150, hit = 1 }).need, 4, "an enemy of your level: 5%")
   local s = H({ offset = 3 }, { level = 60, spellHit = 3 })
-  T.Eq(s.kind, "spell"); T.Eq(s.cap, 16); T.Eq(s.need, 13)
+  T.Eq(s.kind, "spell"); T.Eq(s.cap, 17); T.Eq(s.need, 14)   -- (6.0.3: 17%, Forever's character sheet; was 16)
   local r = H({ ranged = true, offset = 3 }, { level = 60, rangedHit = 10 })
   T.Eq(r.kind, "ranged"); T.Eq(r.need, 0); T.Eq(r.over, 1)
   T.Eq(H({ healer = true, offset = 3 }, { level = 60 }), nil, "heals don't miss")
@@ -583,7 +583,8 @@ T.Test("5.7.1: the hit cap: melee 9% vs a boss (dual wielders too), spells 16%, 
   OUT("    " .. tdw)
   T.Ok(tdw:find("at the cap (9%", 1, true) and tdw:find("only lowers your auto attacks' misses", 1, true), "dual wield: 9%, and why hit still counts")
   T.Ok(not tdw:find("worth nothing", 1, true))
-  T.Ok(Ev.HitCapText(s):find("1% of spells always miss", 1, true))
+  T.Ok(not Ev.HitCapText(s):find("always miss", 1, true), "6.0.3: no 1% floor")
+  T.Eq(s.cap, 17, "spell hit cap vs a boss: 17% (Forever's character sheet)")
   T.Ok(Ev.HitCapText(nil):find("heals can't miss", 1, true))
   T.Eq(Ev.HitPct(2.5), "2.5"); T.Eq(Ev.HitPct(3), "3")
   -- an item with +2% hit: the comparison's own hit cap
