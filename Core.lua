@@ -28,11 +28,55 @@ local function Copy(v)
 end
 ns.Copy = Copy
 
--- this character, for settings kept per character ("Name-Realm")
+-- this character, for settings kept per character ("Name-Realm").
+-- (6.0.7) WoW: Forever names have a surname, and UnitName gives it as its second value (Blizzard's
+-- own NameUtil.FormatUnitNameForDisplay on Forever: name .. " " .. surname). Before 6.0.7 the key
+-- was the first name alone, so two characters named Califax shared their presets and What-Ifs
+-- ("Califax-"); now it's "Califax Ironbane-" (ns.MoveOldName hands the old ones on).
+local function readable(v) return v ~= nil and not (issecretvalue and issecretvalue(v)) end
+function ns.FullName()
+  local name, second = nil, nil
+  if UnitName then name, second = UnitName("player") end
+  if not readable(name) or type(name) ~= "string" or name == "" then name = "?" end
+  if readable(second) and type(second) == "string" and second ~= "" then name = name .. " " .. second end
+  return name
+end
 function ns.CharKey()
-  local name = UnitName and UnitName("player") or "?"
   local realm = GetRealmName and GetRealmName() or ""
-  return format("%s-%s", tostring(name), tostring(realm))
+  return format("%s-%s", ns.FullName(), tostring(realm))
+end
+-- the key before 6.0.7 (first name only): nil when it's the same as now
+function ns.OldCharKey()
+  local name = UnitName and UnitName("player")
+  if not readable(name) or type(name) ~= "string" or name == "" then return nil end
+  local old = format("%s-%s", name, tostring(GetRealmName and GetRealmName() or ""))
+  return old ~= ns.CharKey() and old or nil
+end
+-- (6.0.7) at login: what was kept under the first name alone, for this character
+--   welcome seen, raid picked, What-If scenarios: carried over (a copy: any of that name may have them)
+--   presets: moved when their specs are this class's (a Shaman's presets go to the Shaman, not to a
+--   Warrior of the same name); Auto-spec presets alone: a copy; another class's: left for it
+function ns.MoveOldName()
+  local old, new, db = ns.OldCharKey(), ns.CharKey(), ns.db
+  if not (old and db) then return end
+  local w = db.welcome
+  if type(w) == "table" and type(w.chars) == "table" and w.chars[old] and not w.chars[new] then w.chars[new] = true end
+  if type(db.raids) == "table" and db.raids[old] ~= nil and db.raids[new] == nil then db.raids[new] = db.raids[old] end
+  if type(db.whatif) == "table" and type(db.whatif[old]) == "table" and db.whatif[new] == nil then db.whatif[new] = Copy(db.whatif[old]) end
+  local st = type(db.presets) == "table" and db.presets[old]
+  local here = db.presets and db.presets[new]
+  local empty = here == nil or (type(here) == "table" and #(type(here.list) == "table" and here.list or {}) == 0)
+  if type(st) == "table" and empty then
+    local trees, mine, other = {}, 0, 0
+    for _, t in ipairs(ns.Bridge and ns.Bridge.TREES and ns.Bridge.TREES[ns.Class()] or {}) do trees[t] = true end
+    for _, p in ipairs(type(st.list) == "table" and st.list or {}) do
+      if type(p) == "table" and p.spec and p.spec ~= "auto" then
+        if trees[p.spec] then mine = mine + 1 else other = other + 1 end
+      end
+    end
+    if other == 0 and mine > 0 then db.presets[new], db.presets[old] = st, nil
+    elseif other == 0 then db.presets[new] = Copy(st) end
+  end
 end
 
 function ns.LoadDB()

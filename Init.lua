@@ -18,6 +18,7 @@ end
 ev:SetScript("OnEvent", function(_, event, arg1)
   if event == "ADDON_LOADED" and arg1 == ns.name then
     ns.LoadDB()
+    pcall(ns.MoveOldName)   -- (6.0.7: settings kept under the first name alone, before surnames; before the settings read them)
     ns.CreateOptions()
   elseif event == "PLAYER_LOGIN" then
     ns.Print("loaded. Type |cffffff00/eqt|r for settings.")

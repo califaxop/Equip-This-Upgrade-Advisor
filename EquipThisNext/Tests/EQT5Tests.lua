@@ -620,3 +620,46 @@ T.Test("6.0.1 M5: on Shift after a respec: relearning for your new talents, the 
   Eng.db.rotation[key].build = now.fp
   T.Eq(B.LearningText(), "Relearning your rotation from your fights: 0 of 10", "same talents: as before")
 end)
+
+T.Test("6.0.7: WoW: Forever surnames - each character's own key; what was under the first name goes to the right one", function()
+  local un, gr, uc = UnitName, GetRealmName, UnitClass
+  GetRealmName = function() return "" end
+  local function shared()
+    return { tooltip = true, welcome = { v = 2, chars = { ["Califax-"] = true }, chat = false },
+      raids = { ["Califax-"] = "naxx" },
+      whatif = { ["Califax-"] = { list = { { id = 1, name = "More crit", changes = { crit = 10 } } } } },
+      presets = { ["Califax-"] = { list = { { name = "Ele", spec = "Elemental", build = "auto" } }, sets = {} } } }
+  end
+  -- the Warrior named Califax Ironbane: the Shaman's presets aren't its
+  UnitName = function(u) if u == "player" then return "Califax", "Ironbane" end end
+  UnitClass = function() return "Warrior", "WARRIOR", 1 end
+  local ok, err = pcall(function()
+    local ns = loadEQT(shared())
+    T.Eq(ns.FullName(), "Califax Ironbane"); T.Eq(ns.CharKey(), "Califax Ironbane-"); T.Eq(ns.OldCharKey(), "Califax-")
+    local mine = ns.db.presets["Califax Ironbane-"]
+    T.Eq(#(mine and mine.list or {}), 0, "another class's presets: not this one's")
+    T.Eq(ns.Presets.Find("Ele"), nil, "none of the Shaman's in its settings")
+    T.Ok(ns.db.presets["Califax-"], "left for the Shaman")
+    T.Ok(ns.db.welcome.chars["Califax Ironbane-"], "the welcome was seen: not again")
+    T.Eq(ns.db.raids["Califax Ironbane-"], "naxx", "the raid picked")
+    T.Eq(ns.db.whatif["Califax Ironbane-"].list[1].name, "More crit", "What-Ifs carried over")
+    -- the Shaman named Califax Stormcaller: its presets move to it
+    UnitName = function(u) if u == "player" then return "Califax", "Stormcaller" end end
+    UnitClass = function() return "Shaman", "SHAMAN", 7 end
+    local ns2 = loadEQT(shared())
+    T.Eq(ns2.db.presets["Califax Stormcaller-"].list[1].name, "Ele", "its presets, moved")
+    T.Eq(ns2.db.presets["Califax-"], nil, "not left behind")
+    T.Eq(ns2.Presets.Store().list[1].name, "Ele", "the settings' presets are them")
+    -- Auto-spec presets alone: anyone's (a copy)
+    local db = shared(); db.presets["Califax-"].list[1].spec = "auto"
+    UnitName = function(u) if u == "player" then return "Califax", "Ironbane" end end
+    UnitClass = function() return "Warrior", "WARRIOR", 1 end
+    local ns3 = loadEQT(db)
+    T.Ok(ns3.db.presets["Califax Ironbane-"] and ns3.db.presets["Califax-"], "copied, kept")
+  end)
+  UnitName, GetRealmName, UnitClass = un, gr, uc
+  if not ok then error(err, 0) end
+  -- a client without surnames: the key it always had
+  local ns4 = loadEQT({ tooltip = true })
+  T.Eq(ns4.CharKey(), "Thrall-Forever"); T.Eq(ns4.OldCharKey(), nil)
+end)
